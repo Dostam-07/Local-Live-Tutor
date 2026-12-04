@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   boardHasProblemHeader,
+  buildExplanationChalkOps,
+  isTutorChalkOp,
   illustrationMatchesTitle,
   isExplicitNewProblemCue,
   isNewProblemStatement,
@@ -75,5 +77,43 @@ describe("illustration relevance (wrong pictures must be rejected)", () => {
 
   it("keeps Hindi topics in the same script relevant", () => {
     expect(illustrationMatchesTitle("जल चक्र", "जल चक्र क्या है")).toBe(true);
+  });
+});
+
+describe("model-proof explanation chalk", () => {
+  it("writes the key teaching lines when the model emitted no ops", () => {
+    const ops = buildExplanationChalkOps(
+      "Football strategies are really interesting. A common foundational strategy is the 4-3-3 formation. It focuses on attacking width and pressing high. Does that make sense?",
+      [],
+    );
+    expect(ops.length).toBeGreaterThan(0);
+    expect(ops[0]?.payload.text).toContain("4-3-3");
+    expect(ops.map((op) => op.payload.text).join(" ")).not.toContain("Does that make sense");
+  });
+
+  it("does not repeat chalk that is already on the board", () => {
+    const existing = [
+      {
+        type: "write",
+        payload: { text: "A common foundational strategy is the 4-3-3 formation." },
+      },
+    ];
+    const ops = buildExplanationChalkOps(
+      "A common foundational strategy is the 4-3-3 formation. It focuses on attacking width and pressing high.",
+      existing,
+    );
+    expect(ops.map((op) => op.payload.text)).toEqual([
+      "It focuses on attacking width and pressing high.",
+    ]);
+  });
+
+  it("leaves greetings and pure questions off the board", () => {
+    expect(buildExplanationChalkOps("Hey! What do you think we should do next?", [])).toEqual([]);
+  });
+
+  it("counts only tutor teaching as chalk, not echoes or headers", () => {
+    expect(isTutorChalkOp({ type: "write", payload: { text: "You: hello" } })).toBe(false);
+    expect(isTutorChalkOp({ type: "write", payload: { text: "Problem: 2x = 4" } })).toBe(false);
+    expect(isTutorChalkOp({ type: "write", payload: { text: "Divide both sides by 2." } })).toBe(true);
   });
 });

@@ -252,9 +252,11 @@ async function fromCommons(query: string, timeoutMs: number): Promise<ResolvedIm
       const imageUrl = info?.thumburl ?? info?.url;
       if (!imageUrl) continue;
       const license = info?.extmetadata?.LicenseShortName?.value ?? "see Commons";
+      const fileTitle = page.title.replace(/^File:/, "").replace(/\.[a-z0-9]+$/i, "");
       return {
         url: imageUrl,
-        credit: `Wikimedia Commons — ${page.title.replace(/^File:/, "")} (${license})`,
+        credit: `Wikimedia Commons — ${fileTitle} (${license})`,
+        title: fileTitle,
         kind: "web",
       };
     }

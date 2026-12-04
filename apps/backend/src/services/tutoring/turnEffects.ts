@@ -205,6 +205,69 @@ export function illustrationMatchesTitle(
   return titleWords.some((w) => corpusWords.has(w));
 }
 
+/** True when an op puts the tutor's own teaching on the board. */
+export function isTutorChalkOp(op: {
+  type: string;
+  payload: Record<string, unknown>;
+}): boolean {
+  if (op.type !== "write" && op.type !== "draw_equation") return false;
+  const text = String(op.payload.text ?? op.payload.latex ?? "").trim();
+  if (text.length < 3) return false;
+  if (/^(you\s*:|problem\s*:|new problem)/i.test(text)) return false;
+  return true;
+}
+
+const NON_TEACHING_START =
+  /^(hi|hey|hello|sure|okay|ok|great|nice|good|well|right|exactly|correct|not quite|you got|that'?s right|good job|well done|let'?s|let me|i'?ll|i will|do you|can you|could you|would you|are you|shall we|ready|what do you|how do you|why do you)\b/i;
+
+/**
+ * Model-proof chalk: when a tutor turn contains real teaching but the model
+ * forgot to emit whiteboard_operations, the backend chalks the key sentences
+ * itself. A teacher always writes the important line while explaining.
+ */
+export function buildExplanationChalkOps(
+  message: string,
+  existingOps: Array<{ type: string; payload: Record<string, unknown> }>,
+  maxLines = 2,
+): Array<{ type: "write"; payload: Record<string, unknown> }> {
+  const clean = message
+    .replace(/[*_`#>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (clean.length < 30) return [];
+  const sentences = clean.match(/[^.!?\u0964]+[.!?\u0964]+|[^.!?\u0964]+$/g) ?? [];
+  const already = existingOps
+    .filter((op) => op.type === "write" || op.type === "draw_equation")
+    .map((op) => String(op.payload.text ?? op.payload.latex ?? "").toLowerCase())
+    .join(" ");
+  const chosen: string[] = [];
+  for (const rawSentence of sentences) {
+    const sentence = rawSentence.trim().replace(/^[-•]\s*/, "");
+    if (sentence.length < 20) continue;
+    if (sentence.endsWith("?")) continue;
+    if (NON_TEACHING_START.test(sentence)) continue;
+    if (/\b(make sense|understand|ready to continue|shall we|do you follow)\b/i.test(sentence)) {
+      continue;
+    }
+    if (/\b(really interesting|great question|good question|interesting (topic|point)|fun debate|let'?s get back)\b/i.test(sentence)) {
+      continue;
+    }
+    const words = sentence.split(/\s+/).filter(Boolean);
+    if (words.length < 5) continue;
+    let line = sentence.slice(0, 150);
+    if (sentence.length > 150) line = `${line.replace(/\s+\S*$/, "")}…`;
+    const probe = line.toLowerCase().slice(0, 60);
+    if (already.includes(probe)) continue;
+    if (chosen.some((existing) => existing.toLowerCase().includes(probe))) continue;
+    chosen.push(line);
+    if (chosen.length >= maxLines) break;
+  }
+  return chosen.map((text) => ({
+    type: "write" as const,
+    payload: { x: 40, y: 60, text, kind: "explanation" as const },
+  }));
+}
+
 /** Fetches an educational image op when helpful for the active topic. */
 export async function buildIllustrationOp(
   topic: string | undefined,

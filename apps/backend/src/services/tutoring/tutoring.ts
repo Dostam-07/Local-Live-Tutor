@@ -52,7 +52,9 @@ import { computeAdaptation } from "./adaptive.js";
 import { LatencyRecorder, TurnLatencyTimer } from "../metrics/latency.js";
 import {
   boardHasProblemHeader,
+  buildExplanationChalkOps,
   buildIllustrationOp as buildIllustrationOpShared,
+  isTutorChalkOp,
   isTutorEchoTurn,
   shouldOpenNewSection,
   shouldStartNewProblemSection,
@@ -899,6 +901,11 @@ export class TutoringService {
         ),
       );
       if (illo) finalOps = [...finalOps, illo];
+    }
+    // 4) Model-proof writing: the tutor explained something real but wrote
+    // nothing on the board. Chalk the key sentences ourselves.
+    if (!finalOps.some(isTutorChalkOp)) {
+      finalOps = [...finalOps, ...buildExplanationChalkOps(structured.message, finalOps)];
     }
     const modelEchoed = validOps.some(
       (op) => op.type === "write" && /^you\s*:/i.test(String(op.payload.text ?? "")),

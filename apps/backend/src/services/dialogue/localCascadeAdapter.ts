@@ -36,11 +36,13 @@ import { ConnectedBoardTool } from "../blackboard/boardTool.js";
 import type { SrsRepo } from "../../db/repos/srs.js";
 import {
   boardHasProblemHeader,
+  buildExplanationChalkOps,
   buildIllustrationOp,
   buildQuizChalkOp,
   buildVerdictOp,
   extractProblemText,
   isConversationalFinish,
+  isTutorChalkOp,
   isNewProblemStatement,
   isTutorEchoTurn,
   processTurnQuizEffects,
@@ -627,6 +629,19 @@ export class LocalCascadeAdapter implements DialogueAdapter {
           ),
         );
         if (illo) deterministicOps.push(illo);
+      }
+
+      // The tutor explained something real but wrote nothing: chalk the key
+      // sentences ourselves so speech and board never drift apart.
+      const existingForChalk = [
+        ...structured.whiteboard_operations.map((op) => ({
+          type: op.type,
+          payload: (op.payload ?? {}) as Record<string, unknown>,
+        })),
+        ...deterministicOps,
+      ];
+      if (!existingForChalk.some(isTutorChalkOp)) {
+        deterministicOps.push(...buildExplanationChalkOps(structured.message, existingForChalk));
       }
 
       if (deterministicOps.length > 0) {
