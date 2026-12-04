@@ -12,7 +12,7 @@
 [![WCAG 2.1 AA](https://img.shields.io/badge/WCAG-2.1%20AA-4A90D2)](#-privacy--safety)
 [![No mock data](https://img.shields.io/badge/mock%20data-never-red)](#-contributing)
 [![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![CI](https://github.com/Dostam/local-live-tutor/actions/workflows/ci.yml/badge.svg)](https://github.com/Dostam/local-live-tutor/actions/workflows/ci.yml)
+[![CI](https://github.com/Dostam-07/Local-Live-Tutor/actions/workflows/ci.yml/badge.svg)](https://github.com/Dostam-07/Local-Live-Tutor/actions/workflows/ci.yml)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![Free models only](https://img.shields.io/badge/LLM-100%25%20free%20models-success)](#-quick-start-2-minutes)
 
