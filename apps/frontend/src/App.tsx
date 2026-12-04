@@ -28,7 +28,8 @@ import { api } from "./lib/api";
 export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
-  const inWorkspace = /^\/sessions\/[^/]+$/.test(location.pathname);
+  const inWorkspace =
+    /^\/sessions\/[^/]+$/.test(location.pathname) || location.pathname === "/";
 
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);

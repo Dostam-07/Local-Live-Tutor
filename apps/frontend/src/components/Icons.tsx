@@ -306,3 +306,31 @@ export function KeyIcon(props: IconProps) {
     </IconBase>
   );
 }
+
+export function PointerIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M4 3l7.5 17 2.5-7 7-2.5z" />
+    </IconBase>
+  );
+}
+
+export function UndoIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M3 7v6h6" />
+      <path d="M3.5 13a9 9 0 1 0 2.1-9.4L3 7" />
+    </IconBase>
+  );
+}
+
+export function TrashIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M3 6h18" />
+      <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6M14 11v6" />
+    </IconBase>
+  );
+}

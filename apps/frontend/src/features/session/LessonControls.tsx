@@ -6,6 +6,7 @@
  * tutor's very next turn (prompt context reads the session fresh per turn).
  */
 import { useEffect, useRef, useState } from "react";
+import { BookOpenIcon } from "../../components/Icons";
 import {
   GRADE_LEVELS,
   HELP_LEVELS,
@@ -158,7 +159,7 @@ export function LessonControlPopover({
         }}
         className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/30 px-3 py-1.5 text-xs text-[#f0ead9] backdrop-blur-sm transition-colors hover:bg-black/45 disabled:opacity-50 [touch-action:manipulation]"
       >
-        <span aria-hidden="true">📖</span>
+        <BookOpenIcon size={14} />
         <span>{SUBJECT_LABELS[subject]}</span>
         {/* Non-default style is surfaced so the student can see at a glance
             how THIS lesson is taught (per-session memory, roadmap). */}

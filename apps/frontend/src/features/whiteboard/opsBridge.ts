@@ -370,12 +370,38 @@ function frameAllChalk(editor: Editor): void {
   const vp = editor.getViewportPageBounds();
   const fitZoom = Math.min(vp.width / (width + 80), vp.height / (height + 80));
 
-  if (fitZoom >= 0.99) return; // everything already fits
+  const safeArea = () => {
+    // Floating header on top, chat dock at the bottom: keep the lesson text
+    // between them when there is room. Tall lessons keep the top clear and
+    // let the student pan, rather than jumping to the bottom and hiding all.
+    const z = editor.getZoomLevel() || 1;
+    const cam = editor.getCamera();
+    const screenH = editor.getViewportPageBounds().height * z;
+    const topSafe = editor.getViewportScreenBounds().width < 768 ? 156 : 76;
+    const bottomSafe = 190;
+    const contentH = maxY - minY;
+    let y = cam.y;
+    // screenY = (pageY + camera.y) * z
+    const topCam = topSafe / z - minY;
+    if (y < topCam) y = topCam;
+    if (contentH <= screenH - topSafe - bottomSafe) {
+      const bottomCam = (screenH - bottomSafe) / z - maxY;
+      if (y > bottomCam) y = bottomCam;
+    }
+    if (y !== cam.y) editor.setCamera({ x: cam.x, y, z: cam.z });
+  };
+
+  if (fitZoom >= 0.99) {
+    // Fits already: just clear the floating bars so no line is hidden.
+    safeArea();
+    return;
+  }
   if (fitZoom >= 0.25) {
     editor.zoomToBounds(
       { x: minX, y: minY, w: width, h: height },
-      { inset: 32, animation: { duration: 180 } },
+      { inset: 72 },
     );
+    safeArea();
     return;
   }
 

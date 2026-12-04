@@ -9,7 +9,7 @@
  * which teaches from it immediately (no duplicate greeting there).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { Spinner } from "../../components/ui";
 import {
@@ -31,7 +31,91 @@ import {
   SUBJECT_LABELS,
   type LessonControlsPatch,
 } from "./LessonControls";
+import { RailButton, RailDivider } from "./LessonRail";
 import { useVoiceConversation } from "./useVoiceConversation";
+
+type StarterTopic = {
+  title: string;
+  subject: string;
+  blurb: string;
+  prompt: string;
+};
+
+const STARTER_TOPICS: StarterTopic[] = [
+  {
+    title: "Recursion in programming",
+    subject: "Computer science",
+    blurb: "Functions that call themselves, base cases, and how the stack unwinds.",
+    prompt:
+      "Teach me recursion in programming from the basics. Show me how a function calls itself and why a base case stops it.",
+  },
+  {
+    title: "Photosynthesis",
+    subject: "Biology",
+    blurb: "How plants turn light, water, and air into food.",
+    prompt: "Teach me photosynthesis from the basics, step by step.",
+  },
+  {
+    title: "Quadratic equations",
+    subject: "Maths",
+    blurb: "Factor, complete the square, and use the quadratic formula.",
+    prompt: "Teach me how to solve quadratic equations step by step, with examples.",
+  },
+  {
+    title: "The water cycle",
+    subject: "Earth science",
+    blurb: "Evaporation, condensation, precipitation, and collection.",
+    prompt: "Teach me the water cycle from the basics, step by step.",
+  },
+  {
+    title: "Newton's laws of motion",
+    subject: "Physics",
+    blurb: "Force, mass, acceleration, and everyday examples.",
+    prompt: "Teach me Newton's three laws of motion with simple examples.",
+  },
+  {
+    title: "Balancing chemical equations",
+    subject: "Chemistry",
+    blurb: "Count atoms, adjust coefficients, and check both sides.",
+    prompt: "Teach me how to balance chemical equations step by step.",
+  },
+  {
+    title: "Cell division",
+    subject: "Biology",
+    blurb: "Mitosis, meiosis, and why each one matters.",
+    prompt: "Teach me cell division, mitosis and meiosis, from the basics.",
+  },
+  {
+    title: "Present perfect tense",
+    subject: "English",
+    blurb: "When to use have and has, and how it differs from the past simple.",
+    prompt: "Teach me the present perfect tense with clear examples and practice.",
+  },
+  {
+    title: "Supply and demand",
+    subject: "Economics",
+    blurb: "Prices, shortages, surpluses, and market equilibrium.",
+    prompt: "Teach me supply and demand from the basics, with a simple graph explanation.",
+  },
+  {
+    title: "SQL joins",
+    subject: "Computer science",
+    blurb: "INNER, LEFT, RIGHT, and how tables combine.",
+    prompt: "Teach me SQL joins from the basics, with small examples of each join type.",
+  },
+  {
+    title: "Probability basics",
+    subject: "Maths",
+    blurb: "Outcomes, independent events, and expected value.",
+    prompt: "Teach me probability from the basics, step by step, with examples.",
+  },
+  {
+    title: "The French Revolution",
+    subject: "History",
+    blurb: "Causes, key events, and the ideas that outlasted it.",
+    prompt: "Teach me the French Revolution: its causes, main events, and consequences.",
+  },
+];
 
 export default function WelcomeBoardPage() {
   const navigate = useNavigate();
@@ -44,6 +128,10 @@ export default function WelcomeBoardPage() {
   /** Study-link import (roadmap): inline URL entry on the board. */
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
+  /** Starter topics: one featured pick plus a browsable set. */
+  const [showAllTopics, setShowAllTopics] = useState(false);
+  /** Compact navigation for phones, where the site shell is not visible. */
+  const [navOpen, setNavOpen] = useState(false);
   /** Spaced repetition (roadmap): due flashcards for the warm-up badge. */
   const [dueCards, setDueCards] = useState(0);
   /** Live persona/voice so the popover reflects saved changes immediately. */
@@ -222,11 +310,37 @@ export default function WelcomeBoardPage() {
     );
 
   return (
-    <div className="mockup-shell relative flex h-full min-h-0 flex-col">
-      {/* Framed chalkboard — full stage without duplicate inner header */}
-      <div className="chalk-frame min-h-0 flex-1">
-        <div className="board-green relative flex h-full min-h-0 flex-col" data-testid="chalkboard-surface">
-          <div className="flex items-center justify-end px-4 pt-3 sm:px-5 sm:pt-4">
+    <div className="lesson-stage">
+      {/* The chalkboard is the whole home screen. */}
+      <div className="board-green absolute inset-0" data-testid="chalkboard-surface" />
+
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-40 flex flex-wrap items-start justify-between gap-2 p-3 sm:p-4">
+        <div className="glass pointer-events-auto flex min-w-0 items-center gap-2.5 rounded-full py-1.5 pl-3 pr-3.5">
+          <span className="mockup-title whitespace-nowrap text-sm sm:text-base">AI Teacher</span>
+          <span className="hidden min-w-0 truncate text-xs text-ink-soft sm:inline">
+            Socratic voice and chalkboard tutor
+          </span>
+        </div>
+        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+          <Link to="/subjects" className="glass-chip hidden sm:inline-flex">
+            Browse
+          </Link>
+          <Link to="/learning" className="glass-chip hidden sm:inline-flex">
+            My learning
+          </Link>
+          <Link to="/settings" className="glass-chip hidden md:inline-flex">
+            Settings
+          </Link>
+          <button
+            type="button"
+            className="glass-chip inline-flex sm:hidden"
+            aria-expanded={navOpen}
+            aria-controls="welcome-nav"
+            onClick={() => setNavOpen((v) => !v)}
+          >
+            Menu
+          </button>
+          <div className="glass rounded-full p-0.5">
             <LessonControlPopover
               subject={prefs.subject ?? "other"}
               gradeLevel={prefs.gradeLevel}
@@ -238,79 +352,193 @@ export default function WelcomeBoardPage() {
               onChange={(patch) => setPrefs((prev) => ({ ...prev, ...patch }))}
             />
           </div>
-          {/* Welcome chalk — the tutor's stand-up greeting, no session yet. */}
-          <div className="pointer-events-none flex flex-1 flex-col items-center justify-center gap-4 px-5 pb-8 text-center sm:px-8">
-            <p className="chalk-font chalk-text text-3xl font-bold sm:text-4xl">Welcome</p>
-            <p className="chalk-font chalk-text text-xl font-medium text-[#E2E8F0] sm:text-2xl">
-              What are we learning today?
-            </p>
-            <p className="max-w-md text-sm leading-relaxed text-[#CBD5E1] sm:text-base">
-              Say it, type it below, upload a photo or PDF, or paste a study link.
-            </p>
-            {dueCards > 0 && (
-              <p className="text-sm font-medium text-[#FDE047]" data-testid="srs-due-badge">
-                {dueCards} flashcard{dueCards === 1 ? "" : "s"} due for review — we&apos;ll warm up
-                with them first.
-              </p>
-            )}
-          </div>
-
-          {isVoiceActive && (
-            <div className="absolute inset-x-4 top-3 z-20 flex items-center justify-center gap-2 rounded-xl border border-[#F5B731]/50 bg-[#161412]/90 px-3.5 py-2 text-center text-sm text-[#F5F2EB] backdrop-blur-sm">
-              <MicIcon size={15} className="text-[#F5B731]" />
-              <span>Listening: &ldquo;{voice.interim || "…"}&rdquo;</span>
-            </div>
-          )}
-          {uploadNote && (
-            <div className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-xl border border-paper-grid bg-[#161412]/90 px-3.5 py-2 text-xs text-ink backdrop-blur-sm">
-              {uploadNote}
-            </div>
-          )}
         </div>
-      </div>
+      </header>
 
-      {/* Startup notices: Gemini API key check & conversational voice preference */}
-      {settingsLoaded && !geminiKeyConfigured && !geminiNoticeDismissed && (
-        <div
-          role="region"
-          aria-label="Gemini API key setup notice"
-          className="mx-auto mt-2.5 flex w-full max-w-4xl flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F5B731]/40 bg-surface px-4 py-2.5 text-xs text-ink"
+      {navOpen && (
+        <nav
+          id="welcome-nav"
+          aria-label="Site navigation"
+          className="glass-strong absolute right-3 top-40 z-50 grid w-60 grid-cols-2 gap-1 rounded-xl p-2 text-sm sm:hidden"
         >
-          <span>
-            A Gemini API key is needed for Gemini Live real-time voice and chalkboard mode.
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => openGeminiKeyModal("missing")}
-              className="min-h-[32px] rounded-lg bg-[#F5B731] px-3 py-1 text-xs font-semibold text-[#0B0E14] hover:bg-[#F7C552]"
-            >
-              Add Gemini key
-            </button>
-            <button
-              type="button"
-              onClick={dismissGeminiNotice}
-              className="min-h-[32px] rounded-lg border border-paper-grid px-2.5 py-1 text-xs text-ink-soft hover:bg-white/10 hover:text-ink"
-            >
-              Dismiss
-            </button>
+          <Link to="/learning" className="rounded-lg px-2.5 py-2 font-medium text-ink hover:bg-white/10" onClick={() => setNavOpen(false)}>
+            My learning
+          </Link>
+          <Link to="/subjects" className="rounded-lg px-2.5 py-2 font-medium text-ink hover:bg-white/10" onClick={() => setNavOpen(false)}>
+            Subjects
+          </Link>
+          <Link to="/library" className="rounded-lg px-2.5 py-2 font-medium text-ink hover:bg-white/10" onClick={() => setNavOpen(false)}>
+            Library
+          </Link>
+          <Link to="/progress" className="rounded-lg px-2.5 py-2 font-medium text-ink hover:bg-white/10" onClick={() => setNavOpen(false)}>
+            Progress
+          </Link>
+          <Link to="/history" className="rounded-lg px-2.5 py-2 font-medium text-ink hover:bg-white/10" onClick={() => setNavOpen(false)}>
+            History
+          </Link>
+          <Link to="/settings" className="rounded-lg px-2.5 py-2 font-medium text-ink hover:bg-white/10" onClick={() => setNavOpen(false)}>
+            Settings
+          </Link>
+        </nav>
+      )}
+
+      {settingsLoaded && !geminiKeyConfigured && !geminiNoticeDismissed && (
+        <div className="pointer-events-none absolute inset-x-0 top-16 z-40 flex justify-center px-3 sm:top-20">
+          <div className="glass-strong pointer-events-auto flex max-w-xl flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs text-ink">
+            <span>A Gemini key unlocks real-time Gemini Live voice.</span>
+            <span className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openGeminiKeyModal("missing")}
+                className="min-h-[32px] rounded-lg bg-[#F5B731] px-3 py-1 text-xs font-semibold text-[#0B0E14] hover:bg-[#F7C552]"
+              >
+                Add key
+              </button>
+              <button
+                type="button"
+                onClick={dismissGeminiNotice}
+                className="min-h-[32px] rounded-lg border border-paper-grid px-2.5 py-1 text-xs text-ink-soft hover:bg-white/10 hover:text-ink"
+              >
+                Dismiss
+              </button>
+            </span>
           </div>
         </div>
       )}
 
-      {voice.supported &&
-        voiceInteractionMode === "unset" &&
-        typeof navigator !== "undefined" &&
-        !navigator.webdriver && (
-          <div
-            role="region"
-            aria-label="Voice conversation preference"
-            className="mx-auto mt-2 flex w-full max-w-4xl flex-wrap items-center justify-between gap-2 rounded-xl border border-paper-grid bg-surface px-4 py-2.5 text-xs text-ink"
+      {uploadNote && (
+        <div className="pointer-events-none absolute inset-x-0 top-16 z-40 flex justify-center px-3 sm:top-20">
+          <div className="pointer-events-auto rounded-lg border border-white/15 bg-black/55 px-3 py-1.5 text-xs text-[#f0ead9] backdrop-blur-sm">
+            {uploadNote}
+          </div>
+        </div>
+      )}
+
+      <aside className="action-rail glass" aria-label="Start a lesson">
+        <RailButton
+          label={isVoiceActive ? "Listening" : "Talk"}
+          icon={<MicIcon size={20} />}
+          onClick={toggleHandsFreeMic}
+          active={isVoiceActive}
+          primary
+          className="hidden lg:flex"
+        />
+        <RailButton
+          label="Upload"
+          icon={<PaperclipIcon size={18} />}
+          disabled={busy !== null}
+          onClick={() => uploadInputRef.current?.click()}
+        />
+        <RailButton
+          label="Link"
+          icon={<LinkIcon size={18} />}
+          disabled={busy !== null}
+          active={linkOpen}
+          onClick={() => setLinkOpen((v) => !v)}
+        />
+        <RailDivider />
+        <RailButton
+          label="Ideas"
+          icon={<SparklesIcon size={18} />}
+          active={showAllTopics}
+          onClick={() => setShowAllTopics((v) => !v)}
+        />
+      </aside>
+
+      <main className="absolute inset-0 z-10 flex items-center overflow-y-auto px-4 pb-72 pt-36 sm:px-6 sm:pt-32 lg:pb-32">
+        <div className="mx-auto my-auto w-full max-w-3xl">
+          <p className="chalk-font text-xs font-bold uppercase tracking-[0.24em] text-[#F5B731]">
+            Welcome
+          </p>
+          <h1 className="chalk-font chalk-text mt-2 text-3xl font-bold leading-tight sm:text-5xl">
+            What are we learning today?
+          </h1>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#cbd5e1] sm:text-base">
+            Pick a starting point, or say it in your own words. Voice, typing, a photo, a PDF, or a
+            study link all work.
+          </p>
+          {dueCards > 0 && (
+            <p className="mt-2 text-sm font-medium text-[#FDE047]" data-testid="srs-due-badge">
+              {dueCards} flashcard{dueCards === 1 ? "" : "s"} due for review. We will warm up with
+              them first.
+            </p>
+          )}
+
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {(showAllTopics ? STARTER_TOPICS : STARTER_TOPICS.slice(0, 4)).map((topic, index) => (
+              <button
+                key={topic.title}
+                type="button"
+                data-featured={index === 0 ? "true" : undefined}
+                disabled={busy !== null}
+                onClick={() => void begin(topic.prompt)}
+                className="topic-card"
+              >
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[#F5B731]">
+                  {topic.subject}
+                </span>
+                <span className="text-base font-semibold text-[#F8FAFC]">{topic.title}</span>
+                <span className="text-xs leading-snug text-[#cbd5e1]">{topic.blurb}</span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowAllTopics((v) => !v)}
+            aria-expanded={showAllTopics}
+            className="glass-chip mt-3 inline-flex"
           >
-            <span>
-              Keep the mic live continuously for natural hands-free conversation, or click the mic each turn?
+            {showAllTopics ? "Show fewer ideas" : "More ideas"}
+          </button>
+        </div>
+      </main>
+
+      {isVoiceActive && (
+        <div className="pointer-events-none absolute inset-x-0 top-16 z-30 flex justify-center px-3 sm:top-20">
+          <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#F5B731]/50 bg-[#161412]/90 px-3.5 py-1.5 text-xs text-[#F5F2EB] backdrop-blur-sm">
+            <MicIcon size={14} className="text-[#F5B731]" />
+            <span>Listening: {voice.interim || "..."}</span>
+          </div>
+        </div>
+      )}
+
+      <section className="chat-dock glass" aria-label="Start with your voice or a question">
+        <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-ink">
+          <span
+            className={`h-2 w-2 rounded-full ${
+              isVoiceActive ? "bg-[#F5B731]" : busy ? "bg-[#94a3b8]" : "bg-[#34d399]"
+            }`}
+            aria-hidden="true"
+          />
+          {isVoiceActive ? "Listening" : busy ? "Getting the board ready" : "Tutor is ready"}
+        </div>
+
+        <div className="mb-2 max-h-24 overflow-y-auto pr-1 text-sm leading-relaxed text-[#f1f5f9]">
+          <SparklesIcon size={15} className="mr-1.5 inline-block align-[-2px] text-[#F5B731]" />
+          {busy ? (
+            <span className="inline-flex items-center gap-2">
+              <Spinner /> {busy}
             </span>
-            <div className="flex items-center gap-2">
+          ) : error ? (
+            <span className="text-chalk-pink">{error}</span>
+          ) : voice.error ? (
+            <span data-testid="voice-fallback" className="text-chalk-pink">
+              {voice.error}
+            </span>
+          ) : voice.interim ? (
+            <span className="text-chalk">{voice.interim}</span>
+          ) : (
+            "Hey! I'm glad you're here. What are we learning today?"
+          )}
+        </div>
+
+        {voice.supported &&
+          voiceInteractionMode === "unset" &&
+          typeof navigator !== "undefined" &&
+          !navigator.webdriver && (
+            <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[11px] text-ink-soft">
+              <span>Keep the mic live between turns?</span>
               <button
                 type="button"
                 onClick={() => {
@@ -318,9 +546,9 @@ export default function WelcomeBoardPage() {
                   void updateSettings({ voiceMode: true }).catch(() => undefined);
                   voice.startListening();
                 }}
-                className="min-h-[32px] rounded-lg bg-[#F5B731] px-3 py-1 text-xs font-semibold text-[#0B0E14] hover:bg-[#F7C552]"
+                className="rounded-md bg-[#F5B731] px-2 py-0.5 font-semibold text-[#161412] hover:bg-[#F7C552]"
               >
-                Yes, hands-free voice
+                Hands-free
               </button>
               <button
                 type="button"
@@ -329,70 +557,15 @@ export default function WelcomeBoardPage() {
                   void updateSettings({ voiceMode: false }).catch(() => undefined);
                   voice.stopListening();
                 }}
-                className="min-h-[32px] rounded-lg border border-paper-grid px-2.5 py-1 text-xs text-ink-soft hover:bg-white/10 hover:text-ink"
+                className="rounded-md border border-white/15 px-2 py-0.5 font-medium text-ink-soft hover:bg-white/10 hover:text-ink"
               >
-                No, click mic to talk
+                Click to talk
               </button>
             </div>
-          </div>
-        )}
+          )}
 
-      {/* Conversational answer bar — the only way in, exactly like a lesson. */}
-      <div className="shrink-0 px-3 pt-3 sm:px-5">
-        <div className="answer-bar mx-auto flex max-w-4xl items-center gap-2 px-2.5 py-2">
-          {micButton}
-          <label htmlFor="answer-input" className="sr-only">
-            Ask anything or say what to teach you today
-          </label>
-          <input
-            id="answer-input"
-            className="min-h-[44px] min-w-0 flex-1 bg-transparent px-2 text-sm text-ink outline-none"
-            placeholder="Ask anything — or say what to teach you today…"
-            value={typed}
-            disabled={busy !== null}
-            onChange={(e) => setTyped(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && typed.trim()) submitTyped();
-            }}
-            autoComplete="off"
-            aria-describedby="answer-hint"
-          />
-          <span id="answer-hint" className="sr-only">Press Enter to send</span>
-          <button
-            type="button"
-            aria-label="Send"
-            disabled={busy !== null || typed.trim().length === 0}
-            onClick={submitTyped}
-            className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#F5B731] text-[#161412] shadow transition-colors [touch-action:manipulation] hover:bg-[#F7C552] disabled:opacity-45"
-          >
-            <SendIcon size={18} />
-          </button>
-          <button
-            type="button"
-            aria-label="Upload a photo or PDF"
-            disabled={busy !== null}
-            onClick={() => uploadInputRef.current?.click()}
-            className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-[#4A4238] bg-[#2B2620] text-[#F5F2EB] shadow transition-colors [touch-action:manipulation] hover:border-[#F5B731]/60 hover:bg-[#352F27] disabled:opacity-45"
-          >
-            <PaperclipIcon size={18} />
-          </button>
-          <button
-            type="button"
-            aria-label="Import a study link"
-            title="Import from Google Classroom, Moodle, or any study page"
-            disabled={busy !== null}
-            onClick={() => setLinkOpen((v) => !v)}
-            className={`flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border shadow transition-colors [touch-action:manipulation] disabled:opacity-45 ${
-              linkOpen
-                ? "border-[#F5B731] bg-[#F5B731] text-[#161412]"
-                : "border-[#4A4238] bg-[#2B2620] text-[#F5F2EB] hover:border-[#F5B731]/60 hover:bg-[#352F27]"
-            }`}
-          >
-            <LinkIcon size={18} />
-          </button>
-        </div>
         {linkOpen && (
-          <div className="mx-auto mt-2 flex max-w-4xl items-center gap-2">
+          <div className="mb-2 flex items-center gap-2">
             <input
               autoFocus
               type="url"
@@ -404,45 +577,61 @@ export default function WelcomeBoardPage() {
                 if (e.key === "Enter") void importLink();
                 if (e.key === "Escape") setLinkOpen(false);
               }}
-              className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-paper-grid bg-[#161412] px-3.5 text-sm text-ink placeholder:text-[#8E867B] outline-none focus:border-[#F5B731]"
+              className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-paper-grid bg-[#161412] px-3 text-sm text-ink placeholder:text-[#8E867B] outline-none focus:border-[#F5B731]"
             />
             <button
               type="button"
               disabled={!linkUrl.trim() || busy !== null}
               onClick={() => void importLink()}
-              className="min-h-[44px] shrink-0 rounded-xl bg-[#F5B731] px-4 text-sm font-semibold text-[#161412] transition-colors hover:bg-[#F7C552] disabled:opacity-45"
+              className="min-h-[40px] shrink-0 rounded-lg bg-[#F5B731] px-3 text-xs font-semibold text-[#161412] transition-colors hover:bg-[#F7C552] disabled:opacity-45"
             >
               Import
             </button>
           </div>
         )}
-      </div>
 
-      {/* Tutor speech bubble: greeting is local, voice errors surface here. */}
-      <div className="shrink-0 px-3 pb-4 pt-2.5 sm:px-5">
-        <div className="speech-bubble mx-auto flex max-w-4xl items-start gap-2.5 px-4 py-3 text-sm">
-          <SparklesIcon size={16} className="mt-0.5 text-[#F5B731]" />
-          <div className="min-w-0 flex-1">
-            {busy ? (
-              <span className="inline-flex items-center gap-2">
-                <Spinner /> {busy}
-              </span>
-            ) : error ? (
-              <span className="text-chalk-pink">{error}</span>
-            ) : voice.error ? (
-              <span data-testid="voice-fallback" className="text-chalk-pink">
-                {voice.error}
-              </span>
-            ) : voice.interim ? (
-              `You: ${voice.interim}`
-            ) : (
-              "Hey! I'm so glad you're here. What are we learning today?"
-            )}
-          </div>
+        <div className="answer-bar flex items-center gap-2 px-2 py-1.5">
+          <span className="lg:hidden">{micButton}</span>
+          <label htmlFor="answer-input" className="sr-only">
+            Ask anything or say what to teach you today
+          </label>
+          <input
+            id="answer-input"
+            className="min-h-[44px] min-w-0 flex-1 bg-transparent px-1 text-sm text-ink outline-none"
+            placeholder="Ask anything…"
+            value={typed}
+            disabled={busy !== null}
+            onChange={(e) => setTyped(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && typed.trim()) submitTyped();
+            }}
+            autoComplete="off"
+            aria-describedby="answer-hint"
+          />
+          <span id="answer-hint" className="sr-only">
+            Press Enter to send
+          </span>
+          <button
+            type="button"
+            aria-label="Upload a photo or PDF"
+            disabled={busy !== null}
+            onClick={() => uploadInputRef.current?.click()}
+            className="flex h-9 w-9 min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-white/10 hover:text-ink disabled:opacity-45"
+          >
+            <PaperclipIcon size={17} />
+          </button>
+          <button
+            type="button"
+            aria-label="Send"
+            disabled={busy !== null || typed.trim().length === 0}
+            onClick={submitTyped}
+            className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#F5B731] text-[#161412] shadow transition-colors [touch-action:manipulation] hover:bg-[#F7C552] disabled:opacity-45"
+          >
+            <SendIcon size={18} />
+          </button>
         </div>
-      </div>
+      </section>
 
-      {/* Hidden file input: images + PDFs. */}
       <input
         ref={uploadInputRef}
         type="file"

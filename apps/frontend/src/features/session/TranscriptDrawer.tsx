@@ -91,7 +91,7 @@ export function TranscriptDrawer({
   return (
     <aside
       aria-label="Conversation transcript"
-      className={`absolute inset-y-0 right-0 z-30 flex w-full max-w-sm flex-col border-l border-white/10 bg-board-deep/95 text-chalk shadow-panel backdrop-blur-sm transition-transform duration-300 ${
+      className={`absolute inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col border-l border-white/10 bg-board-deep/95 text-chalk shadow-panel backdrop-blur-sm transition-transform duration-300 ${
         open ? "translate-x-0" : "translate-x-full"
       }`}
     >

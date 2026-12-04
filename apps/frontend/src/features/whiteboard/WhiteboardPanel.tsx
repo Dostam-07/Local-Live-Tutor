@@ -10,6 +10,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DefaultColorThemePalette, Editor, Tldraw } from "tldraw";
 import "tldraw/tldraw.css";
 
+import {
+  EraserIcon,
+  PenToolIcon,
+  PointerIcon,
+  TrashIcon,
+  UndoIcon,
+} from "../../components/Icons";
 import { useWhiteboardStore } from "../../stores/whiteboardStore";
 import { applyOpToEditor, scheduleChalkRelayout } from "./opsBridge";
 
@@ -178,34 +185,34 @@ export function WhiteboardPanel({
       <Tldraw key={sessionId} onMount={handleMount} hideUi />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 top-0 z-10">
         {/* Chalk toolbar (top-left overlay, tldraw UI hidden). */}
-        <div className="pointer-events-auto absolute left-3 top-3 flex items-center gap-1 rounded-full border border-white/15 bg-black/35 px-2 py-1 backdrop-blur-sm">
+        <div className="pointer-events-auto absolute left-3 top-28 flex items-center gap-1 rounded-full border border-white/15 bg-black/35 px-2 py-1 backdrop-blur-sm lg:top-16">
           <ToolbarButton
             label="Select"
             active={tool === "select"}
             onClick={() => setToolAndState("select")}
           >
-            ✋
+            <PointerIcon size={16} />
           </ToolbarButton>
           <ToolbarButton
             label="Chalk (draw)"
             active={tool === "draw"}
             onClick={() => setToolAndState("draw")}
           >
-            🖊
+            <PenToolIcon size={16} />
           </ToolbarButton>
           <ToolbarButton
             label="Eraser"
             active={tool === "eraser"}
             onClick={() => setToolAndState("eraser")}
           >
-            🧽
+            <EraserIcon size={16} />
           </ToolbarButton>
           <span className="mx-1 h-4 w-px bg-white/20" aria-hidden />
           <ToolbarButton label="Undo" onClick={undo}>
-            ↶
+            <UndoIcon size={16} />
           </ToolbarButton>
           <ToolbarButton label="Clear board" onClick={() => void clearBoard()}>
-            🗑
+            <TrashIcon size={16} />
           </ToolbarButton>
         </div>
       </div>

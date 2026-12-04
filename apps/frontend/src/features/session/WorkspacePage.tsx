@@ -14,7 +14,6 @@ import type { LessonLanguage, Message, Session, StudyStats, WhiteboardOperation 
 import { BADGES, detectLessonLanguage } from "@local-live-tutor/shared";
 
 import { Banner, Spinner } from "../../components/ui";
-import { Orb } from "../../components/Orb";
 import {
   CheckCircleIcon,
   DownloadIcon,
@@ -48,6 +47,7 @@ import { CHALK_STEP_MS, scheduleChalkOps, runChalkSequence } from "../whiteboard
 import { setBoardLanguage } from "../whiteboard/opsBridge";
 import { WhiteboardPanel } from "../whiteboard/WhiteboardPanel";
 import { LessonControlPopover } from "./LessonControls";
+import { RailButton, RailDivider } from "./LessonRail";
 import { ProblemSetupOverlay } from "./ProblemSetupOverlay";
 import { TranscriptDrawer, type ChatEntry } from "./TranscriptDrawer";
 import { FeedbackPrompt } from "./FeedbackPrompt";
@@ -170,7 +170,7 @@ export default function WorkspacePage() {
 
   /**
    * Show the sticky note on a hint or a correct answer; auto-hide after 8s.
-   * Escalating variants (user spec): correct answers streak up 🔥, and repeated
+   * Escalating variants (user spec): correct answers streak up, and repeated
    * hints rotate warmer messages so it never feels like a broken record.
    */
   const showEncouragement = useCallback(
@@ -182,13 +182,13 @@ export default function WorkspacePage() {
         const streak = stats?.answerStreak ?? 1;
         const title =
           streak >= 5
-            ? "⚡ UNSTOPPABLE!"
+            ? "UNSTOPPABLE!"
             : streak >= 3
-              ? "🔥 On fire!"
-              : "🎉 You're doing great!";
+              ? "On fire!"
+              : "You're doing great!";
         const body =
           streak >= 5
-            ? `Five in a row — ${streak} streak! Keep the momentum going.`
+            ? `Five in a row: ${streak} streak. Keep the momentum going.`
             : streak >= 3
               ? `${streak} correct in a row. Small steps lead to big understanding.`
               : "Exactly right — small steps lead to big understanding.";
@@ -196,10 +196,11 @@ export default function WorkspacePage() {
       } else {
         hintCountRef.current += 1;
         const n = hintCountRef.current;
-        const title = n >= 3 ? "🧠 Every expert was once stuck" : n === 2 ? "💪 You're close now" : "💡 Keep going!";
+        const title =
+          n >= 3 ? "Every expert was once stuck" : n === 2 ? "You are close now" : "Keep going!";
         const body =
           n >= 3
-            ? "Asking for a hint is a power move — that's how learning works."
+            ? "Asking for a hint is a power move. That is how learning works."
             : n === 2
               ? "One more nudge and it will click."
               : "Small steps lead to big understanding.";
@@ -1145,20 +1146,26 @@ export default function WorkspacePage() {
   const quizPct = session.quizScore[1] > 0 ? Math.round((session.quizScore[0] / session.quizScore[1]) * 100) : null;
 
   return (
-    <div className="mockup-shell relative flex h-full min-h-0 flex-col">
-      {/* Header: title · level/XP · New session · Lesson settings (zero canvas overlap). */}
-      <header className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="mockup-title whitespace-nowrap">AI Teacher</span>
-          <span className="hidden min-w-0 truncate text-sm text-ink-soft md:inline">
-            Socratic voice &amp; chalkboard tutor
-            {session.currentGoal ? ` · ${session.currentGoal}` : ""}
+    <div className="lesson-stage">
+      {/* Full-bleed chalkboard: the lesson owns the whole viewport. */}
+      <div
+        className="board-green absolute inset-0"
+        onPointerDownCapture={() => noteStudentInteraction("tapped")}
+      >
+        <WhiteboardPanel key={sessionId} sessionId={sessionId} onDrawingChange={setDrawingOnBoard} />
+      </div>
+
+      {/* Top overlay: identity and session links float over the board. */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-40 flex flex-wrap items-start justify-between gap-2 p-3 sm:p-4">
+        <div className="glass pointer-events-auto flex min-w-0 items-center gap-2.5 rounded-full py-1.5 pl-3 pr-3.5">
+          <span className="mockup-title whitespace-nowrap text-sm sm:text-base">AI Teacher</span>
+          <span className="hidden min-w-0 max-w-[26rem] truncate text-xs text-ink-soft lg:inline">
+            {session.currentGoal ? `Learning: ${session.currentGoal}` : "Socratic voice and chalkboard tutor"}
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* XP / level / streak pill (gamification, ADR-0006). */}
+        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
           <div
-            className="relative flex min-h-[36px] items-center gap-2 rounded-full border border-[#F5B731]/40 bg-[#F5B731]/10 px-3 py-1 text-xs font-medium text-[#FFE066] sm:text-sm"
+            className="glass flex min-h-[36px] items-center gap-2 rounded-full px-3 py-1 text-xs font-medium text-[#FFE066] sm:text-sm"
             title={"Quiz score: ".concat(String(session.quizScore[0]), " of ", String(session.quizScore[1]))}
           >
             <ZapIcon size={14} className="text-[#F5B731]" />
@@ -1170,9 +1177,11 @@ export default function WorkspacePage() {
               />
             </span>
             <span className="tabular-nums">{session.xp} XP</span>
-            {quizPct !== null && <span>· {quizPct}%</span>}
+            {quizPct !== null && <span className="hidden sm:inline">· {quizPct}%</span>}
             {(stats?.dailyStreak ?? 0) > 0 && (
-              <span title={`${stats?.dailyStreak ?? 0}-day study streak`}>· {stats?.dailyStreak}d</span>
+              <span className="hidden sm:inline" title={`${stats?.dailyStreak ?? 0}-day study streak`}>
+                · {stats?.dailyStreak}d
+              </span>
             )}
             {xpToast !== null && (
               <span className="xp-toast absolute -top-8 right-0 rounded-full bg-[#F5B731] px-2 py-0.5 text-xs font-bold text-[#161412]">
@@ -1190,274 +1199,119 @@ export default function WorkspacePage() {
               </span>
             )}
           </div>
+          <Link to="/history" className="glass-chip hidden sm:inline-flex">
+            My learning
+          </Link>
+          <button type="button" className="glass-chip inline-flex" onClick={() => setDrawerOpen(true)}>
+            Transcript
+          </button>
           {hasRealLesson ? (
             <button
               type="button"
               data-testid="new-session-btn"
-              className="min-h-[36px] whitespace-nowrap rounded-full border border-paper-grid bg-[#2B2620] px-3 py-1 text-xs font-semibold text-ink transition-colors hover:bg-[#352F27] sm:text-sm"
+              className="glass-chip inline-flex"
               onClick={() => setExitFeedbackOpen(true)}
             >
               + New session
             </button>
           ) : (
-            <Link
-              to="/"
-              className="inline-flex min-h-[36px] items-center whitespace-nowrap rounded-full border border-paper-grid bg-[#2B2620] px-3 py-1 text-xs font-semibold text-ink transition-colors hover:bg-[#352F27] sm:text-sm"
-            >
+            <Link to="/" className="glass-chip inline-flex">
               + New session
             </Link>
           )}
-          <Link
-            to="/history"
-            className="inline-flex min-h-[36px] items-center whitespace-nowrap rounded-full border border-paper-grid bg-[#2B2620] px-3 py-1 text-xs font-semibold text-ink transition-colors hover:bg-[#352F27] sm:text-sm"
-          >
-            My learning
-          </Link>
-          <button
-            type="button"
-            className="min-h-[36px] whitespace-nowrap rounded-full border border-paper-grid bg-[#2B2620] px-3 py-1 text-xs font-medium text-ink transition-colors hover:bg-[#352F27] sm:text-sm"
-            onClick={() => setDrawerOpen(true)}
-          >
-            Transcript
-          </button>
-          <LessonControlPopover
-            subject={session.subject}
-            gradeLevel={session.gradeLevel}
-            helpLevel={session.helpLevel}
-            disabled={thinking}
-            persona={tutorPersona}
-            voice={tutorVoicePref}
-            language={lessonLanguage}
-            updateSettings={(patch) => {
-              applySession({ ...session, ...patch });
-              void api
-                .updateSession(sessionId, patch)
-                .then(applySession)
-                .catch(() => setUploadNote("Could not save the lesson settings."));
-            }}
-            onChange={(patch) => {
-              applySession({ ...session, ...patch });
-              void api
-                .updateSession(sessionId, patch)
-                .then(applySession)
-                .catch(() => setUploadNote("Could not save the lesson settings."));
-            }}
-          />
+          <div className="glass rounded-full p-0.5">
+            <LessonControlPopover
+              subject={session.subject}
+              gradeLevel={session.gradeLevel}
+              helpLevel={session.helpLevel}
+              disabled={thinking}
+              persona={tutorPersona}
+              voice={tutorVoicePref}
+              language={lessonLanguage}
+              updateSettings={(patch) => {
+                applySession({ ...session, ...patch });
+                void api
+                  .updateSession(sessionId, patch)
+                  .then(applySession)
+                  .catch(() => setUploadNote("Could not save the lesson settings."));
+              }}
+              onChange={(patch) => {
+                applySession({ ...session, ...patch });
+                void api
+                  .updateSession(sessionId, patch)
+                  .then(applySession)
+                  .catch(() => setUploadNote("Could not save the lesson settings."));
+              }}
+            />
+          </div>
         </div>
       </header>
 
-      {/* Framed chalkboard. */}
-      <div className="chalk-frame mx-3 min-h-0 flex-1 sm:mx-5">
-        <div
-          className="board-green relative h-full min-h-0"
-          // Board contact (drawing, panning, zooming) is engagement too —
-          // capture-phase so every child tool sees it first.
-          onPointerDownCapture={() => noteStudentInteraction("tapped")}
-        >
-          <WhiteboardPanel key={sessionId} sessionId={sessionId} onDrawingChange={setDrawingOnBoard} />
-
-          {/* Sticky encouragement note — only on a hint or a correct answer. */}
-          {note && (
-            <div
-              data-testid="encouragement-note"
-              className="sticky-note pointer-events-none absolute right-4 top-24 z-30 max-w-[180px] px-3 py-2"
-            >
-              <p className="text-xs font-bold">{note.title}</p>
-              <p className="mt-1 text-[11px] leading-snug">{note.body}</p>
-            </div>
-          )}
-
-          {/* Lesson settings moved to header bar to eliminate overlap with tldraw toolbar */}
-
-          {/* Upload notice. */}
-          {uploadNote && (
-            <div className="absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-lg border border-white/15 bg-black/45 px-3 py-1.5 text-xs text-[#f0ead9] backdrop-blur-sm">
-              {uploadNote}
-            </div>
-          )}
-
-          {/* First-run material overlay ONLY when the student has something to
-              confirm (uploaded file / typed topic). A fresh session stays on
-              the open board so the greeting conversation can start (ADR-0006). */}
-          {!started && material && !greetingDelivered && (
-            <ProblemSetupOverlay
-              session={session}
-              onConfirmed={() => {
-                setStarted(true);
-                void api.getSession(sessionId).then(setSession);
-                void openLesson();
-              }}
-            />
-          )}
-
-          {/* Ritual completion CTA (ADR-0009): download appears ONLY after
-              the erase → recap-chalk → spoken sign-off choreography. */}
-          {ritualDone && (
-            <div className="absolute left-1/2 top-3 z-30 -translate-x-1/2">
-              <a
-                href={`/api/sessions/${sessionId}/export.notes.html`}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="ritual-download"
-                className="flex items-center gap-2 rounded-full border border-[#F5B731]/50 bg-[#221E19]/95 px-4 py-2 text-sm font-semibold text-[#FFE066] shadow-lg backdrop-blur-sm transition-colors hover:bg-[#2B2620] [touch-action:manipulation]"
-              >
-                <DownloadIcon size={16} /> Download study notes
-              </a>
-            </div>
-          )}
-
-          {/* Live quiz card (user spec: quizzes can be multiple-choice or
-              spoken). Buttons for choices; the mic stays open for open ones.
-              dir=auto: RTL quiz text renders correctly (RTL roadmap). */}
-          {activeQuiz && !ritualDone && (
-            <div
-              data-testid="quiz-card"
-              role="group"
-              aria-label="Quiz question"
-              dir="auto"
-              className="absolute inset-x-4 bottom-[82px] z-30 mx-auto max-w-2xl rounded-2xl border border-[#F5B731]/50 bg-[#221E19]/95 p-4 shadow-xl"
-            >
-              <p id="quiz-question" className="mb-3 flex items-start gap-2 text-sm font-semibold text-[#F5F2EB]">
-                <CheckCircleIcon size={16} className="mt-0.5 text-[#F5B731]" />
-                <span>{activeQuiz.question}</span>
-              </p>
-              {activeQuiz.choices?.length ? (
-                <div role="group" aria-labelledby="quiz-question" className="flex flex-wrap gap-2.5">
-                  {activeQuiz.choices.map((choice) => (
-                    <button
-                      key={choice}
-                      type="button"
-                      disabled={thinking}
-                      onClick={() => {
-                        noteStudentInteraction("tapped");
-                        setActiveQuiz(null);
-                        void sendTurn(choice);
-                      }}
-                      className="quiz-choice flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#F5B731]/50 bg-[#2B2620] px-4 py-2 text-sm font-semibold text-[#FFE066] transition-colors hover:bg-[#352F27] disabled:opacity-50 [touch-action:manipulation]"
-                    >
-                      {choice}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs italic text-chalk/70">
-                  Speak or type your answer — or say “I don’t know” for a hint.
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Answer bar: conversational — ask anything at any time. */}
-          {(started || greetingDelivered) && (
-            <div className="absolute inset-x-4 bottom-3 z-20">
-            <div className="answer-bar flex items-center gap-2 px-2 py-2">
-              {micOrbCompact}
-              <label htmlFor="answer-input" className="sr-only">
-                Ask anything or answer the tutor
-              </label>
-              <input
-                id="answer-input"
-                className="h-10 min-w-0 flex-1 bg-transparent px-2 text-sm text-chalk outline-none"
-                placeholder="Ask anything — or answer the tutor…"
-                value={typed}
-                onChange={(e) => {
-                  setTyped(e.target.value);
-                  // Typing IS engagement: restart the quiet countdown, and
-                  // drop the check-in bubble the moment the student acts.
-                  noteStudentInteraction("typed");
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && typed.trim()) {
-                    void sendTurn(typed, false, "text");
-                    setTyped("");
-                  }
-                }}
-                disabled={uploading || recapping}
-                autoComplete="off"
-                aria-describedby="answer-hint"
-              />
-              <span id="answer-hint" className="sr-only">Press Enter to send</span>
-              <button
-                type="button"
-                aria-label="Send answer"
-                disabled={uploading || recapping || typed.trim().length === 0}
-                onClick={() => {
-                  void sendTurn(typed, false, "text");
-                  setTyped("");
-                }}
-                className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#F5B731] text-[#161412] shadow transition-colors [touch-action:manipulation] hover:bg-[#F7C552] disabled:opacity-45"
-              >
-                <SendIcon size={18} />
-              </button>
-            </div>
-          </div>
-          )}
-        </div>
-      </div>
-
-      {/* Gemini key & voice-mode banners inside lessons */}
       {dialogueMode === "gemini_live" && !geminiKeyConfigured && (
-        <div className="mx-3 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F5B731]/40 bg-surface px-4 py-2 text-xs text-ink sm:mx-5">
-          <span>Gemini API key is needed for Gemini Live voice in this lesson.</span>
-          <button
-            type="button"
-            onClick={() => openGeminiKeyModal("missing")}
-            className="min-h-[30px] rounded-lg bg-[#F5B731] px-3 py-1 text-xs font-semibold text-[#0B0E14] hover:bg-[#F7C552]"
-          >
-            Enter Gemini key
-          </button>
+        <div className="pointer-events-none absolute inset-x-0 top-16 z-40 flex justify-center px-3 sm:top-20">
+          <div className="glass-strong pointer-events-auto flex max-w-xl flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs text-ink">
+            <span>Gemini Live voice needs an API key.</span>
+            <button
+              type="button"
+              onClick={() => openGeminiKeyModal("missing")}
+              className="min-h-[32px] rounded-lg bg-[#F5B731] px-3 py-1 text-xs font-semibold text-[#0B0E14] hover:bg-[#F7C552]"
+            >
+              Add key
+            </button>
+          </div>
         </div>
       )}
 
-      {voice.supported &&
-        voiceInteractionMode === "unset" &&
-        typeof navigator !== "undefined" &&
-        !navigator.webdriver && (
-          <div className="mx-3 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-paper-grid bg-surface px-4 py-2 text-xs text-ink sm:mx-5">
-            <span>
-              Keep the mic live continuously across turns (hands-free), or click mic each time?
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setVoiceInteractionMode("hands_free");
-                  void useSettingsStore.getState().update({ voiceMode: true }).catch(() => undefined);
-                  voice.startListening();
-                }}
-                className="min-h-[30px] rounded-lg bg-[#F5B731] px-3 py-1 text-xs font-semibold text-[#0B0E14] hover:bg-[#F7C552]"
-              >
-                Hands-free voice
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setVoiceInteractionMode("push_to_talk");
-                  void useSettingsStore.getState().update({ voiceMode: false }).catch(() => undefined);
-                  voice.stopListening();
-                }}
-                className="min-h-[30px] rounded-lg border border-paper-grid px-2.5 py-1 text-xs text-ink-soft hover:bg-white/10 hover:text-ink"
-              >
-                Click mic to talk
-              </button>
-            </div>
+      {uploadNote && (
+        <div className="pointer-events-none absolute inset-x-0 top-16 z-40 flex justify-center px-3 sm:top-20">
+          <div className="pointer-events-auto rounded-lg border border-white/15 bg-black/55 px-3 py-1.5 text-xs text-[#f0ead9] backdrop-blur-sm">
+            {uploadNote}
           </div>
-        )}
+        </div>
+      )}
 
-      {/* Action orb row: accessible high-contrast studio buttons + >= 12px spacing */}
-      <div className="flex shrink-0 flex-wrap items-start justify-center gap-3 px-3 py-3 sm:gap-4 sm:px-5">
-        <Orb label="Voice" icon={<MicIcon size={18} />} active={isVoiceListening} onClick={onMicClick} />
-        <Orb
-          label="Type"
-          icon={<KeyboardIcon size={18} />}
-          onClick={() => {
-            setDrawerOpen(true);
-            window.setTimeout(() => {
-              document.querySelector<HTMLTextAreaElement>("textarea")?.focus();
-            }, 350);
-          }}
+      {/* Right action rail: voice first, then every lesson action. */}
+      <aside className="action-rail glass" aria-label="Lesson actions">
+        <RailButton
+          label={isVoiceListening ? "Listening" : "Talk"}
+          icon={<MicIcon size={20} />}
+          onClick={onMicClick}
+          active={isVoiceListening}
+          primary
         />
-        <Orb
+        <RailButton
+          label="Hint"
+          icon={<LightbulbIcon size={18} />}
+          disabled={thinking || (!started && !greetingDelivered)}
+          onClick={() => void sendTurn("I'm stuck. Give me a hint, please.")}
+        />
+        <RailButton
+          label="Explain"
+          icon={<MessageSquareIcon size={18} />}
+          disabled={thinking || (!started && !greetingDelivered)}
+          onClick={() => void sendTurn("Explain this completely so I really understand it.")}
+        />
+        <RailButton
+          label="Quiz"
+          icon={<CheckCircleIcon size={18} />}
+          disabled={thinking || (!started && !greetingDelivered)}
+          onClick={() => void sendTurn("Quiz me on what we just covered.")}
+        />
+        <RailButton
+          label="Cards"
+          icon={<LayersIcon size={18} />}
+          disabled={thinking || (!started && !greetingDelivered)}
+          onClick={() => void sendTurn("Please make me flashcards from this lesson.")}
+        />
+        <RailButton
+          label="Write"
+          icon={<PenToolIcon size={18} />}
+          disabled={thinking}
+          onClick={() =>
+            setHandwriting(activeQuiz?.question ?? session?.extractedProblem?.slice(0, 150) ?? "")
+          }
+        />
+        <RailButton
           label="Upload"
           icon={<PaperclipIcon size={18} />}
           disabled={uploading || thinking}
@@ -1466,47 +1320,221 @@ export default function WorkspacePage() {
             uploadInputRef.current?.click();
           }}
         />
-        <Orb
-          label="Hint"
-          icon={<LightbulbIcon size={18} />}
-          disabled={thinking || (!started && !greetingDelivered)}
-          onClick={() => void sendTurn("I'm stuck — give me a hint, please.")}
+        <RailDivider />
+        <RailButton label="Save" icon={<DownloadIcon size={18} />} onClick={downloadLesson} />
+        <RailButton
+          label="Clear"
+          icon={<EraserIcon size={18} />}
+          tone="danger"
+          onClick={() => void clearBoard()}
         />
-        <Orb
-          label="Explain"
-          icon={<MessageSquareIcon size={18} />}
-          disabled={thinking || (!started && !greetingDelivered)}
-          onClick={() => void sendTurn("Explain this completely so I really understand it.")}
-        />
-        <Orb
-          label="Quiz"
-          icon={<CheckCircleIcon size={18} />}
-          disabled={thinking || (!started && !greetingDelivered)}
-          onClick={() => void sendTurn("Quiz me on what we just covered.")}
-        />
-        <Orb
-          label="Cards"
-          icon={<LayersIcon size={18} />}
-          disabled={thinking || (!started && !greetingDelivered)}
-          onClick={() => void sendTurn("Please make me flashcards from this lesson.")}
-        />
-        <Orb
-          label="Write"
-          icon={<PenToolIcon size={18} />}
-          disabled={thinking}
-          onClick={() =>
-            setHandwriting(
-              activeQuiz?.question ??
-              session?.extractedProblem?.slice(0, 150) ??
-              "",
-            )
-          }
-        />
-        <Orb label="Save" icon={<DownloadIcon size={18} />} onClick={downloadLesson} />
-        <Orb label="Clear" icon={<EraserIcon size={18} />} onClick={() => void clearBoard()} />
-      </div>
+      </aside>
 
-      {/* Hidden file input: images + PDFs. */}
+      {note && (
+        <div
+          data-testid="encouragement-note"
+          className="sticky-note pointer-events-none absolute right-4 top-24 z-30 max-w-[180px] px-3 py-2 lg:right-24"
+        >
+          <p className="text-xs font-bold">{note.title}</p>
+          <p className="mt-1 text-[11px] leading-snug">{note.body}</p>
+        </div>
+      )}
+
+      {/* Transparent conversation: caption plus a typing bar, bottom-left. */}
+      <section className="chat-dock glass" aria-label="Talk with your tutor">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-ink">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                isVoiceListening ? "bg-[#F5B731]" : thinking ? "bg-[#94a3b8]" : "bg-[#34d399]"
+              }`}
+              aria-hidden="true"
+            />
+            {isVoiceListening ? "Listening" : thinking ? "Tutor is thinking" : "Tutor is ready"}
+          </div>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            className="rounded-full px-2 py-0.5 text-xs font-medium text-ink-soft transition-colors hover:bg-white/10 hover:text-ink"
+          >
+            Full transcript
+          </button>
+        </div>
+
+        <div
+          className="mb-2 max-h-28 overflow-y-auto pr-1 text-sm leading-relaxed text-[#f1f5f9]"
+          data-testid="speech-bubble"
+          aria-live="polite"
+          dir="auto"
+        >
+          <SparklesIcon size={15} className="mr-1.5 inline-block align-[-2px] text-[#F5B731]" />
+          {voice.error ? (
+            <span data-testid="voice-fallback" className="text-chalk-pink">
+              {voice.error}
+            </span>
+          ) : voice.interim ? (
+            <span>
+              <span className="text-chalk-dim">{caption ? "listening · " : "listening · "}</span>
+              <span className="text-chalk">{voice.interim}</span>
+            </span>
+          ) : (
+            caption ??
+            (thinking ? "The tutor is thinking…" : "Say hello and tell me what we're learning today!")
+          )}
+        </div>
+
+        {voice.supported &&
+          voiceInteractionMode === "unset" &&
+          typeof navigator !== "undefined" &&
+          !navigator.webdriver && (
+            <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[11px] text-ink-soft">
+              <span>Keep the mic live between turns?</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setVoiceInteractionMode("hands_free");
+                  void useSettingsStore.getState().update({ voiceMode: true }).catch(() => undefined);
+                  voice.startListening();
+                }}
+                className="rounded-md bg-[#F5B731] px-2 py-0.5 font-semibold text-[#161412] hover:bg-[#F7C552]"
+              >
+                Hands-free
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setVoiceInteractionMode("push_to_talk");
+                  void useSettingsStore.getState().update({ voiceMode: false }).catch(() => undefined);
+                  voice.stopListening();
+                }}
+                className="rounded-md border border-white/15 px-2 py-0.5 font-medium text-ink-soft hover:bg-white/10 hover:text-ink"
+              >
+                Click to talk
+              </button>
+            </div>
+          )}
+
+        {(started || greetingDelivered) && (
+          <div className="answer-bar flex items-center gap-2 px-2 py-1.5">
+            <label htmlFor="answer-input" className="sr-only">
+              Ask anything or answer the tutor
+            </label>
+            <input
+              id="answer-input"
+              className="h-10 min-w-0 flex-1 bg-transparent px-1 text-sm text-chalk outline-none"
+              placeholder="Ask anything…"
+              value={typed}
+              onChange={(e) => {
+                setTyped(e.target.value);
+                noteStudentInteraction("typed");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && typed.trim()) {
+                  void sendTurn(typed, false, "text");
+                  setTyped("");
+                }
+              }}
+              disabled={uploading || recapping}
+              autoComplete="off"
+              aria-describedby="answer-hint"
+            />
+            <span id="answer-hint" className="sr-only">
+              Press Enter to send
+            </span>
+            <button
+              type="button"
+              aria-label="Upload a photo or PDF"
+              disabled={uploading || thinking}
+              onClick={() => {
+                noteStudentInteraction("tapped");
+                uploadInputRef.current?.click();
+              }}
+              className="flex h-9 w-9 min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-white/10 hover:text-ink disabled:opacity-45"
+            >
+              <PaperclipIcon size={17} />
+            </button>
+            <button
+              type="button"
+              aria-label="Send answer"
+              disabled={uploading || recapping || typed.trim().length === 0}
+              onClick={() => {
+                void sendTurn(typed, false, "text");
+                setTyped("");
+              }}
+              className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#F5B731] text-[#161412] shadow transition-colors [touch-action:manipulation] hover:bg-[#F7C552] disabled:opacity-45"
+            >
+              <SendIcon size={18} />
+            </button>
+          </div>
+        )}
+
+        {ritualDone && (
+          <a
+            href={`/api/sessions/${sessionId}/export.notes.html`}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="ritual-download"
+            className="mt-2 flex items-center justify-center gap-2 rounded-lg border border-[#F5B731]/50 bg-[#F5B731]/15 px-3 py-2 text-sm font-semibold text-[#FFE066] transition-colors hover:bg-[#F5B731]/25"
+          >
+            <DownloadIcon size={16} /> Download study notes
+          </a>
+        )}
+      </section>
+
+      {/* First-run material confirmation sits above every overlay. */}
+      {!started && material && !greetingDelivered && (
+        <div className="absolute inset-0 z-50">
+          <ProblemSetupOverlay
+            session={session}
+            onConfirmed={() => {
+              setStarted(true);
+              void api.getSession(sessionId).then(setSession);
+              void openLesson();
+            }}
+          />
+        </div>
+      )}
+
+      {/* Live quiz card. On phones it temporarily owns the bottom edge. */}
+      {activeQuiz && !ritualDone && (
+        <div
+          data-testid="quiz-card"
+          role="group"
+          aria-label="Quiz question"
+          dir="auto"
+          className="glass-strong absolute inset-x-3 bottom-3 z-50 rounded-2xl border-[#F5B731]/50 p-4 shadow-xl lg:left-1/2 lg:right-auto lg:bottom-6 lg:w-[32rem] lg:-translate-x-1/2"
+        >
+          <p id="quiz-question" className="mb-3 flex items-start gap-2 text-sm font-semibold text-[#F5F2EB]">
+            <CheckCircleIcon size={16} className="mt-0.5 text-[#F5B731]" />
+            <span>{activeQuiz.question}</span>
+          </p>
+          {activeQuiz.choices?.length ? (
+            <div role="group" aria-labelledby="quiz-question" className="flex flex-wrap gap-2.5">
+              {activeQuiz.choices.map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  disabled={thinking}
+                  onClick={() => {
+                    noteStudentInteraction("tapped");
+                    setActiveQuiz(null);
+                    void sendTurn(choice);
+                  }}
+                  className="quiz-choice flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#F5B731]/50 bg-[#2B2620] px-4 py-2 text-sm font-semibold text-[#FFE066] transition-colors hover:bg-[#352F27] disabled:opacity-50 [touch-action:manipulation]"
+                >
+                  {choice}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs italic text-chalk/70">
+              Speak or type your answer, or say “I don’t know” for a hint.
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Hidden file input: images and PDFs. */}
       <input
         ref={uploadInputRef}
         type="file"
@@ -1518,32 +1546,6 @@ export default function WorkspacePage() {
           e.target.value = "";
         }}
       />
-
-      {/* Tutor speech bubble */}
-      <div className="shrink-0 px-3 pb-4 sm:px-5">
-        <div
-          className="speech-bubble mx-auto flex max-w-4xl items-start gap-2.5 px-4 py-3 text-sm"
-          data-testid="speech-bubble"
-          dir="auto"
-        >
-          <SparklesIcon size={16} className="mt-0.5 text-[#F5B731]" />
-          <div className="min-w-0 flex-1">
-          {voice.error ? (
-            <span data-testid="voice-fallback" className="text-chalk-pink">
-              {voice.error}
-            </span>
-          ) : voice.interim ? (
-            <span>
-              <span className="text-chalk-dim">{caption ? `${caption}  ·  ` : "listening · "}</span>
-              <span className="text-chalk">{voice.interim}</span>
-            </span>
-          ) : (
-            caption ??
-            (thinking ? "The tutor is thinking…" : "Say hello and tell me what we're learning today!")
-          )}
-          </div>
-        </div>
-      </div>
 
       <TranscriptDrawer
         open={drawerOpen}
@@ -1564,9 +1566,6 @@ export default function WorkspacePage() {
       />
 
       <FlashcardsModal cards={flashcards} onClose={() => setFlashcards(null)} />
-      {/* Optional exit feedback (self-improving personalization, spec §1, §6):
-          a small modal, always skippable, shown when the student leaves a real
-          lesson via ＋ New session. */}
       {exitFeedbackOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
@@ -1582,7 +1581,6 @@ export default function WorkspacePage() {
               sessionId={sessionId ?? ""}
               onDismiss={() => navigate("/")}
               onDone={() => {
-                // Brief moment to read the confirmation, then move on.
                 window.setTimeout(() => navigate("/"), 2600);
               }}
             />
