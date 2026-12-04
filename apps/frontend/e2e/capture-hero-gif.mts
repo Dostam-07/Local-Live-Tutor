@@ -19,7 +19,7 @@ const FRAMES_DIR = resolve("../../.giff-frames");
 const GIF_PATH = join(OUT_DIR, "hero.gif");
 mkdirSync(OUT_DIR, { recursive: true });
 
-const BASE = process.env.SHOT_BASE ?? "http://localhost:5173";
+const BASE = process.env.SHOT_BASE ?? "http://localhost:5174";
 /** Capture area: the chalkboard frame only — tight, readable, small GIF. */
 const CLIP = { x: 0, y: 60, width: 1280, height: 560 } as const;
 const FPS = 8; // GIF-friendly: low fps, small file, still smooth chalk

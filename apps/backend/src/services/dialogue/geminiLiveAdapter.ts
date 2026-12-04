@@ -34,8 +34,11 @@ import {
   buildVerdictOp,
   extractProblemText,
   boardHasProblemHeader,
+  buildExplanationChalkOps,
   isConversationalFinish,
+  isTutorChalkOp,
   isTutorEchoTurn,
+  stripBoardRefusal,
   processTurnQuizEffects,
   shouldOpenNewSection,
   shouldStartNewProblemSection,
@@ -902,7 +905,7 @@ export class GeminiLiveAdapter implements DialogueAdapter {
       llmTiming.finish();
 
       const fullText = activeTurnRef ? (activeTurnRef as ActiveLiveTurn).fullText : "";
-      const structured = tutorResponseSchema.parse({
+      const parsedStructured = tutorResponseSchema.parse({
         message:
           fullText.trim() || "Let's check the board together — what would you like to try next?",
         response_type: "explanation",
@@ -911,6 +914,7 @@ export class GeminiLiveAdapter implements DialogueAdapter {
         whiteboard_operations: [],
         answer_revealed: false,
       });
+      const structured = { ...parsedStructured, message: stripBoardRefusal(parsedStructured.message) };
 
       const quizOutcome =
         this.deps.quiz && this.deps.studyStats
@@ -960,6 +964,17 @@ export class GeminiLiveAdapter implements DialogueAdapter {
         );
         if (illo) guaranteeOps.push(illo);
       }
+      const existingForChalk = [
+        ...structured.whiteboard_operations.map((op) => ({
+          type: op.type,
+          payload: (op.payload ?? {}) as Record<string, unknown>,
+        })),
+        ...guaranteeOps,
+      ];
+      if (!existingForChalk.some(isTutorChalkOp)) {
+        guaranteeOps.push(...buildExplanationChalkOps(structured.message, existingForChalk));
+      }
+
       if (guaranteeOps.length > 0) {
         await this.boardTool.dispatchPlan(
           input.sessionId,

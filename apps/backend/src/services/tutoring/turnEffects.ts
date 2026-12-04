@@ -205,6 +205,22 @@ export function illustrationMatchesTitle(
   return titleWords.some((w) => corpusWords.has(w));
 }
 
+/**
+ * Removes "I can't write on the board" style refusals. The tutor always can
+ * write through whiteboard_operations, so saying otherwise is false and
+ * confusing to the student.
+ */
+export function stripBoardRefusal(message: string): string {
+  const cleaned = message
+    .replace(
+      /(?:i (?:can'?t|cannot|am unable to|am not able to|don'?t have the ability to)|i'?m unable to)[^.!?]{0,80}(?:board|chalk|write|draw|whiteboard)[^,.!?]*[,.]?/gi,
+      " ",
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned.length >= 8 ? cleaned : message;
+}
+
 /** True when an op puts the tutor's own teaching on the board. */
 export function isTutorChalkOp(op: {
   type: string;

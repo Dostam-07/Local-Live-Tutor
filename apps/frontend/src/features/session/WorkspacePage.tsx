@@ -1160,7 +1160,7 @@ export default function WorkspacePage() {
         <div className="glass pointer-events-auto flex min-w-0 items-center gap-2.5 rounded-full py-1.5 pl-3 pr-3.5">
           <span className="mockup-title whitespace-nowrap text-sm sm:text-base">AI Teacher</span>
           <span className="hidden min-w-0 max-w-[26rem] truncate text-xs text-ink-soft lg:inline">
-            {session.currentGoal ? `Learning: ${session.currentGoal}` : "Socratic voice and chalkboard tutor"}
+            {session.currentGoal ?? "Socratic voice and chalkboard tutor"}
           </span>
         </div>
         <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
@@ -1362,7 +1362,7 @@ export default function WorkspacePage() {
         </div>
 
         <div
-          className="mb-2 max-h-28 overflow-y-auto pr-1 text-sm leading-relaxed text-[#f1f5f9]"
+          className="mb-2 line-clamp-3 overflow-hidden pr-1 text-sm leading-relaxed text-[#f1f5f9]"
           data-testid="speech-bubble"
           aria-live="polite"
           dir="auto"

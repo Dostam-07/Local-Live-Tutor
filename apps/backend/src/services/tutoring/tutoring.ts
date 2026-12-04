@@ -56,6 +56,7 @@ import {
   buildIllustrationOp as buildIllustrationOpShared,
   isTutorChalkOp,
   isTutorEchoTurn,
+  stripBoardRefusal,
   shouldOpenNewSection,
   shouldStartNewProblemSection,
 } from "./turnEffects.js";
@@ -707,6 +708,7 @@ export class TutoringService {
       await timer.measureAsync("validationRepairMs", () =>
         this.validateOrRepair(provider, baseMessages, raw, previousHintLevel),
       );
+    structured.message = stripBoardRefusal(structured.message);
 
     // Gamification (ADR-0006): if the previous tutor turn posed a quiz, this
     // student message IS the answer — grade it, award XP, persist the result.

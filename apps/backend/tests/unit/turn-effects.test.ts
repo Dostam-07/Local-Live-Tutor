@@ -9,6 +9,7 @@ import {
   isTutorEchoTurn,
   shouldOpenNewSection,
   shouldStartNewProblemSection,
+  stripBoardRefusal,
 } from "../../src/services/tutoring/turnEffects.js";
 
 describe("new-problem section gating", () => {
@@ -115,5 +116,18 @@ describe("model-proof explanation chalk", () => {
     expect(isTutorChalkOp({ type: "write", payload: { text: "You: hello" } })).toBe(false);
     expect(isTutorChalkOp({ type: "write", payload: { text: "Problem: 2x = 4" } })).toBe(false);
     expect(isTutorChalkOp({ type: "write", payload: { text: "Divide both sides by 2." } })).toBe(true);
+  });
+});
+
+describe("board refusal cleanup", () => {
+  it("removes a false claim that the tutor cannot write", () => {
+    expect(
+      stripBoardRefusal("I can't write on the board, but photosynthesis turns light into sugar."),
+    ).toBe("but photosynthesis turns light into sugar.");
+  });
+
+  it("keeps a real explanation intact", () => {
+    const message = "Evaporation turns water into vapour. Condensation turns it back.";
+    expect(stripBoardRefusal(message)).toBe(message);
   });
 });

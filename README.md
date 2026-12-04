@@ -27,9 +27,9 @@
 <div align="center">
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/01-welcome.png"/>
-  <img src="docs/screenshots/hero.gif" alt="AI Teacher in action — the tutor chalks a water-cycle lesson on a green chalkboard while speaking, then poses a quiz" width="800"/>
+  <img src="docs/screenshots/hero.gif" alt="AI Teacher in action: the full-screen welcome board with four starter topics, then a live photosynthesis lesson with violet tutor writing, a diagram, the right action rail and floating chat" width="800"/>
 </picture>
-<p><em>▲ An actual lesson, animated — the tutor chalks the topic, teaches it in color-coded chalk, and quizzes you. <sub>(Static fallback shown if your OS requests reduced motion.)</sub></em></p>
+<p><em>▲ The new full-screen lesson stage: pick a starter topic, then the tutor talks, writes in color-coded chalk, and illustrates. <sub>(Static fallback shown if your OS requests reduced motion.)</sub></em></p>
 </div>
 
 No sign-up. No forms. You open the app and a chalkboard asks:
@@ -38,7 +38,17 @@ No sign-up. No forms. You open the app and a chalkboard asks:
 
 You *say* it, *type* it, or *upload a photo/PDF* of your homework — and the tutor starts teaching. That's the whole onboarding.
 
-**New Session is the home screen.** Every visit opens on a fresh welcome board — nothing is created until you actually speak, type, or upload. Your lessons live one click away under *My learning*.
+**New Session is the home screen.** Every visit opens on the full-screen welcome board with four ready-to-start topics (and more under *More ideas*) — nothing is created until you pick a topic, speak, type, or upload. The board fills the whole window; voice and every action sit in a glass rail on the right, while the conversation floats in a translucent dock at the bottom left. Your lessons live one click away under *My learning*.
+
+---
+
+## What's new in the interface
+
+- **Full-screen chalkboard.** No stacked toolbars eating the lesson. The board fills the viewport on both the welcome page and every lesson, and the camera frames the whole session between the floating header and chat dock.
+- **One action rail.** Voice, Hint, Explain, Quiz, Cards, Write, Upload, Save and Clear live in a vertical glass dock on the right (a scrollable strip on phones).
+- **Floating conversation.** The tutor's live caption, full transcript link and the ask-anything input sit in a translucent dock, so the board stays visible while you talk.
+- **Four ways in.** The welcome board offers four starter topics, a *More ideas* set of twelve, plus voice, typing, photo/PDF upload and study-link import.
+- **Color-coded chalk.** Questions in blue, facts in white, answers in green, AI explanations in violet, your own words in pink — so you can scan a lesson at a glance.
 
 ---
 
@@ -49,18 +59,18 @@ You *say* it, *type* it, or *upload a photo/PDF* of your homework — and the tu
 <tr>
 <td width="50%">
 
-**Live lesson — the tutor talks and chalks.**
-Every key point is written on the board while it's spoken, in color-coded chalk: questions in blue, facts in white, answers in green, your own words in pink.
+**Live lesson: the tutor talks and chalks.**
+Every key point is written on the board while it's spoken, in color-coded chalk: questions in blue, facts in white, answers in green, AI explanations in violet, your own words in pink.
 
-<img src="docs/screenshots/02-lesson.png" alt="A live photosynthesis lesson with color-coded chalk on the board" width="100%"/>
+<img src="docs/screenshots/02-lesson.png" alt="A full-screen photosynthesis lesson with violet tutor writing, a labeled diagram, the right action rail and the floating chat dock" width="100%"/>
 
 </td>
 <td width="50%">
 
-**Quizzes with real marks.**
-The tutor decides when you're ready and quizzes you — multiple-choice buttons or spoken open questions — grades honestly, and awards XP.
+**Study notes you can keep.**
+Download a compact but complete printable page of everything explained, with the worked problem, key ideas, quiz feedback and visuals. Print it or save it as PDF from the browser.
 
-<img src="docs/screenshots/03-quiz.png" alt="An interactive quiz card with multiple-choice buttons over the chalkboard" width="100%"/>
+<img src="docs/screenshots/03-notes.png" alt="A printable study-notes page with key ideas, step-by-step explanations and a lesson diagram" width="100%"/>
 
 </td>
 </tr>

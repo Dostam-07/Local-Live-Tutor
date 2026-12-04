@@ -39,12 +39,12 @@ export const COLORS = {
 };
 
 /** Content-kind → tldraw color (user spec: color-coded chalk).
- *  question=blue · fact=white · answer=green · explanation=amber. */
+ *  question=blue · fact=white · answer=green · explanation=violet. */
 const KIND_TL_COLORS: Record<string, TLDefaultColorStyle> = {
   question: "light-blue",
   fact: "white",
   answer: "light-green",
-  explanation: "yellow",
+  explanation: "light-violet",
 };
 
 const TL_COLORS: Record<"tutor" | "student" | "highlight", TLDefaultColorStyle> = {
@@ -370,39 +370,25 @@ function frameAllChalk(editor: Editor): void {
   const vp = editor.getViewportPageBounds();
   const fitZoom = Math.min(vp.width / (width + 80), vp.height / (height + 80));
 
-  const safeArea = () => {
-    // Floating header on top, chat dock at the bottom: keep the lesson text
-    // between them when there is room. Tall lessons keep the top clear and
-    // let the student pan, rather than jumping to the bottom and hiding all.
-    const z = editor.getZoomLevel() || 1;
-    const cam = editor.getCamera();
-    const screenH = editor.getViewportPageBounds().height * z;
-    const topSafe = editor.getViewportScreenBounds().width < 768 ? 156 : 76;
-    const bottomSafe = 190;
-    const contentH = maxY - minY;
-    let y = cam.y;
-    // screenY = (pageY + camera.y) * z
-    const topCam = topSafe / z - minY;
-    if (y < topCam) y = topCam;
-    if (contentH <= screenH - topSafe - bottomSafe) {
-      const bottomCam = (screenH - bottomSafe) / z - maxY;
-      if (y > bottomCam) y = bottomCam;
+  // Fit the WHOLE lesson into the area between the floating header, the
+  // right action rail and the chat dock. This keeps every AI explanation
+  // visible instead of hiding the lower lines behind the dock.
+  {
+    const screen = editor.getViewportScreenBounds();
+    const mobile = screen.width < 768;
+    const topSafe = mobile ? 156 : 76;
+    const bottomSafe = mobile ? 210 : 200;
+    const leftSafe = mobile ? 16 : 24;
+    const rightSafe = mobile ? 16 : 104;
+    const availW = Math.max(200, screen.width - leftSafe - rightSafe);
+    const availH = Math.max(200, screen.height - topSafe - bottomSafe);
+    const zoom = Math.min(availW / (width + 60), availH / (height + 60), 1);
+    if (zoom >= 0.25) {
+      const camX = (leftSafe + (availW - width * zoom) / 2) / zoom - minX;
+      const camY = (topSafe + (availH - height * zoom) / 2) / zoom - minY;
+      editor.setCamera({ x: camX, y: camY, z: zoom });
+      return;
     }
-    if (y !== cam.y) editor.setCamera({ x: cam.x, y, z: cam.z });
-  };
-
-  if (fitZoom >= 0.99) {
-    // Fits already: just clear the floating bars so no line is hidden.
-    safeArea();
-    return;
-  }
-  if (fitZoom >= 0.25) {
-    editor.zoomToBounds(
-      { x: minX, y: minY, w: width, h: height },
-      { inset: 72 },
-    );
-    safeArea();
-    return;
   }
 
   // Very long lesson: keep the readable zoom, follow the newest line.

@@ -43,6 +43,7 @@ import {
   extractProblemText,
   isConversationalFinish,
   isTutorChalkOp,
+  stripBoardRefusal,
   isNewProblemStatement,
   isTutorEchoTurn,
   processTurnQuizEffects,
@@ -503,7 +504,7 @@ export class LocalCascadeAdapter implements DialogueAdapter {
       }
 
       // Validate / repair full JSON response
-      const { structured, fellBackToText } = await timer.measureAsync("validationRepairMs", async () => {
+      let { structured, fellBackToText } = await timer.measureAsync("validationRepairMs", async () => {
         const candidate = tryParseJsonObject(raw) ?? {};
         const strict = tutorResponseSchema.safeParse(candidate);
         if (strict.success) return { structured: strict.data, fellBackToText: false };
@@ -536,6 +537,9 @@ export class LocalCascadeAdapter implements DialogueAdapter {
         });
         return { structured: fallback, fellBackToText: true };
       });
+      const sanitized = { ...structured, message: stripBoardRefusal(structured.message) };
+
+      structured = sanitized;
 
       // If no ops were streamed incrementally (e.g. repair or non-standard key order), dispatch remaining ops now
       if (streamedOpsCount === 0 && structured.whiteboard_operations.length > 0) {
