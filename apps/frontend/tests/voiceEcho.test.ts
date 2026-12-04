@@ -38,11 +38,35 @@ describe("ASR speaker-echo gate (user-reported 'You:' on the tutor's words)", ()
     expect(shouldDropAsrEcho({ ...base, candidate: "six" })).toBe(false);
   });
 
-  it("keeps the same words when repeated well after the tutor finished", () => {
+  it("drops a verbatim tutor sentence even after the timing window", () => {
     expect(
       shouldDropAsrEcho({
         ...base,
         candidate: "three x minus four equals x plus six",
+        msSinceTutorSpoke: 15000,
+      }),
+    ).toBe(true);
+  });
+
+  it("drops a truncated copy of a long tutor turn (real session case)", () => {
+    const longTutor =
+      "That's a great topic! Basically, recursion is when a function calls itself to solve a problem. You can think of it like a set of Russian nesting dolls, where each doll contains a smaller version of itself.";
+    expect(
+      shouldDropAsrEcho({
+        ...base,
+        recentTutorText: longTutor,
+        candidate:
+          "That's a great topic. Basically, recursion is when a function calls itself to solve a problem. You can think of it like a set of Russian nesting dolls, where each doll contains a smaller version of it",
+        msSinceTutorSpoke: 12000,
+      }),
+    ).toBe(true);
+  });
+
+  it("keeps a real answer that only shares a word or two", () => {
+    expect(
+      shouldDropAsrEcho({
+        ...base,
+        candidate: "I would subtract x from both sides",
         msSinceTutorSpoke: 15000,
       }),
     ).toBe(false);

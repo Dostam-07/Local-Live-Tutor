@@ -35,6 +35,7 @@ import { BoardPlanExtractor } from "../blackboard/boardPlanExtractor.js";
 import { ConnectedBoardTool } from "../blackboard/boardTool.js";
 import type { SrsRepo } from "../../db/repos/srs.js";
 import {
+  boardHasProblemHeader,
   buildIllustrationOp,
   buildQuizChalkOp,
   buildVerdictOp,
@@ -43,6 +44,7 @@ import {
   isNewProblemStatement,
   isTutorEchoTurn,
   processTurnQuizEffects,
+  shouldOpenNewSection,
   shouldStartNewProblemSection,
   trackStudentPatterns,
   updateSessionFromTurn,
@@ -271,7 +273,12 @@ export class LocalCascadeAdapter implements DialogueAdapter {
       const tutorEcho = isTutorEchoTurn(input.content, lastTutorMessage?.content);
       const newProblem = !tutorEcho && isNewProblemStatement(input.content);
       const strongReset =
-        !tutorEcho && shouldStartNewProblemSection(input.content, session.extractedProblem);
+        !tutorEcho &&
+        shouldOpenNewSection(
+          input.content,
+          session.extractedProblem,
+          boardHasProblemHeader(this.deps.ops.listBySession(input.sessionId, 500)),
+        );
       const problemDirective =
         newProblem && strongReset
           ? "\n\n(A NEW TOPIC JUST STARTED: the problem/request is being chalked on the board — do NOT re-chalk it yourself. Begin teaching it conversationally, one beat at a time.)"
@@ -585,14 +592,24 @@ export class LocalCascadeAdapter implements DialogueAdapter {
       // (it knows which diagram the current explanation needs).
       if (structured.image_request) {
         const requested = await timer.measureAsync("imageResolveMs", () =>
-          buildIllustrationOp(structured.image_request, structured.message, language),
+          buildIllustrationOp(
+            structured.image_request,
+            structured.message,
+            language,
+            session.extractedProblem ?? session.title,
+          ),
         );
         if (requested) deterministicOps.push(requested);
       }
       const hasImage = deterministicOps.some((op) => op.type === "image");
       if (!hasImage && newProblem && strongReset) {
         const illo = await timer.measureAsync("imageResolveMs", () =>
-          buildIllustrationOp(extractProblemText(input.content), structured.message, language),
+          buildIllustrationOp(
+            extractProblemText(input.content),
+            structured.message,
+            language,
+            session.extractedProblem ?? extractProblemText(input.content),
+          ),
         );
         if (illo) deterministicOps.push(illo);
       } else if (
@@ -602,7 +619,12 @@ export class LocalCascadeAdapter implements DialogueAdapter {
         structured.response_type === "explanation"
       ) {
         const illo = await timer.measureAsync("imageResolveMs", () =>
-          buildIllustrationOp(session.extractedProblem ?? session.title, structured.message, language),
+          buildIllustrationOp(
+            session.extractedProblem ?? session.title,
+            structured.message,
+            language,
+            session.extractedProblem ?? session.title,
+          ),
         );
         if (illo) deterministicOps.push(illo);
       }

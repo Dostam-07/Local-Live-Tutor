@@ -49,9 +49,14 @@ import type { ProviderRegistry } from "../llm/registry.js";
 import type { ChatMessage, LLMProvider } from "../llm/types.js";
 import { tryParseJsonObject } from "./json.js";
 import { computeAdaptation } from "./adaptive.js";
-import { resolveEducationalImage } from "../images/resolver.js";
 import { LatencyRecorder, TurnLatencyTimer } from "../metrics/latency.js";
-import { isTutorEchoTurn, shouldStartNewProblemSection } from "./turnEffects.js";
+import {
+  boardHasProblemHeader,
+  buildIllustrationOp as buildIllustrationOpShared,
+  isTutorEchoTurn,
+  shouldOpenNewSection,
+  shouldStartNewProblemSection,
+} from "./turnEffects.js";
 
 /** XP awards (ADR-0006 gamification). */
 const XP_CORRECT_QUIZ = 10;
@@ -151,24 +156,9 @@ async function buildIllustrationOp(
   topic: string | undefined,
   message: string,
   language?: string,
+  expectedTopic?: string,
 ): Promise<{ type: "image"; payload: { url: string; x: number; y: number; w: number; label: string; credit?: string } } | null> {
-  const description = (topic ?? message ?? "").replace(/\s+/g, " ").trim().slice(0, 90);
-  if (description.length < 3) return null;
-  const resolved = await resolveEducationalImage(description, language);
-  if (!resolved) return null;
-  return {
-    type: "image",
-    payload: {
-      url: resolved.url,
-      x: 0,
-      y: 0,
-      w: 420,
-      // The article title is an accurate written caption for the picture;
-      // the raw search phrase stays only as a fallback.
-      label: (resolved.title ?? description).slice(0, 120),
-      credit: resolved.credit,
-    },
-  };
+  return buildIllustrationOpShared(topic, message, language, expectedTopic);
 }
 
 /**
@@ -614,11 +604,15 @@ export class TutoringService {
     const newProblem = !tutorEcho && isNewProblemStatement(parsedInput.content);
     // A bare "what is…" question mid-lesson is a question, not a board wipe —
     // only start a new section when the session has no problem yet or the
-    // student explicitly asks for another one.
-    const strongReset = !tutorEcho && shouldStartNewProblemSection(
-      parsedInput.content,
-      session.extractedProblem,
-    );
+    // student explicitly asks for another one. A header already on the board
+    // counts even when the topic was never persisted.
+    const strongReset =
+      !tutorEcho &&
+      shouldOpenNewSection(
+        parsedInput.content,
+        session.extractedProblem,
+        boardHasProblemHeader(this.deps.ops.listBySession(sessionId, 500)),
+      );
     const problemDirective = newProblem
       ? "\n\n(A NEW TOPIC JUST STARTED: the problem/request has already been chalked on the board for you — do NOT re-chalk it yourself. Begin teaching THIS, one small beat at a time, plain everyday language.)"
       : "";
@@ -833,7 +827,7 @@ export class TutoringService {
     if (newProblem && strongReset) {
       const problemText = extractProblemText(parsedInput.content);
       const openingIllo = await timer.measureAsync("imageResolveMs", () =>
-        buildIllustrationOp(problemText, structured.message, style.language),
+        buildIllustrationOp(problemText, structured.message, style.language, session.extractedProblem ?? problemText),
       );
       // APPEND-ONLY BOARD (user spec: the blackboard is the permanent record
       // of the whole session — the earlier question and every step stay).
@@ -883,7 +877,12 @@ export class TutoringService {
     // illustration when nothing visual was drawn at all.
     if (structured.image_request) {
       const requested = await timer.measureAsync("imageResolveMs", () =>
-        buildIllustrationOp(structured.image_request!, structured.message, style.language),
+        buildIllustrationOp(
+          structured.image_request!,
+          structured.message,
+          style.language,
+          session.extractedProblem ?? session.title,
+        ),
       );
       if (requested) finalOps = [...finalOps, requested];
     }
@@ -892,7 +891,12 @@ export class TutoringService {
     );
     if (!drewVisual && structured.response_type === "explanation") {
       const illo = await timer.measureAsync("imageResolveMs", () =>
-        buildIllustrationOp(session.extractedProblem ?? session.title, structured.message, style.language),
+        buildIllustrationOp(
+          session.extractedProblem ?? session.title,
+          structured.message,
+          style.language,
+          session.extractedProblem ?? session.title,
+        ),
       );
       if (illo) finalOps = [...finalOps, illo];
     }
@@ -1111,6 +1115,7 @@ export class TutoringService {
         problemText,
         structured.message,
         session.language ?? this.deps.settings.get().lessonLanguage,
+        session.extractedProblem ?? problemText,
       ),
     );
     const problemWriteOp: { type: WhiteboardOpType; payload: Record<string, unknown> } = {

@@ -297,3 +297,18 @@ describe("append-only board (nothing is erased by a tutor turn)", () => {
     expect(ops.getSnapshot(session.id).objects).toHaveLength(0);
   });
 });
+
+describe("useful visuals only", () => {
+  it("does not stack the same image twice when a model asks again", () => {
+    const { session, ops } = makeRepo();
+    const image = {
+      actor: "tutor",
+      type: "image",
+      payload: { url: "https://upload.wikimedia.org/recursion.png", label: "Recursion", x: 0, y: 0, w: 420 },
+    };
+    ops.applyTransaction(session.id, { operations: [image] });
+    ops.applyTransaction(session.id, { baseRevision: 1, operations: [image] });
+    const snapshot = ops.getSnapshot(session.id);
+    expect(snapshot.objects.filter((o) => o.type === "image")).toHaveLength(1);
+  });
+});

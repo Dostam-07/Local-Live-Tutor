@@ -24,7 +24,7 @@ function makeExport(overrides: Partial<LessonExport> = {}): LessonExport {
       {
         role: "tutor",
         content:
-          "Hey! The water cycle is the journey water takes around Earth. Evaporation turns liquid water into vapour. Does that make sense? Condensation turns vapour back into droplets.",
+          "Hey! The water cycle is the journey water takes around Earth. Evaporation turns liquid water into vapour. Does that make sense? Condensation turns vapour back into droplets. So the Sun powers the whole cycle. Sure, let's get started.",
         createdAt: "2026-01-01T00:00:00.000Z",
       },
       {
@@ -77,6 +77,8 @@ describe("study notes (everything explained, compact)", () => {
     expect(all).toContain("Condensation turns vapour back into droplets");
     expect(all).not.toContain("Hey!");
     expect(all).not.toContain("Does that make sense?");
+    expect(all).toContain("So the Sun powers the whole cycle");
+    expect(all).not.toContain("let's get started");
     // No sentence appears twice across the whole notes.
     const sentences = notes.explanation.map((s) => s.toLowerCase());
     expect(new Set(sentences).size).toBe(sentences.length);

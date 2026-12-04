@@ -950,11 +950,22 @@ export default function WorkspacePage() {
     }
   }, [sessionId, recapping, ritualDone, refreshMessages, runRitual]);
 
+  // Echo reference: the last few tutor turns PLUS the live caption. Speaker
+  // echo often arrives after the caption changed, so one message was not
+  // enough to recognise the tutor's own words.
+  const recentTutorText = [
+    ...entries
+      .filter((entry) => entry.message.role === "tutor")
+      .slice(-3)
+      .map((entry) => entry.message.content),
+    caption ?? "",
+  ].join("\n");
+
   const voice = useVoiceConversation({
     sessionId,
     sttProvider,
     continuousTurns: voiceInteractionMode !== "push_to_talk",
-    recentTutorText: caption ?? "",
+    recentTutorText,
     onCommit: (text) => {
       // A spoken answer is the strongest engagement signal there is.
       noteStudentInteraction("spoke");

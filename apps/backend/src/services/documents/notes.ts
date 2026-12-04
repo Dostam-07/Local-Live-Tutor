@@ -25,11 +25,15 @@ export type StudyNotes = {
 };
 
 const FILLER =
-  /^(hey|hi|hello|great|nice|good|okay|ok|so|now|exactly|right|correct|not quite|you got it|that's right|that's it|does that make sense|do you understand|are you ready|shall we|let's move on|let's continue|ready)\b/i;
+  /^(hey|hi|hello|okay|ok|exactly|right|correct|not quite|you got it|that'?s right|that'?s it|does that make sense|do you understand|are you ready|shall we|let'?s move on|let'?s continue|ready)\b/i;
+
+/** Conversational glue: not something the student can study. */
+const CHATTER =
+  /^(sure|great|good|nice|awesome|perfect|absolutely|of course|no problem|sounds good|that'?s (a )?(great|good|interesting) (question|topic)|great (question|topic)|good (question|job)|well done|let'?s (get|start|begin|go|try|see|do)|i'?ll|i will|let me|would you like|do you want|are you ready|shall we|can you (tell|show|try|help)|what do you think|how are you)\b/i;
 
 /** Session plumbing that is not lesson content. */
 const META =
-  /(we paused here|come back anytime|pick up right where|your board is saved|i had trouble formatting my last response|could you rephrase what you tried|i am your ai tutor|i'm your ai tutor|your ai tutor|i am your tutor|i'm your tutor|मैं आपका|मैं आपको|आपका एआई|एआई ट्यूटर|ट्यूटर हूँ|ट्यूटर हूं)/i;
+  /(we paused here|come back anytime|pick up right where|your board is saved|i had trouble formatting my last response|could you rephrase what you tried|i am your ai tutor|i'm your ai tutor|your ai tutor|i am your tutor|i'm your tutor|changed (on|while) the board|clear (the )?board|refresh(ed)? the board|board (is|was) (saved|synced)|मैं आपका|मैं आपको|आपका एआई|एआई ट्यूटर|ट्यूटर हूँ|ट्यूटर हूं)/i;
 
 /** Words in a search phrase that are not part of a written caption. */
 const CAPTION_DESCRIPTORS =
@@ -110,9 +114,21 @@ export function buildStudyNotes(data: LessonExport): StudyNotes {
   for (const turn of data.transcript) {
     if (turn.role !== "tutor") continue;
     for (const sentence of splitSentences(turn.content)) {
-      if (sentence.split(/\s+/).length < 4 && !/[=]/.test(sentence)) continue;
-      if (FILLER.test(sentence) || META.test(sentence)) continue;
-      if (sentence.endsWith("?")) continue; // check-in questions, not notes
+      const words = sentence.split(/\s+/).filter(Boolean);
+      if (words.length < 3 && !/[=]/.test(sentence)) continue;
+      if (FILLER.test(sentence) || CHATTER.test(sentence) || META.test(sentence)) continue;
+      if (sentence.endsWith("?")) {
+        // A pure check-in ("Does that make sense?") is not a note, but an
+        // explanation with a tag question ("A base case stops it, right?")
+        // carries real content — keep it, ending as a statement.
+        const pureQuestion =
+          /^(what|why|how|can|could|do|does|did|is|are|was|were|should|would|will|who|where|when|which|let'?s|shall|may|have|has)/i.test(
+            sentence,
+          );
+        if (pureQuestion || words.length < 7) continue;
+        explanation.add(sentence.replace(/\?+$/, "."));
+        continue;
+      }
       explanation.add(sentence);
     }
   }

@@ -96,7 +96,9 @@ export function evaluateEndpointing(input: EndpointInput): EndpointDecision {
   }
 
   if (TERMINAL_PUNCT_RE.test(text)) {
-    const threshold = Math.min(baseSilenceMs, 480);
+    // Give a spoken answer ~1s to continue: committing every sentence
+    // separately turned one explanation into a new "problem" each time.
+    const threshold = Math.min(baseSilenceMs, 1000);
     return {
       shouldCommit: input.silenceMs >= threshold,
       recommendedSilenceMs: threshold,
@@ -117,7 +119,7 @@ export function evaluateEndpointing(input: EndpointInput): EndpointDecision {
 
   const wordCount = text.split(/\s+/).filter(Boolean).length;
   if (wordCount <= 4) {
-    const threshold = Math.min(baseSilenceMs, 580);
+    const threshold = Math.min(baseSilenceMs, 900);
     return {
       shouldCommit: input.silenceMs >= threshold,
       recommendedSilenceMs: threshold,

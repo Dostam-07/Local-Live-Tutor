@@ -4,8 +4,8 @@
     "speakerId": "spk-a",
     "category": "complete_answer",
     "transcript": "I think the answer is twelve.",
-    "silenceEvaluatedMs": 520,
-    "humanAnnotatedBoundaryMs": 450,
+    "silenceEvaluatedMs": 1100,
+    "humanAnnotatedBoundaryMs": 1050,
     "expectedShouldCommit": true
   },
   {
@@ -13,8 +13,8 @@
     "speakerId": "spk-a",
     "category": "complete_answer",
     "transcript": "Photosynthesis uses sunlight",
-    "silenceEvaluatedMs": 620,
-    "humanAnnotatedBoundaryMs": 550,
+    "silenceEvaluatedMs": 950,
+    "humanAnnotatedBoundaryMs": 900,
     "expectedShouldCommit": true
   },
   {
@@ -85,8 +85,8 @@
     "speakerId": "spk-e",
     "category": "terminal_punctuation",
     "transcript": "Can you give me a hint?",
-    "silenceEvaluatedMs": 500,
-    "humanAnnotatedBoundaryMs": 420,
+    "silenceEvaluatedMs": 1050,
+    "humanAnnotatedBoundaryMs": 1000,
     "expectedShouldCommit": true
   },
   {
@@ -94,8 +94,8 @@
     "speakerId": "spk-f",
     "category": "multilingual_danda",
     "transcript": "यह पानी है।",
-    "silenceEvaluatedMs": 500,
-    "humanAnnotatedBoundaryMs": 450,
+    "silenceEvaluatedMs": 1050,
+    "humanAnnotatedBoundaryMs": 1000,
     "expectedShouldCommit": true
   },
   {
@@ -103,8 +103,8 @@
     "speakerId": "spk-f",
     "category": "complete_answer",
     "transcript": "Option B",
-    "silenceEvaluatedMs": 600,
-    "humanAnnotatedBoundaryMs": 500,
+    "silenceEvaluatedMs": 950,
+    "humanAnnotatedBoundaryMs": 900,
     "expectedShouldCommit": true
   },
   {

@@ -22,7 +22,7 @@ import {
 } from "@local-live-tutor/shared";
 import { isWebRtcCaptureSupported, WebRtcAudioCapture } from "../../lib/webrtcCapture";
 
-export const COMMIT_DELAY_MS = 800;
+export const COMMIT_DELAY_MS = 1200;
 
 export type VoicePhase =
   | "unsupported"
@@ -81,30 +81,27 @@ function normalizeSpeechWords(text: string): string[] {
  * Filters acoustic speaker feedback when the browser's SpeechRecognition
  * picks up the tutor's own spoken output from speakers.
  */
-export function isLikelyTutorEcho(candidate: string, recentTutorText: string): boolean {
+export function tutorEchoOverlap(candidate: string, recentTutorText: string): number {
   const cWords = normalizeSpeechWords(candidate);
-  const tWords = normalizeSpeechWords(recentTutorText);
-  if (cWords.length === 0 || tWords.length === 0) return false;
-  const tailTutor = tWords.slice(-80);
-  const tailJoined = tailTutor.join(" ");
-  const candJoined = cWords.join(" ");
-  if (cWords.length >= 2 && tailJoined.includes(candJoined)) return true;
-  // A single token is too ambiguous to judge at any distance ("five", "x");
-  // while the tutor is actually speaking it is already handled by the window
-  // check, so do not swallow one-word student answers here.
-  const tutorSet = new Set(tailTutor);
-  let overlap = 0;
-  for (const w of cWords) {
-    if (tutorSet.has(w)) overlap++;
-  }
-  return cWords.length >= 2 && overlap / cWords.length >= 0.45;
+  const tWords = normalizeSpeechWords(recentTutorText).slice(-200);
+  if (cWords.length === 0 || tWords.length === 0) return 0;
+  // Verbatim phrase (echo is almost always an exact copy of the tutor).
+  if (cWords.length >= 2 && tWords.join(" ").includes(cWords.join(" "))) return 1;
+  const tutorSet = new Set(tWords);
+  let hits = 0;
+  for (const w of cWords) if (tutorSet.has(w)) hits++;
+  return hits / cWords.length;
+}
+
+export function isLikelyTutorEcho(candidate: string, recentTutorText: string): boolean {
+  return tutorEchoOverlap(candidate, recentTutorText) >= 0.45;
 }
 
 /**
  * Single decision for "is this transcript the tutor's own speaker output?"
- * Kept pure so the browser ASR path, the server (Whisper) path and the tests
- * all apply the exact same rule. Outside the post-speech window nothing is
- * dropped, so a student can still repeat the tutor's words later.
+ * Verified text is dropped at ANY distance (speaker echo arrives after the
+ * TTS ended, which timing windows alone missed). A non-verbatim phrase needs
+ * the post-speech window; a genuine short answer is never swallowed.
  */
 export function shouldDropAsrEcho(params: {
   candidate: string;
@@ -115,13 +112,13 @@ export function shouldDropAsrEcho(params: {
   bargedIn: boolean;
   windowMs?: number;
 }): boolean {
+  if (params.tutorSpeaking && !params.bargedIn) return true;
+  const overlap = tutorEchoOverlap(params.candidate, params.recentTutorText);
+  if (overlap >= 0.999) return true; // verbatim tutor sentence, any time
   const inEchoWindow =
-    params.tutorSpeaking ||
     params.echoLockRemainingMs > 0 ||
     params.msSinceTutorSpoke < (params.windowMs ?? 4000);
-  if (!inEchoWindow) return false;
-  if (params.tutorSpeaking && !params.bargedIn) return true;
-  return isLikelyTutorEcho(params.candidate, params.recentTutorText);
+  return inEchoWindow ? overlap >= 0.45 : overlap >= 0.85;
 }
 
 export function useVoiceConversation(options: {
@@ -538,7 +535,12 @@ export function useVoiceConversation(options: {
       if (inEchoWindow && !bargedInThisTurnRef.current) {
         return;
       }
-      if (inEchoWindow && candidateChunk && isLikelyTutorEcho(candidateChunk, recentTutorTextRef.current)) {
+      // Speaker echo can arrive AFTER the timing window (long TTS, slow
+      // recognition); a verbatim copy of the tutor is always echo.
+      if (
+        candidateChunk &&
+        tutorEchoOverlap(candidateChunk, recentTutorTextRef.current) >= 0.999
+      ) {
         return;
       }
 

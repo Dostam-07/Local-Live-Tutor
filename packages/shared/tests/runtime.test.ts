@@ -92,7 +92,7 @@ describe("Phase 1 semantic endpointing", () => {
   it("commits terminal punctuation and max silence cap", () => {
     const done = evaluateEndpointing({
       transcript: "It is four.",
-      silenceMs: 500,
+      silenceMs: 1100,
       isSpeaking: false,
     });
     expect(done.shouldCommit).toBe(true);

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  boardHasProblemHeader,
+  illustrationMatchesTitle,
   isExplicitNewProblemCue,
   isNewProblemStatement,
   isTutorEchoTurn,
+  shouldOpenNewSection,
   shouldStartNewProblemSection,
 } from "../../src/services/tutoring/turnEffects.js";
 
@@ -36,5 +39,41 @@ describe("tutor speaker echo detection", () => {
   it("does not swallow a short genuine answer", () => {
     const tutor = "So three x minus four equals x plus six. What is the first step you would take?";
     expect(isTutorEchoTurn("subtract x from both sides", tutor)).toBe(false);
+  });
+});
+
+describe("new-problem gating against the board itself", () => {
+  it("detects a section already on the board", () => {
+    expect(
+      boardHasProblemHeader([
+        { type: "write", payload: { text: "Problem: 2x + 3 = 11" } },
+      ]),
+    ).toBe(true);
+    expect(boardHasProblemHeader([{ type: "write", payload: { text: "x = 4" } }])).toBe(false);
+  });
+
+  it("does not open a second section for ordinary mid-lesson questions", () => {
+    expect(shouldOpenNewSection("what is the base case?", undefined, true)).toBe(false);
+    expect(shouldOpenNewSection("why does it stop?", "recursion", true)).toBe(false);
+  });
+
+  it("opens one when the student asks for another problem", () => {
+    expect(shouldOpenNewSection("next problem please", "recursion", true)).toBe(true);
+  });
+});
+
+describe("illustration relevance (wrong pictures must be rejected)", () => {
+  it("accepts a picture that belongs to the lesson topic", () => {
+    expect(illustrationMatchesTitle("Recursion", "explain recursion in programming")).toBe(true);
+    expect(illustrationMatchesTitle("Water cycle", "how the water cycle works")).toBe(true);
+  });
+
+  it("rejects an unrelated search hit for a recursion lesson", () => {
+    expect(illustrationMatchesTitle("Logic gate", "explain recursion in programming")).toBe(false);
+    expect(illustrationMatchesTitle("Manchester United F.C.", "recursion base case")).toBe(false);
+  });
+
+  it("keeps Hindi topics in the same script relevant", () => {
+    expect(illustrationMatchesTitle("जल चक्र", "जल चक्र क्या है")).toBe(true);
   });
 });

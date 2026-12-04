@@ -91,6 +91,28 @@ export function shouldStartNewProblemSection(
   return !hasProblem;
 }
 
+/** Does the persisted board already show a problem/section header? */
+export function boardHasProblemHeader(
+  ops: Array<{ type: string; payload: Record<string, unknown> }>,
+): boolean {
+  return ops.some(
+    (op) =>
+      op.type === "write" &&
+      /\b(new problem|problem:)/i.test(String(op.payload.text ?? "")),
+  );
+}
+
+/** One decision for opening a new board section (all providers use it). */
+export function shouldOpenNewSection(
+  content: string,
+  extractedProblem: string | undefined,
+  boardHasSection = false,
+): boolean {
+  if (!shouldStartNewProblemSection(content, extractedProblem)) return false;
+  if (boardHasSection && !isExplicitNewProblemCue(content)) return false;
+  return true;
+}
+
 /** True when the incoming "student" text is really the tutor's own spoken
  * reply picked up by the microphone (speaker echo). Compared as normalized
  * words so math notation ("3x + 5") matches the spoken form ("three x plus 5").
@@ -160,18 +182,50 @@ export function fallbackGrade(
   };
 }
 
+const IMAGE_NOISE_WORDS = new Set([
+  "the", "and", "for", "with", "from", "that", "this", "into", "about", "over",
+  "image", "images", "picture", "pictures", "photo", "diagram", "diagrams",
+  "illustration", "drawing", "draw", "show", "showing", "explain", "explaining",
+  "explanation", "example", "examples", "simple", "basic", "easy", "best",
+]);
+
+/** Does a resolved image's article title belong to the lesson text? */
+export function illustrationMatchesTitle(
+  title: string | undefined,
+  corpus: string,
+): boolean {
+  if (!title) return true; // generated art has no article title to check
+  const tokens = (value: string) =>
+    (value.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter(
+      (w) => !IMAGE_NOISE_WORDS.has(w),
+    );
+  const titleWords = tokens(title);
+  if (titleWords.length === 0) return true;
+  const corpusWords = new Set(tokens(corpus));
+  return titleWords.some((w) => corpusWords.has(w));
+}
+
 /** Fetches an educational image op when helpful for the active topic. */
 export async function buildIllustrationOp(
   topic: string | undefined,
   message: string,
   language?: string,
+  expectedTopic?: string,
 ): Promise<{
   type: "image";
   payload: { url: string; x: number; y: number; w: number; label: string; credit?: string };
 } | null> {
   const description = (topic ?? message ?? "").replace(/\s+/g, " ").trim().slice(0, 90);
   if (description.length < 3) return null;
-  const resolved = await resolveEducationalImage(description, language);
+  // Relevance gate: a picture of logic gates must not appear in a recursion
+  // lesson just because it was the top search hit.
+  const corpus = `${expectedTopic ?? topic ?? ""} ${message}`.slice(0, 400);
+  let resolved = await resolveEducationalImage(description, language);
+  if (resolved && !illustrationMatchesTitle(resolved.title, corpus)) resolved = null;
+  if (!resolved && expectedTopic && expectedTopic.trim().length >= 3) {
+    resolved = await resolveEducationalImage(expectedTopic.trim().slice(0, 90), language);
+    if (resolved && !illustrationMatchesTitle(resolved.title, corpus)) resolved = null;
+  }
   if (!resolved) return null;
   return {
     type: "image",

@@ -397,6 +397,19 @@ export class WhiteboardRepo {
             validatedPayload.targetObjectId = resolved;
           }
 
+          // One useful picture per subject: repeated model requests for the
+          // same image must not stack duplicates down the board.
+          if (validatedType === "image") {
+            const url = typeof validatedPayload.url === "string" ? validatedPayload.url : "";
+            const seen = workingObjects.some(
+              (o) =>
+                o.type === "image" &&
+                (String((o as { url?: string }).url ?? "") === url ||
+                  String((o as { payload?: { url?: string } }).payload?.url ?? "") === url),
+            );
+            if (url && seen) continue;
+          }
+
           const explicitId =
             rawOp.objectId ??
             (typeof validatedPayload.objectId === "string" ? validatedPayload.objectId : undefined) ??

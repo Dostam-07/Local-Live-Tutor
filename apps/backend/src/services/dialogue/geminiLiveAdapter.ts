@@ -33,9 +33,11 @@ import {
   buildQuizChalkOp,
   buildVerdictOp,
   extractProblemText,
+  boardHasProblemHeader,
   isConversationalFinish,
   isTutorEchoTurn,
   processTurnQuizEffects,
+  shouldOpenNewSection,
   shouldStartNewProblemSection,
   trackStudentPatterns,
   updateSessionFromTurn,
@@ -764,7 +766,12 @@ export class GeminiLiveAdapter implements DialogueAdapter {
       ? (detectLessonLanguage(input.content) ?? session.language)
       : session.language;
     const startNewProblem =
-      !tutorEcho && shouldStartNewProblemSection(input.content, session.extractedProblem);
+      !tutorEcho &&
+      shouldOpenNewSection(
+        input.content,
+        session.extractedProblem,
+        boardHasProblemHeader(this.deps.ops.listBySession(input.sessionId, 500)),
+      );
 
     const openingOps: Array<{ type: WhiteboardOpType; payload: Record<string, unknown> }> = tutorEcho
       ? []
@@ -926,7 +933,12 @@ export class GeminiLiveAdapter implements DialogueAdapter {
       const guaranteeOps: Array<{ type: WhiteboardOpType; payload: Record<string, unknown> }> = [];
       if (structured.image_request) {
         const requested = await timer.measureAsync("imageResolveMs", () =>
-          buildIllustrationOp(structured.image_request, structured.message, turnLanguage),
+          buildIllustrationOp(
+            structured.image_request,
+            structured.message,
+            turnLanguage,
+            session.extractedProblem ?? session.title,
+          ),
         );
         if (requested) guaranteeOps.push(requested);
       }
@@ -939,7 +951,12 @@ export class GeminiLiveAdapter implements DialogueAdapter {
       }
       if (!guaranteeOps.some((op) => op.type === "image") && startNewProblem) {
         const illo = await timer.measureAsync("imageResolveMs", () =>
-          buildIllustrationOp(extractProblemText(input.content), structured.message, turnLanguage),
+          buildIllustrationOp(
+            extractProblemText(input.content),
+            structured.message,
+            turnLanguage,
+            session.extractedProblem ?? extractProblemText(input.content),
+          ),
         );
         if (illo) guaranteeOps.push(illo);
       }
