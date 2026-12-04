@@ -307,7 +307,15 @@ describe("useful visuals only", () => {
       payload: { url: "https://upload.wikimedia.org/recursion.png", label: "Recursion", x: 0, y: 0, w: 420 },
     };
     ops.applyTransaction(session.id, { operations: [image] });
-    ops.applyTransaction(session.id, { baseRevision: 1, operations: [image] });
+    ops.applyTransaction(session.id, {
+      baseRevision: 1,
+      operations: [
+        {
+          ...image,
+          payload: { ...image.payload, url: "https://upload.wikimedia.org/recursion.png?utm_source=wiki" },
+        },
+      ],
+    });
     const snapshot = ops.getSnapshot(session.id);
     expect(snapshot.objects.filter((o) => o.type === "image")).toHaveLength(1);
   });

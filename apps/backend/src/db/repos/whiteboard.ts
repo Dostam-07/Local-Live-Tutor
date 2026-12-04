@@ -401,11 +401,13 @@ export class WhiteboardRepo {
           // same image must not stack duplicates down the board.
           if (validatedType === "image") {
             const url = typeof validatedPayload.url === "string" ? validatedPayload.url : "";
+            const base = (value: string) => (value.split("?")[0] ?? "").toLowerCase();
             const seen = workingObjects.some(
               (o) =>
                 o.type === "image" &&
-                (String((o as { url?: string }).url ?? "") === url ||
-                  String((o as { payload?: { url?: string } }).payload?.url ?? "") === url),
+                (base(String((o as { url?: string }).url ?? "")) === base(url) ||
+                  base(String((o as { payload?: { url?: string } }).payload?.url ?? "")) ===
+                    base(url)),
             );
             if (url && seen) continue;
           }
