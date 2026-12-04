@@ -1132,3 +1132,68 @@ describe("roadmap batch: handwriting, SRS, links, parent view", () => {
     expect(typeof solo.xp).toBe("number");
   });
 });
+
+describe("lesson language follows the student (English / Hindi, extensible)", () => {
+  it("auto-detects Hindi, then follows the student back to English", async () => {
+    const created = await json("POST", "/api/sessions", {});
+    const id = created.body.id as string;
+    expect(created.body.language).toBeUndefined();
+    expect(created.body.languageAuto).toBe(true);
+
+    const hindi = await json("POST", `/api/sessions/${id}/messages`, {
+      content: "मुझे यह सवाल समझाओ",
+      inputType: "text",
+    });
+    expect(hindi.status).toBe(201);
+    const afterHindi = await json("GET", `/api/sessions/${id}`);
+    expect(afterHindi.body.language).toBe("hi");
+    expect(afterHindi.body.languageAuto).toBe(true);
+
+    const english = await json("POST", `/api/sessions/${id}/messages`, {
+      content: "can you explain the water cycle to me",
+      inputType: "text",
+    });
+    expect(english.status).toBe(201);
+    const afterEnglish = await json("GET", `/api/sessions/${id}`);
+    expect(afterEnglish.body.language).toBe("en");
+    expect(afterEnglish.body.languageAuto).toBe(true);
+  });
+
+  it("keeps a language the student pinned for this lesson", async () => {
+    const created = await json("POST", "/api/sessions", { language: "hi" });
+    const id = created.body.id as string;
+    expect(created.body.language).toBe("hi");
+    expect(created.body.languageAuto).toBe(false);
+
+    await json("POST", `/api/sessions/${id}/messages`, {
+      content: "can you explain the water cycle to me",
+      inputType: "text",
+    });
+    const after = await json("GET", `/api/sessions/${id}`);
+    expect(after.body.language).toBe("hi");
+    expect(after.body.languageAuto).toBe(false);
+  });
+});
+
+describe("downloadable study notes (compact + complete)", () => {
+  it("serves a printable notes page with every tutor explanation", async () => {
+    const created = await json("POST", "/api/sessions", {});
+    const id = created.body.id as string;
+    await json("POST", `/api/sessions/${id}/messages`, {
+      content: "Teach me the water cycle",
+      inputType: "text",
+    });
+
+    const res = await app.inject({
+      method: "GET",
+      url: `/api/sessions/${id}/export.notes.html`,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/html");
+    const html = res.body;
+    expect(html).toContain("Explained, step by step");
+    expect(html).toContain("Print / Save as PDF");
+    expect(html.toLowerCase()).toContain("water cycle");
+    expect(html).toContain("Key ideas");
+  });
+});

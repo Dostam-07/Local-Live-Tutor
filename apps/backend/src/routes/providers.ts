@@ -5,8 +5,9 @@
  */
 import type { FastifyInstance } from "fastify";
 import { updateAppSettingsSchema } from "@local-live-tutor/shared";
+import { z } from "zod";
 
-import { loadEnv } from "../config/env.js";
+import { setServerEnvSecret } from "../config/env.js";
 import { Errors } from "../errors.js";
 import type { AppDeps } from "./index.js";
 
@@ -33,7 +34,9 @@ export async function registerProviderRoutes(
             ? (settings.ollamaModel ?? "unselected")
             : settings.llmProvider === "openrouter"
               ? (settings.openRouterModel ?? "unselected")
-              : "mock-socratic-1",
+              : settings.llmProvider === "nvidia"
+                ? (settings.nvidiaModel ?? "meta/llama-3.3-70b-instruct")
+                : "mock-socratic-1",
       },
       capabilities: {
         text: true,
@@ -73,11 +76,34 @@ export async function registerProviderRoutes(
     // infrastructure only and cannot be selected at runtime. Test suites
     // (NODE_ENV=test) may still patch to it for determinism.
     if (parsed.data.llmProvider === "mock" && process.env.NODE_ENV !== "test") {
-      throw Errors.validation("The mock provider is reserved for automated tests. Choose Ollama or OpenRouter.");
+      throw Errors.validation("The mock provider is reserved for automated tests. Choose Ollama, OpenRouter, or NVIDIA.");
     }
     // Key-related fields are ignored server-side (env-only).
     const patch = { ...parsed.data } as Record<string, unknown>;
     delete patch.openRouterApiKeyConfigured;
+    delete patch.nvidiaApiKeyConfigured;
+    delete patch.geminiLiveApiKeyConfigured;
     return deps.settings.update(patch as never);
+  });
+
+  const keysSchema = z.object({
+    geminiApiKey: z.string().max(500).optional(),
+    nvidiaApiKey: z.string().max(500).optional(),
+    openRouterApiKey: z.string().max(500).optional(),
+  });
+
+  app.post("/api/providers/keys", async (request) => {
+    const parsed = keysSchema.safeParse(request.body);
+    if (!parsed.success) throw Errors.validation(parsed.error.flatten());
+    if (parsed.data.geminiApiKey !== undefined) {
+      setServerEnvSecret("GEMINI_API_KEY", parsed.data.geminiApiKey);
+    }
+    if (parsed.data.nvidiaApiKey !== undefined) {
+      setServerEnvSecret("NVIDIA_API_KEY", parsed.data.nvidiaApiKey);
+    }
+    if (parsed.data.openRouterApiKey !== undefined) {
+      setServerEnvSecret("OPENROUTER_API_KEY", parsed.data.openRouterApiKey);
+    }
+    return { settings: deps.settings.get() };
   });
 }

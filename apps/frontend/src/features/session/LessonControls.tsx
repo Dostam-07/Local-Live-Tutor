@@ -48,12 +48,12 @@ export type LessonControlsPatch = {
   subject?: Subject;
   gradeLevel?: GradeLevel;
   helpLevel?: HelpLevel;
-  language?: LessonLanguage;
   /** Style/voice/language knobs (per-session memory, roadmap): on the welcome
    *  board these are stashed as prefs and sent with the session create; in a
    *  live lesson they PATCH the session row. */
   persona?: TutorPersona;
   voice?: TutorVoice;
+  language?: LessonLanguage;
 };
 
 export const PERSONA_LABELS: Record<TutorPersona, string> = {
@@ -136,7 +136,7 @@ export function LessonControlPopover({
         type="button"
         aria-label={`Lesson settings${persona !== "friendly" ? ` — ${PERSONA_LABELS[persona]}` : ""}`}
         aria-expanded={open}
-        aria-haspopup="true"
+        aria-haspopup="dialog"
         disabled={disabled}
         title="Subject, grade level, and help style"
         onClick={() => {
@@ -158,7 +158,7 @@ export function LessonControlPopover({
         }}
         className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/30 px-3 py-1.5 text-xs text-[#f0ead9] backdrop-blur-sm transition-colors hover:bg-black/45 disabled:opacity-50 [touch-action:manipulation]"
       >
-        <span aria-hidden>📖</span>
+        <span aria-hidden="true">📖</span>
         <span>{SUBJECT_LABELS[subject]}</span>
         {/* Non-default style is surfaced so the student can see at a glance
             how THIS lesson is taught (per-session memory, roadmap). */}
@@ -178,6 +178,7 @@ export function LessonControlPopover({
         <div
           role="dialog"
           aria-label="Lesson settings"
+          aria-modal="true"
           style={{ position: "fixed", top: pos.top, left: pos.left, width: 248 }}
           className="z-50 max-h-[356px] overflow-y-auto rounded-xl border border-white/15 bg-[#2b2924] p-3 shadow-xl"
         >
@@ -289,8 +290,8 @@ export function LessonControlPopover({
               reopen it anytime and the tutor picks up exactly where you left
               off.
             </p>
-        </div>
-      )}
+          </div>
+        )}
     </div>
   );
 }

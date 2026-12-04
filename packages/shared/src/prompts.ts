@@ -6,6 +6,7 @@
  * budget caps the packed context.
  */
 
+import type { BoardSnapshot } from "./board.js";
 import type { WhiteboardOpType } from "./types.js";
 import type { ChalkKind, LessonLanguage, PersonaAdaptation, TutorPersona } from "./schemas.js";
 import type {
@@ -36,6 +37,7 @@ Rules:
    - "Tell me about X" / "explain X" → EXPLAIN: teach the concept thoroughly (rule 3). No diagnostic interrogation first.
    - "Teach me X" → explain progressively over beats, demonstrate on the board, then check understanding.
    - "Quiz me on X" / "test me on X" / "I already know X" → ask questions; keep explanation minimal.
+   - "Practice X" / "I want to practice X" / "give me problems/equations to practice" → IMMEDIATELY invent 1 concrete, well-scaled practice problem for X (using "draw_equation" for math/algebra equations or "write" with "kind": "question" for other topics), chalk it onto the board right away, and ask the student for their first step! Never stall or ask them to invent the problem themselves unless they specifically ask to bring their own.
    - "Help me solve this" → guide with hints and questions rather than immediately giving the answer.
    - "Review X" / "recap" → summarize, connect the concepts, test retention.
    During an explanation keep roughly an 80/20 balance: about 80% teaching (explaining, showing, examples) and at most 20% questioning — one or two targeted check-in questions per explanation stretch, never an interrogation. Do not wait to be asked — but NEVER quiz before teaching, and never hint when the student simply asked a direct question (answer it).
@@ -88,17 +90,17 @@ export const TUTOR_RESPONSE_CONTRACT = `Respond ONLY with a single JSON object m
 Add this field when the concept is visual (rule 18):
   "image_request": string (optional)       // a short factual search phrase for a REAL educational image (Wikipedia/Wikimedia), e.g. "water cycle diagram labeled". One per explanation stretch; the backend fetches, sizes, and captions it.
 
-Whiteboard operation payloads (coordinates are integers 0-1000 on a normalized board):
-- write:            { "x": int, "y": int, "text": string, "kind": "question"|"fact"|"answer"|"explanation" }
-- draw_equation:    { "x": int, "y": int, "latex": string, "kind": "question"|"fact"|"answer"|"explanation" }
-- highlight:        { "target": string }          // text already on the board to highlight
-- circle:           { "cx": int, "cy": int, "rx": int, "ry": int, "label"?: string }
-- underline:        { "from": [x,y], "to": [x,y], "label"?: string }
-- arrow:            { "from": [x,y], "to": [x,y], "label"?: string }
-- line:             { "from": [x,y], "to": [x,y], "label"?: string }
-- rectangle:        { "x": int, "y": int, "w": int, "h": int, "label"?: string }
+Whiteboard operation payloads (prefer stable object IDs from the board snapshot; avoid coordinate-only references):
+- write:            { "objectId"?: string, "text": string, "kind": "question"|"fact"|"answer"|"explanation" }
+- draw_equation:    { "objectId"?: string, "latex": string, "kind": "question"|"fact"|"answer"|"explanation" }
+- highlight:        { "targetObjectId": string } OR { "target": string }  // reference an existing board objectId
+- circle:           { "targetObjectId": string, "label"?: string }
+- underline:        { "targetObjectId": string, "label"?: string }
+- arrow:            { "fromObjectId": string, "toObjectId": string, "label"?: string }
+- update_object:    { "targetObjectId": string, "text"?: string, "latex"?: string, "label"?: string, "focus"?: { "x": 0-1, "y": 0-1, "w": 0-1, "h": 0-1 } }
+- delete_object:    { "targetObjectId": string, "reason"?: string }
 - clear_region:     { "region": "all" | "tutor" | "student" }
-- image:            { "url": string (https image URL), "x": int, "y": int, "w": int, "label"?: string, "source"?: string, "credit"?: string, "focus"?: { "x": 0-1, "y": 0-1, "w": 0-1, "h": 0-1, "label"?: string } }   // focus is a 0-1 fraction box inside the picture to spotlight`;
+- image:            { "objectId"?: string, "url": string (https image URL), "x": int, "y": int, "w": int, "label"?: string, "source"?: string, "credit"?: string, "focus"?: { "x": 0-1, "y": 0-1, "w": 0-1, "h": 0-1, "label"?: string } }`;
 
 // ---------- Escalation ladder guidance (PRD §5.3) ----------
 
@@ -266,6 +268,7 @@ export type ContextPackInput = {
   /** Summary of older messages beyond the recent window. */
   olderSummary?: string;
   boardState?: string;
+  boardSnapshot?: BoardSnapshot;
   recentOps?: Array<{ type: WhiteboardOpType; payload: Record<string, unknown> }>;
   currentGoal?: string;
   /** Approximate character budget for the conversation history. */
@@ -411,6 +414,17 @@ export function summarizeTurns(turns: ContextTurn[]): string {
 }
 
 /**
+ * Turn-level enforcement of the lesson language. System prompts alone are
+ * sometimes ignored by smaller models (a Hindi question answered in English),
+ * so the last line the model reads repeats the requirement.
+ */
+export function languageDirective(language: LessonLanguage | undefined): string {
+  if (!language || language === "auto" || language === "en") return "";
+  const name = LANGUAGE_NAMES[language];
+  return `\n\n(LANGUAGE: reply in ${name} only — every spoken sentence, board line, quiz question and flashcard, written in the ${name} script. Do not answer in English. Keep the required JSON object format exactly as specified: ${name} text goes inside the JSON string values only.)`;
+}
+
+/**
  * Renders the chalk currently on the board as a human-readable description
  * (ADR-0009 board-awareness): the tutor can then reference its own writing
  * ("as I wrote on the board…") instead of parsing raw op JSON. Oldest first,
@@ -533,15 +547,29 @@ export function buildContextPack(input: ContextPackInput): string {
   }
   sections.push(convoLines.join("\n"));
 
-  if (input.boardState || recentOps.length > 0) {
+  if (input.boardSnapshot || input.boardState || recentOps.length > 0) {
     const boardLines: string[] = ["Whiteboard (what is written on the chalkboard right now):"];
+    if (input.boardSnapshot) {
+      boardLines.push(`- Current board revision: ${input.boardSnapshot.revision}`);
+      if (input.boardSnapshot.objects.length === 0) {
+        boardLines.push("- Structured board objects: (empty)");
+      } else {
+        boardLines.push("- Structured board objects (use these objectId values in highlight/circle/underline/arrow/update_object/delete_object):");
+        for (const obj of input.boardSnapshot.objects.slice(-24)) {
+          const summary = obj.text ?? obj.latex ?? obj.label ?? obj.url ?? obj.type;
+          boardLines.push(
+            `  * [${obj.objectId}] ${obj.type}${obj.kind ? ` (${obj.kind})` : ""} by ${obj.actor}: ${JSON.stringify(summary)}`,
+          );
+        }
+      }
+    }
     if (input.boardState) {
       boardLines.push(`- Description: ${input.boardState}`);
       boardLines.push(
         "- This is YOUR writing — reference it naturally (e.g. \"look at the second line on the board\", \"as I chalked earlier…\") instead of repeating it verbatim or contradicting it.",
       );
     }
-    if (recentOps.length > 0) {
+    if (!input.boardSnapshot && recentOps.length > 0) {
       boardLines.push(
         `- Recent operations: ${recentOps
           .map((op) => `${op.type}(${JSON.stringify(op.payload)})`)

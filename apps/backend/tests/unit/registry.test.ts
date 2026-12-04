@@ -38,6 +38,16 @@ describe("ProviderRegistry selection (PRD §5.7)", () => {
     expect(() => registry.build()).toThrowError(/No Ollama model configured/);
   });
 
+  it("builds an NVIDIA NIM provider from settings", () => {
+    const registry = new ProviderRegistry(
+      () => settings({ llmProvider: "nvidia", nvidiaModel: "meta/llama-3.3-70b-instruct" }),
+      () => false,
+    );
+    const provider = registry.build();
+    expect(provider.id).toBe("nvidia");
+    expect(provider.model).toBe("meta/llama-3.3-70b-instruct");
+  });
+
   it("refuses OpenRouter without a key", () => {
     const registry = new ProviderRegistry(
       () => settings({ llmProvider: "openrouter", openRouterModel: "m" }),

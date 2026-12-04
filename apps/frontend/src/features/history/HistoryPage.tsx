@@ -1,27 +1,27 @@
 /**
- * Learning hub (user spec): everything the student has learnt in one section.
- * A stats strip (XP, streak, badges, accuracy, flashcards mastered), subject
- * filters, search, and a card per lesson — each with its own download link —
- * replacing the old plain session list.
+ * Session History — every lesson the student and AI teacher did together.
+ *
+ * Shows ACTUAL sessions with real metadata. Each session reopens the
+ * actual lesson — it does NOT create a copy, lose the Blackboard,
+ * reset the conversation, or remove previous attempts.
+ *
+ * NO mock data, NO manufactured stats, NO invented metrics.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Session, StudyStats, Subject } from "@local-live-tutor/shared";
-import { BADGES } from "@local-live-tutor/shared";
 
 import { api } from "../../lib/api";
-import { Banner, Button, EmptyState, Panel } from "../../components/ui";
+import {
+  BookOpenIcon,
+  DownloadIcon,
+  PenToolIcon,
+  SearchIcon,
+  TrendingUpIcon,
+  ZapIcon,
+} from "../../components/Icons";
 
-const SUBJECT_EMOJI: Record<Subject, string> = {
-  math: "🧮",
-  science: "🌱",
-  english: "📖",
-  history: "🏛",
-  geography: "🌍",
-  computer_science: "💻",
-  languages: "🗣",
-  other: "📚",
-};
+/* ── Subject display helpers ─────────────────────────────────────── */
 
 const SUBJECT_LABEL: Record<Subject, string> = {
   math: "Math",
@@ -29,51 +29,104 @@ const SUBJECT_LABEL: Record<Subject, string> = {
   english: "English",
   history: "History",
   geography: "Geography",
-  computer_science: "Computer science",
+  computer_science: "Computer Science",
   languages: "Languages",
   other: "General",
 };
 
-function Stat({ icon, value, label }: { icon: string; value: string; label: string }) {
-  return (
-    <div className="flex min-w-0 flex-col items-center gap-0.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-center">
-      <span aria-hidden className="text-base leading-none">
-        {icon}
-      </span>
-      <span className="text-sm font-bold tabular-nums text-[#f0ead9]">{value}</span>
-      <span className="truncate text-[10px] uppercase tracking-wide text-[#cfc6b8]">{label}</span>
-    </div>
-  );
+/* ── Helpers ─────────────────────────────────────────────────────── */
+
+/** Compute human-readable session duration from real timestamps. */
+function formatDuration(startIso: string, endIso: string): string | null {
+  const diffMs = new Date(endIso).getTime() - new Date(startIso).getTime();
+  if (diffMs < 60_000) return null; // sub-minute — too short to display
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 60) return `${mins} min`;
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  return rem > 0 ? `${hrs}h ${rem}m` : `${hrs}h`;
 }
+
+function isPaused(s: Session): boolean {
+  return s.status === "completed" && (s.title?.includes("· paused") ?? false);
+}
+
+function sessionLabel(s: Session): string {
+  return s.title ?? s.extractedProblem ?? `${SUBJECT_LABEL[s.subject]} lesson`;
+}
+
+function statusDisplay(s: Session): { label: string; className: string; title: string } {
+  if (isPaused(s)) {
+    return {
+      label: "⏸ Paused",
+      className: "bg-amber-400/15 text-amber-300",
+      title: "Auto-saved after a quiet stretch — tap to pick up where you left off",
+    };
+  }
+  switch (s.status) {
+    case "completed":
+      return {
+        label: "✓ Finished",
+        className: "bg-emerald-400/15 text-emerald-300",
+        title: "Lesson finished with a recap",
+      };
+    case "active":
+      return {
+        label: "● Active",
+        className: "bg-blue-400/15 text-blue-300",
+        title: "Lesson in progress",
+      };
+    case "abandoned":
+      return {
+        label: "Ended",
+        className: "bg-white/10 text-[#cfc6b8]",
+        title: "Session ended without completing",
+      };
+    default:
+      return { label: s.status, className: "bg-white/10 text-[#cfc6b8]", title: "" };
+  }
+}
+
+/* ── Page Component ──────────────────────────────────────────────── */
 
 export default function HistoryPage() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [stats, setStats] = useState<StudyStats | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [subjectFilter, setSubjectFilter] = useState<Subject | "all">("all");
+  const [deleting, setDeleting] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
+  const loadSessions = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      const [list, s] = await Promise.all([api.listSessions(), api.getStats().catch(() => null)]);
+      const [list, st] = await Promise.all([
+        api.listSessions(),
+        api.getStats().catch(() => null),
+      ]);
       setSessions(list);
-      if (s) setStats(s);
+      setStats(st);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load sessions.");
+      setError(err instanceof Error ? err.message : "Could not load session history.");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    void loadSessions();
+  }, [loadSessions]);
 
-  // Subjects actually present in the student's lessons (for the filter chips).
-  const subjects = useMemo(() => {
+  /* Subjects that actually exist in the student's data */
+  const realSubjects = useMemo(() => {
     const set = new Set<Subject>();
     for (const s of sessions) set.add(s.subject);
     return [...set];
   }, [sessions]);
 
+  /* Filter sessions by search query + subject */
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return sessions.filter((s) => {
@@ -84,200 +137,262 @@ export default function HistoryPage() {
     });
   }, [sessions, query, subjectFilter]);
 
-  // Aggregate learning numbers across every lesson.
-  const totals = useMemo(() => {
-    let asked = 0;
-    let correct = 0;
-    let xp = 0;
-    let completed = 0;
-    for (const s of sessions) {
-      asked += s.quizScore[1];
-      correct += s.quizScore[0];
-      xp += s.xp;
-      if (s.status === "completed") completed += 1;
+  const handleDeleteSession = async (id: string) => {
+    if (!window.confirm("Delete this session? The conversation and Blackboard state will be lost."))
+      return;
+    setDeleting(id);
+    try {
+      await api.deleteSession(id);
+      setSessions((prev) => prev.filter((s) => s.id !== id));
+    } catch {
+      // silently fail — session may already be gone
+    } finally {
+      setDeleting(null);
     }
-    return { asked, correct, xp, completed };
-  }, [sessions]);
+  };
 
-  const level = Math.floor((stats?.totalXp ?? totals.xp) / 50) + 1;
-
-  return (
-    <div className="mx-auto max-w-3xl p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-bold">My learning</h1>
-        <Button
-          variant="danger"
-          onClick={async () => {
-            if (!window.confirm("Delete ALL local session data? This cannot be undone.")) return;
-            await api.deleteAllSessions();
-            await refresh();
-          }}
-        >
-          Delete all local data
-        </Button>
+  /* ── Loading state ───────────────────────────────────────── */
+  if (loading) {
+    return (
+      <div className="flex h-96 flex-col items-center justify-center gap-3">
+        <span className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-amber-300" />
+        <span className="text-sm text-[#cfc6b8]">Loading your session history…</span>
       </div>
-      {error && <Banner tone="error">{error}</Banner>}
+    );
+  }
 
-      {/* Stats strip: the "what have I learnt" summary (ADR-0007 gamification). */}
-      {sessions.length > 0 && (
-        <div className="mb-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
-          <Stat icon="⚡" value={`Lv ${level}`} label={`${stats?.totalXp ?? totals.xp} XP`} />
-          <Stat icon="🔥" value={String(stats?.dailyStreak ?? 0)} label="day streak" />
-          <Stat
-            icon="🎯"
-            value={totals.asked > 0 ? `${Math.round((totals.correct / totals.asked) * 100)}%` : "—"}
-            label={`${totals.correct}/${totals.asked} quiz`}
-          />
-          <Stat icon="🏁" value={String(totals.completed)} label="finished" />
-          <Stat icon="🃏" value={String(stats?.masteredFlashcards.length ?? 0)} label="cards" />
-          <Stat
-            icon="🏅"
-            value={String(stats?.badges.length ?? 0)}
-            label={(stats?.badges ?? []).map((b) => BADGES.find((x) => x.id === b)?.icon ?? "").join("") || "badges"}
-          />
+  /* ── Empty state ─────────────────────────────────────────── */
+  if (sessions.length === 0 && !error) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-16 text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-paper-grid bg-surface text-[#F5B731]">
+          <BookOpenIcon size={28} />
         </div>
-      )}
+        <h1 className="mt-6 font-serif text-2xl font-bold text-ink">
+          You haven&apos;t started a learning session yet.
+        </h1>
+        <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+          Every lesson you do with your AI teacher will appear here — the questions,
+          the explanations, the Blackboard work, and the results. Nothing is lost.
+        </p>
+        <Link
+          to="/"
+          className="mt-8 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#F5B731] px-7 py-3 text-sm font-bold text-[#161412] shadow-lg transition-colors hover:bg-[#F7C552]"
+        >
+          <PenToolIcon size={16} />
+          <span>Start New Session</span>
+        </Link>
+      </div>
+    );
+  }
 
-      {/* Search + subject chips. */}
-      {sessions.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search what you've learnt…"
-            aria-label="Search lessons"
-            className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-[#f0ead9] placeholder:text-[#cfc6b8] outline-none focus:border-amber-300/50"
-          />
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => setSubjectFilter("all")}
-              className={`rounded-full border px-3 py-1.5 text-xs font-semibold [touch-action:manipulation] ${
-                subjectFilter === "all"
-                  ? "border-amber-300/60 bg-amber-400/15 text-amber-200"
-                  : "border-white/10 bg-white/5 text-[#cfc6b8] hover:bg-white/10"
-              }`}
-            >
-              All
-            </button>
-            {subjects.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setSubjectFilter(subjectFilter === s ? "all" : s)}
-                className={`rounded-full border px-3 py-1.5 text-xs font-semibold [touch-action:manipulation] ${
-                  subjectFilter === s
-                    ? "border-amber-300/60 bg-amber-400/15 text-amber-200"
-                    : "border-white/10 bg-white/5 text-[#cfc6b8] hover:bg-white/10"
-                }`}
-              >
-                <span aria-hidden className="mr-1">
-                  {SUBJECT_EMOJI[s]}
-                </span>
-                {SUBJECT_LABEL[s]}
-              </button>
-            ))}
+  /* ── Populated state ─────────────────────────────────────── */
+  return (
+    <div className="mx-auto max-w-4xl space-y-5 p-2 sm:p-4">
+      {/* Page header */}
+      <header className="border-b border-paper-grid pb-5">
+        <h1 className="font-serif text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Session History
+        </h1>
+        <p className="mt-1.5 text-sm text-ink-soft">
+          Every lesson you and your teacher have explored together.
+        </p>
+      </header>
+
+      {/* Real study stats strip */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="flex items-center gap-3 rounded-2xl border border-paper-grid bg-surface px-4 py-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F5B731]/15 text-[#F5B731]">
+            <ZapIcon size={18} />
+          </span>
+          <div>
+            <p className="text-base font-bold tabular-nums text-ink">{stats?.totalXp ?? 0} XP</p>
+            <p className="text-xs text-ink-soft">Total earned</p>
           </div>
         </div>
+        <div className="flex items-center gap-3 rounded-2xl border border-paper-grid bg-surface px-4 py-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-950/80 text-emerald-300">
+            <TrendingUpIcon size={18} />
+          </span>
+          <div>
+            <p className="text-base font-bold tabular-nums text-ink">
+              {stats?.dailyStreak ?? 0} day streak
+            </p>
+            <p className="text-xs text-ink-soft">Best: {stats?.bestDailyStreak ?? 0}</p>
+          </div>
+        </div>
+        <div className="col-span-2 flex items-center gap-3 rounded-2xl border border-paper-grid bg-surface px-4 py-3 sm:col-span-1">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-950/80 text-sky-300">
+            <BookOpenIcon size={18} />
+          </span>
+          <div>
+            <p className="text-base font-bold tabular-nums text-ink">{sessions.length}</p>
+            <p className="text-xs text-ink-soft">Saved lessons</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Error */}
+      {error && (
+        <div className="rounded-xl border border-red-700/60 bg-red-950/60 px-4 py-3 text-sm text-red-100">
+          {error}
+        </div>
       )}
 
-      <Panel>
-        {sessions.length === 0 ? (
-          <EmptyState
-            title="Nothing learnt yet"
-            hint="Start a new session and every lesson — topic, quiz marks, recap — will be kept here, stored only on this machine."
+      {/* Search + subject filter bar */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[220px] flex-1">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-soft">
+            <SearchIcon size={15} />
+          </span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search lessons by topic or concept…"
+            aria-label="Search lessons"
+            className="min-h-[44px] w-full rounded-full border border-paper-grid bg-surface py-2 pl-9 pr-4 text-sm text-ink placeholder:text-[#8E867B] outline-none focus:border-[#F5B731]"
           />
-        ) : filtered.length === 0 ? (
-          <EmptyState title="No lessons match" hint="Try a different search or subject filter." />
-        ) : (
-          <ul className="grid gap-3 p-3 sm:grid-cols-2">
-            {filtered.map((session) => {
-              const pct =
-                session.quizScore[1] > 0
-                  ? Math.round((session.quizScore[0] / session.quizScore[1]) * 100)
-                  : null;
-              return (
-                <li
-                  key={session.id}
-                  className="flex flex-col gap-2 rounded-xl border border-white/10 bg-white/5 p-4"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <Link
-                      to={`/sessions/${session.id}`}
-                      className="min-w-0 flex-1 truncate text-sm font-semibold text-tutor-blue hover:underline"
-                      title={session.title ?? session.extractedProblem ?? "Lesson"}
-                    >
-                      <span aria-hidden className="mr-1.5">
-                        {SUBJECT_EMOJI[session.subject]}
-                      </span>
-                      {session.title ?? session.extractedProblem ?? `${SUBJECT_LABEL[session.subject]} lesson`}
-                    </Link>
-                    {session.status === "completed" && (
-                      <span
-                        className={
-                          session.title?.includes("· paused")
-                            ? "shrink-0 rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-300"
-                            : "shrink-0 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300"
-                        }
-                        title={
-                          session.title?.includes("· paused")
-                            ? "Auto-saved after a quiet stretch — tap to pick up right where you left off"
-                            : "Lesson finished with a recap"
-                        }
-                      >
-                        {session.title?.includes("· paused") ? "⏸ paused" : "✓ done"}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-[#cfc6b8]">
-                    {SUBJECT_LABEL[session.subject]} ·{" "}
-                    {new Date(session.updatedAt).toLocaleDateString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                    })}{" "}
-                    · {session.status === "completed" ? (session.title?.includes("· paused") ? "paused — saved" : "finished") : session.status}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#f0ead9]/80">
-                    <span title="XP earned in this lesson">⚡ {session.xp} XP</span>
-                    {pct !== null && (
-                      <span title={`${session.quizScore[0]} of ${session.quizScore[1]} quiz answers correct`}>
-                        🎯 {pct}%
-                      </span>
-                    )}
-                    {session.gradeLevel && (
-                      <span className="capitalize">{session.gradeLevel.replace("_", " ")}</span>
-                    )}
-                  </div>
-                  <div className="mt-auto flex items-center gap-2 pt-1">
-                    <Link
-                      to={`/sessions/${session.id}`}
-                      className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-[#f0ead9] hover:bg-white/10 [touch-action:manipulation]"
-                    >
-                      Reopen
-                    </Link>
-                    <a
-                      href={`/api/sessions/${session.id}/export.pdf`}
-                      className="rounded-full border border-amber-300/40 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-400/25 [touch-action:manipulation]"
-                    >
-                      ⬇️ Notes
-                    </a>
-                    <Button
-                      variant="ghost"
-                      className="ml-auto !px-2 !py-1 !text-xs"
-                      onClick={async () => {
-                        await api.deleteSession(session.id);
-                        await refresh();
-                      }}
-                    >
-                      Delete
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Panel>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setSubjectFilter("all")}
+            className={`min-h-[38px] rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              subjectFilter === "all"
+                ? "border-[#F5B731] bg-[#F5B731]/20 text-[#FFE066]"
+                : "border-paper-grid bg-surface text-ink-soft hover:bg-[#2B2620] hover:text-ink"
+            }`}
+          >
+            All
+          </button>
+          {realSubjects.map((sub) => (
+            <button
+              key={sub}
+              type="button"
+              onClick={() => setSubjectFilter(subjectFilter === sub ? "all" : sub)}
+              className={`min-h-[38px] rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                subjectFilter === sub
+                  ? "border-[#F5B731] bg-[#F5B731]/20 text-[#FFE066]"
+                  : "border-paper-grid bg-surface text-ink-soft hover:bg-[#2B2620] hover:text-ink"
+              }`}
+            >
+              {SUBJECT_LABEL[sub]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Results count when filtering */}
+      {(query.trim() || subjectFilter !== "all") && (
+        <p className="text-xs text-ink-soft">
+          {filtered.length === 0
+            ? "No lessons match your search."
+            : `${filtered.length} lesson${filtered.length === 1 ? "" : "s"} found`}
+        </p>
+      )}
+
+      {/* Session list */}
+      <div className="space-y-3">
+        {filtered.map((session) => {
+          const status = statusDisplay(session);
+          const duration = formatDuration(session.createdAt, session.updatedAt);
+          const hasQuiz = session.quizScore[1] > 0;
+          const isDeleting = deleting === session.id;
+
+          return (
+            <article
+              key={session.id}
+              className={`rounded-2xl border border-paper-grid bg-surface p-5 transition-colors hover:border-[#52493D] ${
+                isDeleting ? "pointer-events-none opacity-40" : ""
+              }`}
+            >
+              {/* Row 1: Subject · Date · Duration · Status */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
+                <span className="font-semibold text-[#FFE066]">
+                  {SUBJECT_LABEL[session.subject]}
+                </span>
+                <span>
+                  {new Date(session.createdAt).toLocaleDateString(undefined, {
+                    weekday: "short",
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </span>
+                {duration && <span>{duration}</span>}
+                {session.gradeLevel && (
+                  <span className="capitalize">{session.gradeLevel.replace("_", " ")}</span>
+                )}
+                <span className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.className}`} title={status.title}>
+                  {status.label}
+                </span>
+              </div>
+
+              {/* Row 2: Title (clickable → reopens actual session) */}
+              <Link
+                to={`/sessions/${session.id}`}
+                className="mt-2 block font-serif text-base font-semibold text-ink hover:text-[#FFE066]"
+              >
+                {sessionLabel(session)}
+              </Link>
+
+              {/* Row 3: Goal / extracted problem preview */}
+              {session.currentGoal && (
+                <p className="mt-1 line-clamp-2 text-xs text-ink-soft">
+                  Goal: {session.currentGoal}
+                </p>
+              )}
+              {session.extractedProblem && session.title !== session.extractedProblem && (
+                <p className="mt-2 line-clamp-2 rounded-xl bg-[#161412] px-3.5 py-2.5 text-xs text-ink-soft">
+                  {session.extractedProblem}
+                </p>
+              )}
+
+              {/* Row 4: Actions + quiz info */}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-paper-grid pt-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    to={`/sessions/${session.id}`}
+                    className="inline-flex min-h-[36px] items-center rounded-full border border-paper-grid bg-[#2B2620] px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-[#352F27]"
+                  >
+                    {session.status === "active" || isPaused(session) ? "Resume lesson" : "Reopen lesson"}
+                  </Link>
+                  <Link
+                    to={`/sessions/${session.id}/transcript`}
+                    className="inline-flex min-h-[36px] items-center rounded-full border border-paper-grid bg-[#2B2620] px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-[#352F27]"
+                  >
+                    Transcript
+                  </Link>
+                  <a
+                    href={`/api/sessions/${session.id}/export.pdf`}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-paper-grid bg-[#2B2620] px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-[#352F27]"
+                  >
+                    <DownloadIcon size={13} />
+                    <span>Notes</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSession(session.id)}
+                    disabled={isDeleting}
+                    className="min-h-[36px] rounded-full border border-paper-grid bg-transparent px-3.5 py-1.5 text-xs font-semibold text-ink-soft transition-colors hover:border-red-500/50 hover:text-red-300"
+                  >
+                    Delete
+                  </button>
+                </div>
+                {hasQuiz && (
+                  <span
+                    className="text-xs text-ink-soft"
+                    title={`${session.quizScore[0]} of ${session.quizScore[1]} questions answered correctly`}
+                  >
+                    {session.quizScore[0]}/{session.quizScore[1]} quiz
+                  </span>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -10,30 +10,37 @@ import WorkspacePage from "./features/session/WorkspacePage";
 import SettingsPage from "./features/settings/SettingsPage";
 import HistoryPage from "./features/history/HistoryPage";
 import ParentPage from "./features/parent/ParentPage";
+import MyLearningPage from "./features/learning/MyLearningPage";
+import TranscriptPage from "./features/transcript/TranscriptPage";
+import ProgressPage from "./features/progress/ProgressPage";
+import SubjectsPage from "./features/subjects/SubjectsPage";
+import LearningLibraryPage from "./features/library/LearningLibraryPage";
+import DocumentsPage from "./features/documents/DocumentsPage";
+import PreferencesPage from "./features/preferences/PreferencesPage";
+import SearchPage from "./features/search/SearchPage";
 
 const router = createBrowserRouter([
   {
     path: "/",
     element: <App />,
     children: [
-      // Welcome board: greet without creating anything; the session is born
-      // only when the student's first words or upload arrive.
       { index: true, element: <WelcomeBoardPage /> },
+      { path: "learning", element: <MyLearningPage /> },
       { path: "history", element: <HistoryPage /> },
-      { path: "parent", element: <ParentPage /> },
+      { path: "transcript", element: <TranscriptPage /> },
+      { path: "sessions/:sessionId/transcript", element: <TranscriptPage /> },
+      { path: "progress", element: <ProgressPage /> },
+      { path: "subjects", element: <SubjectsPage /> },
+      { path: "library", element: <LearningLibraryPage /> },
+      { path: "documents", element: <DocumentsPage /> },
+      { path: "preferences", element: <PreferencesPage /> },
+      { path: "search", element: <SearchPage /> },
       { path: "settings", element: <SettingsPage /> },
+      { path: "parent", element: <ParentPage /> },
       { path: "sessions/:sessionId", element: <WorkspacePage /> },
     ],
   },
 ]);
-
-// Always land on the welcome board. The student's first message or upload
-// is what creates a session (ADR-0006) — no idle visits create empty sessions,
-// and closing/reopening the tab always returns to the greeting, never to
-// history or a stale session page.
-if (window.location.pathname !== "/" && !window.location.pathname.startsWith("/sessions/")) {
-  window.history.replaceState(null, "", "/");
-}
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

@@ -2,11 +2,13 @@
  * Streaming POST via fetch + SSE parsing (EventSource cannot POST).
  * Protocol: `delta` events with {text}, then `done` or `error`.
  */
+import type { TurnLatencyMetrics } from "@local-live-tutor/shared";
 import type { TurnResult } from "./api";
 import { ApiError } from "./api";
 
 export type StreamHandlers = {
   onDelta: (text: string) => void;
+  onMetrics?: (metrics: TurnLatencyMetrics) => void;
 };
 
 async function startStream(
@@ -63,6 +65,9 @@ async function consumeSse(
     if (parsed.event === "delta") {
       const { text } = JSON.parse(parsed.data) as { text: string };
       handlers.onDelta(text);
+    } else if (parsed.event === "metrics") {
+      const metrics = JSON.parse(parsed.data) as TurnLatencyMetrics;
+      handlers.onMetrics?.(metrics);
     } else if (parsed.event === "done") {
       finalResult = JSON.parse(parsed.data) as TurnResult;
     } else if (parsed.event === "error") {

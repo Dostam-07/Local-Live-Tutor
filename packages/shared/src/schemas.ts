@@ -146,6 +146,8 @@ export const updateSessionSchema = z.object({
   persona: tutorPersonaSchema.optional(),
   voice: tutorVoiceSchema.optional(),
   language: lessonLanguageSchema.optional(),
+  /** Internal: keep/follow auto-detection instead of pinning the language. */
+  languageAuto: z.boolean().optional(),
 });
 export type UpdateSessionInput = z.infer<typeof updateSessionSchema>;
 
@@ -173,12 +175,13 @@ export type ExtractionResultSchema = z.infer<typeof extractionResultSchema>;
 // All coordinates are integers in the normalized 0–1000 space.
 
 const coord = z.number().int().min(0).max(1000);
+const optionalCoord = coord.optional();
 const point = z.tuple([coord, coord]);
 const color = z
-  .string()
-  .regex(/^#[0-9a-fA-F]{6}$/)
+  .union([z.literal("student"), z.string().regex(/^#[0-9a-fA-F]{6}$/)])
   .optional();
 const label = z.string().max(300).optional();
+const objId = z.string().min(1).max(64).optional();
 
 /**
  * Chalk content kind (user spec): every line of chalk declares what it IS —
@@ -192,8 +195,9 @@ export const whiteboardOpSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("write"),
     payload: z.object({
-      x: coord,
-      y: coord,
+      objectId: objId,
+      x: optionalCoord,
+      y: optionalCoord,
       text: z.string().min(1).max(600),
       color,
       kind: chalkKindSchema.optional(),
@@ -202,8 +206,9 @@ export const whiteboardOpSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("draw_equation"),
     payload: z.object({
-      x: coord,
-      y: coord,
+      objectId: objId,
+      x: optionalCoord,
+      y: optionalCoord,
       latex: z.string().min(1).max(600),
       color,
       kind: chalkKindSchema.optional(),
@@ -211,31 +216,107 @@ export const whiteboardOpSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("highlight"),
-    payload: z.object({ target: z.string().min(1).max(600) }),
+    payload: z
+      .object({
+        objectId: objId,
+        targetObjectId: objId,
+        target: z.string().min(1).max(600).optional(),
+        color,
+      })
+      .refine((p) => Boolean(p.targetObjectId || p.target), {
+        message: "highlight requires targetObjectId or target",
+      }),
   }),
   z.object({
     type: z.literal("circle"),
-    payload: z.object({ cx: coord, cy: coord, rx: coord, ry: coord, label, color }),
+    payload: z
+      .object({
+        objectId: objId,
+        targetObjectId: objId,
+        cx: optionalCoord,
+        cy: optionalCoord,
+        rx: optionalCoord,
+        ry: optionalCoord,
+        label,
+        color,
+      })
+      .refine(
+        (p) =>
+          Boolean(p.targetObjectId) ||
+          (p.cx !== undefined && p.cy !== undefined && p.rx !== undefined && p.ry !== undefined),
+        { message: "circle requires targetObjectId or coordinates" },
+      ),
   }),
   z.object({
     type: z.literal("underline"),
-    payload: z.object({ from: point, to: point, label, color }),
+    payload: z
+      .object({
+        objectId: objId,
+        targetObjectId: objId,
+        from: point.optional(),
+        to: point.optional(),
+        label,
+        color,
+      })
+      .refine((p) => Boolean(p.targetObjectId) || (p.from !== undefined && p.to !== undefined), {
+        message: "underline requires targetObjectId or from/to points",
+      }),
   }),
   z.object({
     type: z.literal("arrow"),
-    payload: z.object({ from: point, to: point, label, color }),
+    payload: z
+      .object({
+        objectId: objId,
+        fromObjectId: objId,
+        toObjectId: objId,
+        from: point.optional(),
+        to: point.optional(),
+        label,
+        color,
+      })
+      .refine(
+        (p) =>
+          (Boolean(p.fromObjectId) && Boolean(p.toObjectId)) ||
+          (p.from !== undefined && p.to !== undefined),
+        { message: "arrow requires fromObjectId+toObjectId or from/to points" },
+      ),
   }),
   z.object({
     type: z.literal("line"),
-    payload: z.object({ from: point, to: point, label, color }),
+    payload: z.object({ objectId: objId, from: point, to: point, label, color }),
   }),
   z.object({
     type: z.literal("rectangle"),
-    payload: z.object({ x: coord, y: coord, w: coord, h: coord, label, color }),
+    payload: z.object({ objectId: objId, x: coord, y: coord, w: coord, h: coord, label, color }),
   }),
   z.object({
     type: z.literal("clear_region"),
     payload: z.object({ region: z.enum(["all", "tutor", "student"]) }),
+  }),
+  z.object({
+    type: z.literal("update_object"),
+    payload: z.object({
+      targetObjectId: z.string().min(1).max(64),
+      text: z.string().min(1).max(600).optional(),
+      latex: z.string().min(1).max(600).optional(),
+      label: z.string().max(300).optional(),
+      kind: chalkKindSchema.optional(),
+      focus: z
+        .object({
+          x: z.number().min(0).max(1),
+          y: z.number().min(0).max(1),
+          w: z.number().min(0).max(1),
+          h: z.number().min(0).max(1),
+        })
+        .optional(),
+    }),
+  }),
+  z.object({
+    type: z.literal("delete_object"),
+    payload: z.object({
+      targetObjectId: z.string().min(1).max(64),
+      reason: z.string().max(200).optional(),
+    }),
   }),
   z.object({
     // Tutor-fetched lesson visual (user spec §6–§11): a real educational
@@ -248,6 +329,7 @@ export const whiteboardOpSchema = z.discriminatedUnion("type", [
     // synchronized (spec §8–§9).
     type: z.literal("image"),
     payload: z.object({
+      objectId: objId,
       url: z.string().url().regex(/^https:\/\//),
       x: coord,
       y: coord,
@@ -344,6 +426,9 @@ export const tutorResponseSchema = z.object({
     .array(z.object({ front: z.string().min(1).max(300), back: z.string().min(1).max(600) }))
     .max(12)
     .optional(),
+  /** A short factual search phrase for one real educational image, or a
+   *  teacher-style diagram, to show while explaining this beat. */
+  image_request: z.string().max(200).optional(),
 });
 export type TutorResponse = z.infer<typeof tutorResponseSchema>;
 
@@ -452,6 +537,8 @@ export const studentOpSchema = z.object({
     "clear_region",
     "image",
     "draw",
+    "update_object",
+    "delete_object",
   ]),
   payload: z.record(z.unknown()),
 });
@@ -460,12 +547,14 @@ export type StudentOpInput = z.infer<typeof studentOpSchema>;
 // ---------- App settings (PRD §7 AppSettings) ----------
 
 export const appSettingsSchema = z.object({
-  llmProvider: z.enum(["ollama", "openrouter", "mock"]).default("ollama"),
+  llmProvider: z.enum(["ollama", "openrouter", "nvidia", "mock"]).default("ollama"),
   ollamaBaseUrl: z.string().url().optional(),
   ollamaModel: z.string().optional(),
   ollamaVisionModel: z.string().optional(),
   openRouterModel: z.string().optional(),
   openRouterApiKeyConfigured: z.boolean().default(false),
+  nvidiaModel: z.string().optional(),
+  nvidiaApiKeyConfigured: z.boolean().default(false),
   sttProvider: z.enum(["browser", "whisper_local", "none"]).default("browser"),
   ttsProvider: z.enum(["browser", "piper_local", "none"]).default("browser"),
   // On by default (user spec): the tutor SPEAKS unless explicitly muted —
@@ -495,6 +584,8 @@ export const appSettingsSchema = z.object({
    * 0 disables the nudge entirely. Clamped to a sane band in the repo.
    */
   nudgeTimeoutSeconds: z.number().int().min(0).max(600).default(120),
+  dialogueMode: z.enum(["local_cascade", "gemini_live"]).default("local_cascade"),
+  geminiLiveApiKeyConfigured: z.boolean().default(false),
   telemetryEnabled: z.boolean().default(false),
 });
 export type AppSettingsSchema = z.infer<typeof appSettingsSchema>;
@@ -613,6 +704,8 @@ export const whiteboardOperationSchema = z.object({
   id: z.string(),
   sessionId: z.string(),
   messageId: z.string().optional(),
+  objectId: z.string().optional(),
+  revision: z.number().int().min(0).optional(),
   actor: z.enum(["student", "tutor"]),
   type: z.enum([
     "write",
@@ -626,6 +719,8 @@ export const whiteboardOperationSchema = z.object({
     "clear_region",
     "image",
     "draw",
+    "update_object",
+    "delete_object",
   ]),
   payload: z.record(z.unknown()),
   createdAt: z.string(),

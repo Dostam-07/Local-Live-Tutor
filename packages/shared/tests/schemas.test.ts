@@ -198,3 +198,18 @@ describe("studentMessageSchema", () => {
     ).toBe(false);
   });
 });
+
+describe("image_request (teacher-style visuals)", () => {
+  it("keeps the model's image search phrase", () => {
+    const parsed = tutorResponseSchema.parse({
+      message: "Look at the arrows.",
+      response_type: "explanation",
+      hint_level: 0,
+      should_draw: true,
+      whiteboard_operations: [],
+      answer_revealed: false,
+      image_request: "water cycle diagram evaporation condensation",
+    });
+    expect(parsed.image_request).toBe("water cycle diagram evaporation condensation");
+  });
+});

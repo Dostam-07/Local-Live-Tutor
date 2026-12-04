@@ -77,6 +77,9 @@ export type Session = {
   persona?: TutorPersona;
   voice?: TutorVoice;
   language?: LessonLanguage;
+  /** True when the lesson follows the student's language (auto-detect);
+   *  false when the student pinned a language for this lesson. */
+  languageAuto?: boolean;
   /** Owning student profile (roadmap: multi-student local profiles). */
   profileId?: string;
   createdAt: string;
@@ -139,6 +142,10 @@ export type LessonExport = {
     createdAt: string;
   }>;
   boardLines: string[];
+  /** Educational visuals shown during the lesson (Teacher-style notes).
+   *  `label` is the caption written for the student; `credit` is attribution
+   *  only — it belongs in the notes footer, never as a tiny mark on the image. */
+  images: Array<{ url: string; label: string; credit?: string }>;
   /** Every board op in order (actor + text + content kind) — how the lesson
    *  unfolded. Kind drives both board chalk colors and the PDF color coding. */
   chalkLog: Array<{
@@ -196,6 +203,8 @@ export const WHITEBOARD_OP_TYPES = [
   "clear_region",
   "image",
   "draw",
+  "update_object",
+  "delete_object",
 ] as const;
 export type WhiteboardOpType = (typeof WHITEBOARD_OP_TYPES)[number];
 
@@ -218,6 +227,8 @@ export type WhiteboardOperation = {
   id: string;
   sessionId: string;
   messageId?: string;
+  objectId?: string;
+  revision?: number;
   actor: WhiteboardActor;
   type: WhiteboardOpType;
   payload: Record<string, unknown>;
@@ -226,7 +237,7 @@ export type WhiteboardOperation = {
 
 // ---------- App settings (PRD §7 AppSettings) ----------
 
-export const LLM_PROVIDER_IDS = ["ollama", "openrouter", "mock"] as const;
+export const LLM_PROVIDER_IDS = ["ollama", "openrouter", "nvidia", "mock"] as const;
 export type LlmProviderId = (typeof LLM_PROVIDER_IDS)[number];
 
 export const STT_PROVIDER_IDS = ["browser", "whisper_local", "none"] as const;
@@ -243,6 +254,9 @@ export type AppSettings = {
   openRouterModel?: string;
   /** Boolean only — the raw key never leaves the backend. */
   openRouterApiKeyConfigured: boolean;
+  nvidiaModel?: string;
+  /** Boolean only — the raw key never leaves the backend. */
+  nvidiaApiKeyConfigured?: boolean;
   sttProvider: SttProviderId;
   ttsProvider: TtsProviderId;
   autoSpeak: boolean;
@@ -261,6 +275,10 @@ export type AppSettings = {
    * in while a student response is awaited; 0 disables). Default 120.
    */
   nudgeTimeoutSeconds: number;
+  /** Dialogue runtime adapter (Phase 2): local cascade vs Gemini Live. */
+  dialogueMode?: "local_cascade" | "gemini_live";
+  /** Boolean only — raw Gemini API key never leaves the backend. */
+  geminiLiveApiKeyConfigured?: boolean;
   telemetryEnabled: boolean;
 };
 
@@ -353,6 +371,48 @@ export type EngagementSummary = {
 };
 
 // ---------- API error envelope ----------
+
+export type TurnLatencyMetrics = {
+  turnId: string;
+  sessionId: string;
+  operation: "message" | "open" | "recap";
+  provider: string;
+  model: string;
+  contextBuildMs: number;
+  providerResolveMs: number;
+  llmFirstTokenMs: number | null;
+  llmTotalMs: number;
+  validationRepairMs: number;
+  imageResolveMs: number;
+  dbPersistMs: number;
+  totalServerMs: number;
+  fellBackToText: boolean;
+  recordedAt: string;
+};
+
+export type LatencyStagePercentiles = {
+  count: number;
+  minMs: number;
+  p50Ms: number;
+  p95Ms: number;
+  maxMs: number;
+};
+
+export type LatencyMetricsSummary = {
+  count: number;
+  windowSize: number;
+  stages: {
+    contextBuildMs: LatencyStagePercentiles;
+    providerResolveMs: LatencyStagePercentiles;
+    llmFirstTokenMs: LatencyStagePercentiles;
+    llmTotalMs: LatencyStagePercentiles;
+    validationRepairMs: LatencyStagePercentiles;
+    imageResolveMs: LatencyStagePercentiles;
+    dbPersistMs: LatencyStagePercentiles;
+    totalServerMs: LatencyStagePercentiles;
+  };
+  recent: TurnLatencyMetrics[];
+};
 
 export type ApiErrorCode =
   | "ollama_unreachable"

@@ -15,6 +15,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 
 import type { LessonExport } from "@local-live-tutor/shared";
+import { buildStudyNotes } from "./notes.js";
 
 const KIND_HEX: Record<string, string> = {
   question: "#7FD1FF",
@@ -252,35 +253,27 @@ export async function renderLessonPdf(data: LessonExport): Promise<Uint8Array> {
   }
 
   // ---- 3. Step-by-step explanation (user format section 3) ----
+  // The same compact-but-complete notes the printable page uses: EVERY tutor
+  // explanation is written down, not only the lines that reached the board.
   sectionHeading(doc, "3. Step-by-step explanation", KIND_HEX.explanation!);
-  const explanationLines = data.chalkLog.filter(
-    (entry) =>
-      entry.kind === "explanation" ||
-      ((entry.type === "write" || entry.type === "draw_equation") && !entry.kind),
-  );
-  const factLines = data.chalkLog.filter((entry) => entry.kind === "fact");
-  if (explanationLines.length === 0 && factLines.length === 0) {
-    // Fall back to the tutor's transcript turns (always present in a real lesson).
-    const tutorTurns = data.transcript.filter((t) => t.role === "tutor");
-    if (tutorTurns.length === 0) paragraph(doc, "(No explanation recorded.)", { color: MUTED });
-    for (const turn of tutorTurns) paragraph(doc, turn.content, { indent: 8 });
+  const notes = buildStudyNotes(data);
+  if (notes.keyIdeas.length === 0 && notes.explanation.length === 0 && notes.worked.length === 0) {
+    paragraph(doc, "(No explanation recorded.)", { color: MUTED });
   } else {
-    if (factLines.length > 0) {
+    if (notes.keyIdeas.length > 0) {
       paragraph(doc, "Key facts and definitions:", { font: bold, indent: 8 });
-      for (const entry of factLines) {
-        for (const line of entry.text.split("\n")) {
-          if (line.trim()) bullet(doc, line.trim(), KIND_HEX.fact!, { indent: 22 });
-        }
-      }
+      for (const line of notes.keyIdeas) bullet(doc, line, KIND_HEX.fact!, { indent: 22 });
       doc.y -= 6;
     }
-    if (explanationLines.length > 0) {
+    if (notes.explanation.length > 0) {
       paragraph(doc, "How the tutor explained and solved it:", { font: bold, indent: 8 });
-      for (const entry of explanationLines) {
-        for (const line of entry.text.split("\n")) {
-          if (line.trim()) bullet(doc, line.trim(), KIND_HEX.explanation!, { indent: 22 });
-        }
+      for (const line of notes.explanation) {
+        bullet(doc, line, KIND_HEX.explanation!, { indent: 22 });
       }
+    }
+    if (notes.worked.length > 0) {
+      paragraph(doc, "Worked steps and answers:", { font: bold, indent: 8 });
+      for (const line of notes.worked) bullet(doc, line, KIND_HEX.answer!, { indent: 22 });
     }
   }
 

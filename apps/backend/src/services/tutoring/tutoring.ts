@@ -12,7 +12,9 @@ import {
   buildContextPack,
   buildSystemPrompt,
   describeBoard,
+  detectLessonLanguage,
   inferChalkKind,
+  languageDirective,
   RECAP_REQUEST,
   selectHistory,
   studentMessageSchema,
@@ -25,6 +27,7 @@ import {
   type Message,
   type PersonaAdaptation,
   type StudyStats,
+  type TurnLatencyMetrics,
   type UpdateSessionInput,
   type Session,
   type StudentMessageInput,
@@ -47,6 +50,8 @@ import type { ChatMessage, LLMProvider } from "../llm/types.js";
 import { tryParseJsonObject } from "./json.js";
 import { computeAdaptation } from "./adaptive.js";
 import { resolveEducationalImage } from "../images/resolver.js";
+import { LatencyRecorder, TurnLatencyTimer } from "../metrics/latency.js";
+import { isTutorEchoTurn, shouldStartNewProblemSection } from "./turnEffects.js";
 
 /** XP awards (ADR-0006 gamification). */
 const XP_CORRECT_QUIZ = 10;
@@ -145,10 +150,11 @@ function extractProblemText(content: string): string {
 async function buildIllustrationOp(
   topic: string | undefined,
   message: string,
+  language?: string,
 ): Promise<{ type: "image"; payload: { url: string; x: number; y: number; w: number; label: string; credit?: string } } | null> {
   const description = (topic ?? message ?? "").replace(/\s+/g, " ").trim().slice(0, 90);
   if (description.length < 3) return null;
-  const resolved = await resolveEducationalImage(description);
+  const resolved = await resolveEducationalImage(description, language);
   if (!resolved) return null;
   return {
     type: "image",
@@ -157,7 +163,9 @@ async function buildIllustrationOp(
       x: 0,
       y: 0,
       w: 420,
-      label: description.slice(0, 120),
+      // The article title is an accurate written caption for the picture;
+      // the raw search phrase stays only as a fallback.
+      label: (resolved.title ?? description).slice(0, 120),
       credit: resolved.credit,
     },
   };
@@ -233,6 +241,8 @@ export type TutorTurnResult = {
   stats?: StudyStats;
   /** Badges newly unlocked by this turn (ADR-0007). */
   newBadges?: BadgeId[];
+  /** Stage-level server latency measurements (Phase 0). */
+  latency?: TurnLatencyMetrics;
 };
 
 export class TutoringService {
@@ -260,6 +270,8 @@ export class TutoringService {
       };
       /** Student Tutoring Profile (self-improving personalization). */
       preferences?: import("../../db/repos/preferences.js").PreferencesRepo;
+      /** Stage-level latency recorder (Phase 0). */
+      latency?: LatencyRecorder;
     },
   ) {}
 
@@ -358,9 +370,10 @@ export class TutoringService {
     recentOps: Array<{ type: WhiteboardOpType; payload: Record<string, unknown> }>,
     returnedAfterAbsence = false,
   ): string {
-    // Board-awareness (ADR-0009): describe the chalk on the board so the
-    // tutor can reference its own writing naturally.
+    // Board-awareness (ADR-0009 + Phase 4): provide both human-readable chalk
+    // summary AND the current structured board snapshot with stable objectIds.
     const boardState = describeBoard(recentOps);
+    const boardSnapshot = this.deps.ops.getSnapshot(session.id);
     return buildContextPack({
       subject: session.subject,
       gradeLevel: session.gradeLevel,
@@ -369,6 +382,7 @@ export class TutoringService {
       extractedProblem: session.extractedProblem,
       history: [],
       boardState: boardState === "(the board is empty)" ? undefined : boardState,
+      boardSnapshot,
       recentOps,
       currentGoal: session.currentGoal,
       // Warm re-entry (user spec): after an absence the tutor's FIRST
@@ -434,7 +448,11 @@ export class TutoringService {
 
     // Fallback: display the text response without whiteboard operations
     // (PRD §9 step 2). Never crash the session (step 4).
-    const text = raw.replace(/```(?:json)?/gi, "").trim();
+    const parsedMsg = tryParseJsonObject(raw)?.message;
+    const text =
+      typeof parsedMsg === "string" && parsedMsg.trim().length > 0
+        ? parsedMsg.trim()
+        : raw.replace(/```(?:json)?/gi, "").trim();
     const structured = tutorResponseSchema.parse({
       message: text.length > 0
         ? text.slice(0, 2000)
@@ -482,7 +500,10 @@ export class TutoringService {
     sessionId: string,
     input: StudentMessageInput,
     onToken?: (delta: string) => void | Promise<void>,
+    signal?: AbortSignal,
   ): Promise<TutorTurnResult> {
+    const turnId = crypto.randomUUID();
+    const timer = new TurnLatencyTimer(turnId, sessionId, "message");
     const parsedInput = studentMessageSchema.parse(input);
     const session = await this.requireSession(sessionId);
     // Idle auto-save (user spec): a "· paused" lesson REOPENS on the next
@@ -504,13 +525,15 @@ export class TutoringService {
       }
     }
 
-    const studentMessage = this.deps.messages.create({
-      id: crypto.randomUUID(),
-      sessionId,
-      role: "student",
-      content: parsedInput.content,
-      inputType: parsedInput.inputType,
-    });
+    const studentMessage = timer.measureSync("dbPersistMs", () =>
+      this.deps.messages.create({
+        id: crypto.randomUUID(),
+        sessionId,
+        role: "student",
+        content: parsedInput.content,
+        inputType: parsedInput.inputType,
+      }),
+    );
 
     // Conversational finish (user spec: "there is no need for a Finish button
     // — it should be straightforward when to finish"): the student saying
@@ -529,31 +552,44 @@ export class TutoringService {
       }
     }
 
-    const { provider } = await this.deps.registry.resolve();
-    const style = this.effectiveLessonStyle(session);
-
-    const systemPrompt = buildSystemPrompt({
-      subject: session.subject,
-      gradeLevel: session.gradeLevel,
-      helpLevel: session.helpLevel,
-      mode: session.mode,
-      maxHintLevel: this.maxHintLevel(session, parsedInput.forceDirectAnswer),
-      persona: style.persona,
-      language: style.language,
-      adaptation: this.currentAdaptation(sessionId),
-      adaptive: this.deps.settings.get().adaptivePersona,
-      studentPreferences: this.studentPreferences(session),
-    });
-    const recentOps = this.deps.ops
-      .listBySession(sessionId)
-      .slice(-12)
-      .map((op) => ({ type: op.type, payload: op.payload }));
-    const contextPack = this.sessionContextPack(
-      session,
-      recentOps,
-      parsedInput.returnedAfterAbsence === true,
+    const { provider } = await timer.measureAsync("providerResolveMs", () =>
+      this.deps.registry.resolve(),
     );
-    const history = this.historyTurns(sessionId, studentMessage.id);
+    const style = this.effectiveLessonStyle(session);
+    // Auto lessons follow the student's language per turn (English, Hindi, …
+    // and every language added to detectLessonLanguage later). An explicit
+    // pick on the lesson pill keeps its pin.
+    const languageAuto = session.languageAuto ?? !session.language;
+    const detectedLanguage = detectLessonLanguage(parsedInput.content);
+    if (languageAuto && detectedLanguage) {
+      style.language = detectedLanguage;
+    }
+
+    const { systemPrompt, contextPack, history } = timer.measureSync("contextBuildMs", () => {
+      const sp = buildSystemPrompt({
+        subject: session.subject,
+        gradeLevel: session.gradeLevel,
+        helpLevel: session.helpLevel,
+        mode: session.mode,
+        maxHintLevel: this.maxHintLevel(session, parsedInput.forceDirectAnswer),
+        persona: style.persona,
+        language: style.language,
+        adaptation: this.currentAdaptation(sessionId),
+        adaptive: this.deps.settings.get().adaptivePersona,
+        studentPreferences: this.studentPreferences(session),
+      });
+      const rOps = this.deps.ops
+        .listBySession(sessionId)
+        .slice(-12)
+        .map((op) => ({ type: op.type, payload: op.payload }));
+      const cp = this.sessionContextPack(
+        session,
+        rOps,
+        parsedInput.returnedAfterAbsence === true,
+      );
+      const h = this.historyTurns(sessionId, studentMessage.id);
+      return { systemPrompt: sp, contextPack: cp, history: h };
+    });
 
     // Explain intent (user spec: "when it is explain, you don't have to ask me
     // what I know because I have asked to explain"): the student (or the
@@ -571,14 +607,18 @@ export class TutoringService {
     // New-problem start (user spec: "when I say lets solve (the question)" the
     // question must appear on the blackboard). The backend chalks the problem
     // itself; the model is told so it starts teaching instead of re-chalking.
-    const newProblem = isNewProblemStatement(parsedInput.content);
+    const tutorEcho = isTutorEchoTurn(
+      parsedInput.content,
+      this.deps.messages.lastTutorMessage(sessionId)?.content,
+    );
+    const newProblem = !tutorEcho && isNewProblemStatement(parsedInput.content);
     // A bare "what is…" question mid-lesson is a question, not a board wipe —
-    // only wipe when the tutor ink is stale AND the student pivots explicitly
-    // ("let's solve…", "teach me…") or the session has no topic yet.
-    const strongReset =
-      newProblem &&
-      (!/^(what|why|how|define|describe)\b/i.test(parsedInput.content.trim()) ||
-        !session.extractedProblem);
+    // only start a new section when the session has no problem yet or the
+    // student explicitly asks for another one.
+    const strongReset = !tutorEcho && shouldStartNewProblemSection(
+      parsedInput.content,
+      session.extractedProblem,
+    );
     const problemDirective = newProblem
       ? "\n\n(A NEW TOPIC JUST STARTED: the problem/request has already been chalked on the board for you — do NOT re-chalk it yourself. Begin teaching THIS, one small beat at a time, plain everyday language.)"
       : "";
@@ -603,38 +643,74 @@ export class TutoringService {
       const lastUser = [...baseMessages].reverse().find((m) => m.role === "user");
       if (lastUser) lastUser.content += problemDirective;
     }
+    const langDirective = languageDirective(style.language);
+    if (langDirective) {
+      const lastUser = [...baseMessages].reverse().find((m) => m.role === "user");
+      if (lastUser) lastUser.content += langDirective;
+    }
 
     // Stream, forwarding deltas and accumulating the raw output. If the
     // stream aborts mid-generation (timeout, hiccup), retry once without
     // streaming — local models are slow and this recovers gracefully instead
     // of surfacing an error after the student already waited (PRD §14).
     let raw = "";
+    const llmTiming = timer.startLlmStream();
     try {
       for await (const delta of provider.streamChat({
         messages: baseMessages,
         forceJson: true,
         temperature: 0.7,
+        signal,
       })) {
+        if (signal?.aborted) {
+          throw new DOMException("Aborted", "AbortError");
+        }
+        llmTiming.markFirstToken();
         raw += delta;
         if (onToken) await onToken(delta);
       }
     } catch (streamError) {
+      if (signal?.aborted) {
+        llmTiming.finish();
+        throw streamError;
+      }
       try {
         const response = await provider.chat({
           messages: baseMessages,
           forceJson: true,
           temperature: 0.7,
+          signal,
         });
         raw = response.content;
       } catch {
+        llmTiming.finish();
         throw streamError;
       }
     }
+    // An empty stream (free models occasionally finish with no content, more
+    // often on non-English output) gets one non-streaming retry before we
+    // give up and show the safe fallback.
+    if (!raw.trim()) {
+      try {
+        const response = await provider.chat({
+          messages: baseMessages,
+          forceJson: true,
+          temperature: 0.5,
+          signal,
+        });
+        raw = response.content;
+      } catch {
+        // Keep the empty raw — validateOrRepair shows the safe fallback.
+      }
+    }
+    llmTiming.finish();
 
     const previousHintLevel =
       this.deps.messages.lastTutorMessage(sessionId)?.hintLevel ?? 0;
     const { structured, raw: finalRaw, fellBackToText } =
-      await this.validateOrRepair(provider, baseMessages, raw, previousHintLevel);
+      await timer.measureAsync("validationRepairMs", () =>
+        this.validateOrRepair(provider, baseMessages, raw, previousHintLevel),
+      );
 
     // Gamification (ADR-0006): if the previous tutor turn posed a quiz, this
     // student message IS the answer — grade it, award XP, persist the result.
@@ -756,7 +832,9 @@ export class TutoringService {
     let finalOps: Array<{ type: WhiteboardOpType; payload: Record<string, unknown> }> = validOps;
     if (newProblem && strongReset) {
       const problemText = extractProblemText(parsedInput.content);
-      const openingIllo = await buildIllustrationOp(problemText, structured.message);
+      const openingIllo = await timer.measureAsync("imageResolveMs", () =>
+        buildIllustrationOp(problemText, structured.message, style.language),
+      );
       // APPEND-ONLY BOARD (user spec: the blackboard is the permanent record
       // of the whole session — the earlier question and every step stay).
       // A new problem opens a clearly-marked SECTION and flows BELOW the
@@ -800,21 +878,29 @@ export class TutoringService {
       const quizOp = buildQuizChalkOp(structured.quiz, finalOps);
       if (quizOp) finalOps = [...finalOps, quizOp];
     }
-    // 3) Explanation beats: if the model drew nothing and answered nothing
-    // quiz-wise, attach a topical illustration so visual understanding is
-    // not dependent on model compliance (rate-limited via topic freshness).
+    // 3) Explanation beats: honour the model's own image_request first (it
+    // knows which diagram this beat needs), then fall back to a topical
+    // illustration when nothing visual was drawn at all.
+    if (structured.image_request) {
+      const requested = await timer.measureAsync("imageResolveMs", () =>
+        buildIllustrationOp(structured.image_request!, structured.message, style.language),
+      );
+      if (requested) finalOps = [...finalOps, requested];
+    }
     const drewVisual = finalOps.some(
       (op) => op.type === "image" || op.type === "draw_equation" || op.type === "highlight" || op.type === "circle" || op.type === "arrow",
     );
     if (!drewVisual && structured.response_type === "explanation") {
-      const illo = await buildIllustrationOp(session.extractedProblem ?? session.title, structured.message);
+      const illo = await timer.measureAsync("imageResolveMs", () =>
+        buildIllustrationOp(session.extractedProblem ?? session.title, structured.message, style.language),
+      );
       if (illo) finalOps = [...finalOps, illo];
     }
     const modelEchoed = validOps.some(
       (op) => op.type === "write" && /^you\s*:/i.test(String(op.payload.text ?? "")),
     );
     const echoOp =
-      modelEchoed
+      modelEchoed || tutorEcho
         ? []
         : [
             {
@@ -837,16 +923,18 @@ export class TutoringService {
       type: WhiteboardOpType;
       payload: Record<string, unknown>;
     }> = [...echoOp, ...verdictOp, ...finalOps];
-    const ops = this.deps.ops.appendMany(
-      assembledOps.map((op) => ({
-        sessionId,
-        messageId: tutorMessage.id,
-        actor: (op.type === "write" && op.payload.color === "student"
-          ? "student"
-          : "tutor") as "tutor" | "student",
-        type: op.type,
-        payload: op.payload,
-      })),
+    const ops = timer.measureSync("dbPersistMs", () =>
+      this.deps.ops.appendMany(
+        assembledOps.map((op) => ({
+          sessionId,
+          messageId: tutorMessage.id,
+          actor: (op.type === "write" && op.payload.color === "student"
+            ? "student"
+            : "tutor") as "tutor" | "student",
+          type: op.type,
+          payload: op.payload,
+        })),
+      ),
     );
 
     // Topic capture: a fresh session learns WHAT the student wants to study
@@ -856,26 +944,42 @@ export class TutoringService {
       quizCorrectDelta?: number;
       quizAskedDelta?: number;
     } = {};
-    if (!session.extractedProblem && structured.topic) {
-      patch.extractedProblem = structured.topic;
-      patch.title = structured.topic.slice(0, 120);
-      patch.currentGoal = structured.student_action ?? `Learning: ${structured.topic}`;
+    if (!session.extractedProblem && (structured.topic || (newProblem && strongReset))) {
+      const topic = (structured.topic ?? extractProblemText(parsedInput.content)).slice(0, 300);
+      patch.extractedProblem = topic;
+      patch.title = topic.slice(0, 120);
+      patch.currentGoal = structured.student_action ?? `Learning: ${topic}`;
     }
     // Subject pill (user spec): the tutor classifies what is actually being
     // studied; persist it so the board pill reflects the real material.
     if (structured.subject && structured.subject !== session.subject) {
       patch.subject = structured.subject;
     }
+    // Follow the student's language in auto mode (persisted so voice and
+    // board rendering switch on the very next turn); a pinned lesson keeps it.
+    if (languageAuto && style.language !== session.language) {
+      patch.language = style.language;
+      patch.languageAuto = true;
+    }
     if (xpAward !== undefined) patch.xpAward = xpAward;
     if (quizCorrectDelta !== undefined) patch.quizCorrectDelta = quizCorrectDelta;
     // Every graded ATTEMPT counts as asked (retries included) — the score
     // stays an honest record of what the student answered, never gamed.
     if (answeringQuiz && structured.quiz_grading) patch.quizAskedDelta = 1;
-    if (Object.keys(patch).length > 0) {
-      this.deps.sessions.update(sessionId, patch);
-    } else {
-      this.deps.sessions.update(sessionId, {});
-    }
+    timer.measureSync("dbPersistMs", () => {
+      if (Object.keys(patch).length > 0) {
+        this.deps.sessions.update(sessionId, patch);
+      } else {
+        this.deps.sessions.update(sessionId, {});
+      }
+    });
+
+    const latency = timer.finalize({
+      provider: provider.id,
+      model: provider.model,
+      fellBackToText,
+    });
+    this.deps.latency?.record(latency);
 
     return {
       studentMessage,
@@ -888,6 +992,7 @@ export class TutoringService {
       session: this.deps.sessions.getById(sessionId) ?? session,
       stats: statsAfter,
       newBadges,
+      latency,
     };
   }
 
@@ -900,6 +1005,7 @@ export class TutoringService {
     sessionId: string,
     onToken?: (delta: string) => void | Promise<void>,
   ): Promise<TutorTurnResult> {
+    const timer = new TurnLatencyTimer(crypto.randomUUID(), sessionId, "open");
     const session = await this.requireSession(sessionId);
     // Idle auto-save: a "· paused" lesson reopens too — the greeting re-run
     // resumes it (same rule as handleStudentMessage).
@@ -916,31 +1022,37 @@ export class TutoringService {
       throw Errors.validation("This session is already completed. Start a new session.");
     }
 
-    const { provider } = await this.deps.registry.resolve();
+    const { provider } = await timer.measureAsync("providerResolveMs", () =>
+      this.deps.registry.resolve(),
+    );
     const style = this.effectiveLessonStyle(session);
-    const systemPrompt = buildSystemPrompt({
-      subject: session.subject,
-      gradeLevel: session.gradeLevel,
-      helpLevel: session.helpLevel,
-      mode: session.mode,
-      maxHintLevel: this.maxHintLevel(session, false),
-      persona: style.persona,
-      language: style.language,
-      studentPreferences: this.studentPreferences(session),
-    });
-    const recentOps = this.deps.ops
-      .listBySession(sessionId)
-      .slice(-12)
-      .map((op) => ({ type: op.type, payload: op.payload }));
-
-    // Spaced-repetition warm-up (roadmap): flashcards from earlier lessons
-    // that are due resurface at the start of THIS lesson, before new material.
-    const dueCards = this.deps.srs?.due(session.profileId) ?? [];
-    const warmup = dueCards.length > 0 ? warmupRequest(dueCards) : null;
+    const { systemPrompt, warmup, contextPack } = timer.measureSync(
+      "contextBuildMs",
+      () => {
+        const sp = buildSystemPrompt({
+          subject: session.subject,
+          gradeLevel: session.gradeLevel,
+          helpLevel: session.helpLevel,
+          mode: session.mode,
+          maxHintLevel: this.maxHintLevel(session, false),
+          persona: style.persona,
+          language: style.language,
+          studentPreferences: this.studentPreferences(session),
+        });
+        const rOps = this.deps.ops
+          .listBySession(sessionId)
+          .slice(-12)
+          .map((op) => ({ type: op.type, payload: op.payload }));
+        const dueCards = this.deps.srs?.due(session.profileId) ?? [];
+        const wu = dueCards.length > 0 ? warmupRequest(dueCards) : null;
+        const cp = this.sessionContextPack(session, rOps);
+        return { systemPrompt: sp, warmup: wu, contextPack: cp };
+      },
+    );
 
     const messages: ChatMessage[] = [
       { role: "system", content: systemPrompt },
-      { role: "system", content: this.sessionContextPack(session, recentOps) },
+      { role: "system", content: contextPack },
       {
         role: "user",
         content:
@@ -952,20 +1064,20 @@ export class TutoringService {
     ];
 
     let raw = "";
+    const llmTiming = timer.startLlmStream();
     for await (const delta of provider.streamChat({
       messages,
       forceJson: true,
       temperature: 0.7,
     })) {
+      llmTiming.markFirstToken();
       raw += delta;
       if (onToken) await onToken(delta);
     }
+    llmTiming.finish();
 
-    const { structured, fellBackToText } = await this.validateOrRepair(
-      provider,
-      messages,
-      raw,
-      0,
+    const { structured, fellBackToText } = await timer.measureAsync("validationRepairMs", () =>
+      this.validateOrRepair(provider, messages, raw, 0),
     );
 
     const tutorMessage = this.deps.messages.create({
@@ -994,7 +1106,13 @@ export class TutoringService {
           (op.type === "write" || op.type === "draw_equation") &&
           String(op.payload.text ?? op.payload.latex ?? "").toLowerCase().includes(probe),
       );
-    const openingIllo = await buildIllustrationOp(problemText, structured.message);
+    const openingIllo = await timer.measureAsync("imageResolveMs", () =>
+      buildIllustrationOp(
+        problemText,
+        structured.message,
+        session.language ?? this.deps.settings.get().lessonLanguage,
+      ),
+    );
     const problemWriteOp: { type: WhiteboardOpType; payload: Record<string, unknown> } = {
       type: "write",
       payload: {
@@ -1032,17 +1150,25 @@ export class TutoringService {
           ]
         : validOps;
 
-    const ops = this.deps.ops.appendMany(
-      guaranteedOps.map((op) => ({
-        sessionId,
-        messageId: tutorMessage.id,
-        actor: "tutor" as const,
-        type: op.type,
-        payload: op.payload,
-      })),
+    const ops = timer.measureSync("dbPersistMs", () =>
+      this.deps.ops.appendMany(
+        guaranteedOps.map((op) => ({
+          sessionId,
+          messageId: tutorMessage.id,
+          actor: "tutor" as const,
+          type: op.type,
+          payload: op.payload,
+        })),
+      ),
     );
 
-    this.deps.sessions.update(sessionId, {});
+    timer.measureSync("dbPersistMs", () => this.deps.sessions.update(sessionId, {}));
+    const latency = timer.finalize({
+      provider: provider.id,
+      model: provider.model,
+      fellBackToText,
+    });
+    this.deps.latency?.record(latency);
 
     return {
       studentMessage: null as unknown as Message,
@@ -1052,6 +1178,7 @@ export class TutoringService {
       model: provider.model,
       fellBackToText,
       session: this.deps.sessions.getById(sessionId) ?? session,
+      latency,
     };
   }
 
@@ -1144,52 +1271,61 @@ export class TutoringService {
     sessionId: string,
     onToken?: (delta: string) => void | Promise<void>,
   ): Promise<TutorTurnResult> {
+    const timer = new TurnLatencyTimer(crypto.randomUUID(), sessionId, "recap");
     const session = await this.requireSession(sessionId);
     const history = this.historyTurns(sessionId);
-    const { provider } = await this.deps.registry.resolve();
+    const { provider } = await timer.measureAsync("providerResolveMs", () =>
+      this.deps.registry.resolve(),
+    );
     const style = this.effectiveLessonStyle(session);
 
-    const systemPrompt = buildSystemPrompt({
-      subject: session.subject,
-      gradeLevel: session.gradeLevel,
-      helpLevel: session.helpLevel,
-      mode: session.mode,
-      maxHintLevel: this.maxHintLevel(session, false),
-      persona: style.persona,
-      language: style.language,
-      studentPreferences: this.studentPreferences(session),
+    const { systemPrompt, chatTurns, contextPack } = timer.measureSync("contextBuildMs", () => {
+      const sp = buildSystemPrompt({
+        subject: session.subject,
+        gradeLevel: session.gradeLevel,
+        helpLevel: session.helpLevel,
+        mode: session.mode,
+        maxHintLevel: this.maxHintLevel(session, false),
+        persona: style.persona,
+        language: style.language,
+        studentPreferences: this.studentPreferences(session),
+      });
+      const { turns } = selectHistory(
+        history.map((m) => ({
+          role: m.role === "assistant" ? "tutor" : m.role === "user" ? "student" : "system",
+          content: m.content,
+        })),
+        4000,
+        20,
+      );
+      const ct: ChatMessage[] = turns.map((t) => ({
+        role: t.role === "tutor" ? "assistant" : t.role === "student" ? "user" : "system",
+        content: t.content,
+      }));
+      const rOps = this.deps.ops
+        .listBySession(sessionId)
+        .slice(-12)
+        .map((op) => ({ type: op.type, payload: op.payload }));
+      const cp = this.sessionContextPack(session, rOps);
+      return { systemPrompt: sp, chatTurns: ct, contextPack: cp };
     });
-    const { turns } = selectHistory(
-      history.map((m) => ({
-        role: m.role === "assistant" ? "tutor" : m.role === "user" ? "student" : "system",
-        content: m.content,
-      })),
-      4000,
-      20,
-    );
-    const chatTurns: ChatMessage[] = turns.map((t) => ({
-      role: t.role === "tutor" ? "assistant" : t.role === "student" ? "user" : "system",
-      content: t.content,
-    }));
-    const recentOps = this.deps.ops
-      .listBySession(sessionId)
-      .slice(-12)
-      .map((op) => ({ type: op.type, payload: op.payload }));
 
     const messages: ChatMessage[] = [
       { role: "system", content: systemPrompt },
-      { role: "system", content: this.sessionContextPack(session, recentOps) },
+      { role: "system", content: contextPack },
       ...chatTurns,
       { role: "user", content: RECAP_REQUEST },
     ];
 
     let raw = "";
+    const llmTiming = timer.startLlmStream();
     try {
       for await (const delta of provider.streamChat({
         messages,
         forceJson: true,
         temperature: 0.4,
       })) {
+        llmTiming.markFirstToken();
         raw += delta;
         if (onToken) await onToken(delta);
       }
@@ -1197,6 +1333,7 @@ export class TutoringService {
       // Streaming failure falls through to the deterministic ritual below.
       raw = "";
     }
+    llmTiming.finish();
 
     const parsed = tutorResponseSchema.safeParse(tryParseJsonObject(raw) ?? {});
     const structured = parsed.success ? parsed.data : undefined;
@@ -1236,17 +1373,27 @@ export class TutoringService {
       answerRevealed: structured?.answer_revealed ?? false,
     });
 
-    const ops = this.deps.ops.appendMany(
-      ritualOps.map((op) => ({
-        sessionId,
-        messageId: tutorMessage.id,
-        actor: "tutor" as const,
-        type: op.type,
-        payload: op.payload,
-      })),
+    const ops = timer.measureSync("dbPersistMs", () =>
+      this.deps.ops.appendMany(
+        ritualOps.map((op) => ({
+          sessionId,
+          messageId: tutorMessage.id,
+          actor: "tutor" as const,
+          type: op.type,
+          payload: op.payload,
+        })),
+      ),
     );
 
-    this.deps.sessions.update(sessionId, { status: "completed" });
+    timer.measureSync("dbPersistMs", () =>
+      this.deps.sessions.update(sessionId, { status: "completed" }),
+    );
+    const latency = timer.finalize({
+      provider: provider.id,
+      model: provider.model,
+      fellBackToText: !structured,
+    });
+    this.deps.latency?.record(latency);
 
     const result: TutorTurnResult = {
       studentMessage: null as unknown as Message,
@@ -1256,6 +1403,7 @@ export class TutoringService {
       model: provider.model,
       fellBackToText: !structured,
       session: this.deps.sessions.getById(sessionId) ?? session,
+      latency,
     };
     // Conversational finish: handleStudentMessage may forward this result as
     // the turn when the student says they're done.

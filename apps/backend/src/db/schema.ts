@@ -31,6 +31,8 @@ export const sessions = sqliteTable("sessions", {
   persona: text("persona"),
   voice: text("voice"),
   language: text("language"),
+  // 1/true = follow the student's language (auto), 0/false = pinned.
+  languageAuto: integer("language_auto"),
   // Owning student profile (roadmap: multi-student local profiles).
   profileId: text("profile_id"),
   createdAt: text("created_at").notNull(),
@@ -105,6 +107,8 @@ export const whiteboardOps = sqliteTable(
     id: text("id").primaryKey(),
     sessionId: text("session_id").notNull(),
     messageId: text("message_id"),
+    objectId: text("object_id"),
+    revision: integer("revision").notNull().default(0),
     actor: text("actor").notNull(),
     type: text("type").notNull(),
     payload: text("payload", { mode: "json" }).notNull(),
@@ -115,6 +119,28 @@ export const whiteboardOps = sqliteTable(
     whiteboard_ops_session_idx: index("whiteboard_ops_session_idx").on(
       table.sessionId,
       table.seq,
+    ),
+  }),
+);
+
+/** Versioned board revision history + atomic snapshots (Phase 3). */
+export const boardRevisions = sqliteTable(
+  "board_revisions",
+  {
+    id: text("id").primaryKey(),
+    sessionId: text("session_id").notNull(),
+    revision: integer("revision").notNull(),
+    txId: text("tx_id").notNull(),
+    actor: text("actor").notNull(),
+    summary: text("summary"),
+    opsJson: text("ops_json", { mode: "json" }).notNull(),
+    snapshotJson: text("snapshot_json", { mode: "json" }).notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => ({
+    board_revisions_session_idx: index("board_revisions_session_idx").on(
+      table.sessionId,
+      table.revision,
     ),
   }),
 );
@@ -172,5 +198,22 @@ export const quizResults = sqliteTable(
     ),
   }),
 );
+
+/** Human A/B study session ratings (Phase 5 evaluation). */
+export const abStudyRatings = sqliteTable("ab_study_ratings", {
+  id: text("id").primaryKey(),
+  participantId: text("participant_id").notNull(),
+  sessionId: text("session_id"),
+  condition: text("condition").notNull(), // "A_baseline" | "B_live_runtime"
+  naturalness: integer("naturalness").notNull(),
+  responsiveness: integer("responsiveness").notNull(),
+  interruptionHandling: integer("interruption_handling").notNull(),
+  blackboardUsefulness: integer("blackboard_usefulness").notNull(),
+  speechQuality: integer("speech_quality").notNull(),
+  timing: integer("timing").notNull(),
+  preferredCondition: text("preferred_condition"),
+  notes: text("notes"),
+  createdAt: text("created_at").notNull(),
+});
 
 export const dbVersion = sql`SELECT 1`;

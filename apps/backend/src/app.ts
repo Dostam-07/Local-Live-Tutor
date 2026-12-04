@@ -4,6 +4,7 @@
  */
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import websocket from "@fastify/websocket";
 import type { FastifyInstance } from "fastify";
 
 import { loadEnv } from "./config/env.js";
@@ -21,6 +22,11 @@ import { EngagementRepo } from "./db/repos/engagement.js";
 import { PreferencesRepo } from "./db/repos/preferences.js";
 import { TutoringService } from "./services/tutoring/tutoring.js";
 import { FeedbackInterpreter } from "./services/tutoring/feedback.js";
+import { LatencyRecorder } from "./services/metrics/latency.js";
+import { RuntimeRegistry } from "./services/runtime/conversationRuntime.js";
+import { LocalCascadeAdapter } from "./services/dialogue/localCascadeAdapter.js";
+import { GeminiLiveAdapter } from "./services/dialogue/geminiLiveAdapter.js";
+import { DialogueAdapterRegistry } from "./services/dialogue/registry.js";
 import { registerRoutes, type AppDeps } from "./routes/index.js";
 
 export async function createApp(): Promise<FastifyInstance> {
@@ -42,6 +48,8 @@ export async function createApp(): Promise<FastifyInstance> {
     () => env.ALLOW_PROVIDER_FALLBACK,
   );
   const feedback = new FeedbackInterpreter(registry);
+  const latency = new LatencyRecorder();
+  const runtimes = new RuntimeRegistry();
   const tutoring = new TutoringService({
     sessions,
     messages,
@@ -55,9 +63,43 @@ export async function createApp(): Promise<FastifyInstance> {
     srs,
     engagement,
     preferences,
+    latency,
   });
+  const localCascade = new LocalCascadeAdapter({
+    sessions,
+    messages,
+    ops,
+    quiz,
+    studyStats,
+    srs,
+    profiles,
+    preferences,
+    settings,
+    registry,
+    latency,
+    tutoring,
+  });
+  const geminiLive = new GeminiLiveAdapter({
+    sessions,
+    messages,
+    ops,
+    quiz,
+    studyStats,
+    srs,
+    profiles,
+    preferences,
+    settings,
+    latency,
+    tutoring,
+  });
+  const dialogue = new DialogueAdapterRegistry(
+    localCascade,
+    geminiLive,
+    () => settings.get().dialogueMode ?? "local_cascade",
+  );
 
   const deps: AppDeps = {
+    db,
     sessions,
     messages,
     ops,
@@ -71,6 +113,9 @@ export async function createApp(): Promise<FastifyInstance> {
     registry,
     tutoring,
     feedback,
+    latency,
+    runtimes,
+    dialogue,
     allowFallback: () => env.ALLOW_PROVIDER_FALLBACK,
     sweepGraceMs: () => env.SWEEP_ABANDONED_MINUTES * 60_000,
     autoSaveIdleMs: () => env.AUTO_SAVE_IDLE_MINUTES * 60_000,
@@ -85,6 +130,7 @@ export async function createApp(): Promise<FastifyInstance> {
     origin: env.CORS_ORIGIN,
     credentials: false,
   });
+  await app.register(websocket);
   registerErrorHandler(app);
   await registerRoutes(app, deps);
   return app;

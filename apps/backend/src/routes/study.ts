@@ -2,6 +2,8 @@
  * Study routes (ADR-0006): document upload (photo / PDF of any study
  * material) and the downloadable lesson report.
  */
+import fs from "node:fs";
+import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
@@ -16,6 +18,7 @@ import { Errors } from "../errors.js";
 import { extractDocument } from "../services/documents/documents.js";
 import { buildLessonExport } from "../services/documents/export.js";
 import { renderLessonPdf } from "../services/documents/pdf.js";
+import { buildStudyNotes, renderNotesHtml } from "../services/documents/notes.js";
 import { fetchStudyMaterial } from "../services/documents/linkImport.js";
 import { gradeHandwriting } from "../services/tutoring/handwriting.js";
 import type { AppDeps } from "./index.js";
@@ -74,6 +77,60 @@ export async function registerStudyRoutes(
   });
 
   /**
+   * GET /api/documents — list all real uploaded documents across sessions.
+   */
+  app.get("/api/documents", async () => {
+    const all = deps.sessions.list(1000);
+    const docs = all
+      .filter((s) => Boolean(s.originalImagePath))
+      .map((s) => {
+        const filePath = s.originalImagePath!;
+        const ext = path.extname(filePath).replace(".", "").toLowerCase();
+        const mimeType = IMAGE_MIMES[ext] ?? "application/octet-stream";
+        let sizeBytes = 0;
+        try {
+          if (fs.existsSync(filePath)) {
+            sizeBytes = fs.statSync(filePath).size;
+          }
+        } catch {
+          // ignore
+        }
+        return {
+          id: s.id,
+          sessionId: s.id,
+          sessionTitle: s.title ?? (s.extractedProblem ? s.extractedProblem.slice(0, 60) : "Study Lesson"),
+          subject: s.subject,
+          fileName: path.basename(filePath),
+          mimeType,
+          sizeBytes,
+          previewText: s.extractedProblem ?? null,
+          createdAt: s.createdAt,
+          updatedAt: s.updatedAt,
+        };
+      });
+    return { documents: docs };
+  });
+
+  /**
+   * GET /api/sessions/:id/document/raw — safely view or download the uploaded document.
+   */
+  app.get("/api/sessions/:id/document/raw", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const session = deps.sessions.getById(id);
+    if (!session || !session.originalImagePath) throw Errors.notFound("Document");
+    if (!fs.existsSync(session.originalImagePath)) throw Errors.notFound("Document file");
+    const ext = path.extname(session.originalImagePath).replace(".", "").toLowerCase();
+    const mime = IMAGE_MIMES[ext] ?? "application/octet-stream";
+    const bytes = fs.readFileSync(session.originalImagePath);
+    reply.header("Content-Type", mime);
+    reply.header(
+      "Content-Disposition",
+      `inline; filename="${path.basename(session.originalImagePath)}"`,
+    );
+    return reply.send(bytes);
+  });
+
+  /**
    * GET /export — the complete solved lesson as structured JSON (used for the
    * markdown and printable downloads on the frontend).
    */
@@ -129,6 +186,14 @@ export async function registerStudyRoutes(
       `attachment; filename="lesson-${id.slice(0, 8)}.md"`,
     );
     return md;
+  });
+
+  app.get("/api/sessions/:id/export.notes.html", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    if (!deps.sessions.getById(id)) throw Errors.notFound("Session");
+    const exportData = await buildLessonExport(deps, id);
+    reply.header("Content-Type", "text/html; charset=utf-8");
+    return reply.send(renderNotesHtml(exportData));
   });
 
   /**
@@ -309,6 +374,46 @@ function renderMarkdown(data: Awaited<ReturnType<typeof buildLessonExport>>): st
     );
   }
   lines.push("");
+  const notes = buildStudyNotes(data);
+  lines.push("## Study notes");
+  lines.push("");
+  if (notes.problem) {
+    lines.push(`**What you studied:** ${notes.problem}`);
+    lines.push("");
+  }
+  if (notes.keyIdeas.length > 0) {
+    lines.push("### Key ideas");
+    lines.push("");
+    for (const line of notes.keyIdeas) lines.push(`- ${line}`);
+    lines.push("");
+  }
+  if (notes.explanation.length > 0) {
+    lines.push("### Explained, step by step");
+    lines.push("");
+    for (const line of notes.explanation) lines.push(`- ${line}`);
+    lines.push("");
+  }
+  if (notes.worked.length > 0) {
+    lines.push("### Worked problem");
+    lines.push("");
+    for (const line of notes.worked) lines.push(`- ${line}`);
+    lines.push("");
+  }
+  if (notes.images.length > 0) {
+    lines.push("### Visuals");
+    lines.push("");
+    for (const image of notes.images) {
+      lines.push(`![${image.label}](${image.url})`);
+      lines.push("");
+      lines.push(`*${image.label}*`);
+      lines.push("");
+    }
+  }
+  const noteSources = [...new Set(notes.images.map((i) => i.credit).filter(Boolean) as string[])];
+  if (noteSources.length > 0) {
+    lines.push(`_Image sources: ${noteSources.join("; ")}_`);
+    lines.push("");
+  }
   if (data.problem) {
     lines.push("## Study material");
     lines.push("");

@@ -259,6 +259,8 @@ export class OpenRouterProvider implements LLMProvider {
       ...(request.maxTokens ? { max_tokens: request.maxTokens } : {}),
     };
     let response: Response;
+    const timeout = AbortSignal.timeout(180_000);
+    const signal = request.signal ? AbortSignal.any([timeout, request.signal]) : timeout;
     try {
       response = await fetch(`${this.baseUrl}/chat/completions`, {
         method: "POST",
@@ -267,9 +269,10 @@ export class OpenRouterProvider implements LLMProvider {
           Authorization: `Bearer ${this.apiKey}`,
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(180_000),
+        signal,
       });
-    } catch {
+    } catch (error) {
+      if (request.signal?.aborted) throw error;
       throw Errors.internal("Could not reach OpenRouter.");
     }
     if (response.status === 429) throw Errors.rateLimited();
@@ -298,8 +301,15 @@ export class OpenRouterProvider implements LLMProvider {
     return this.withPool(async (model) => {
       const response = await this.completions(model, request);
       const data = (await response.json()) as unknown;
+      const content = OpenRouterProvider.extractContent(data);
+      // An empty completion is a model failure, not a valid answer: rotate to
+      // the next free model instead of returning "" (this is what produced
+      // "I had trouble formatting" on non-English lessons).
+      if (!content.trim()) {
+        throw Errors.internal("OpenRouter returned an empty response.");
+      }
       return {
-        content: OpenRouterProvider.extractContent(data),
+        content,
         provider: this.id,
         model,
       };
@@ -317,6 +327,10 @@ export class OpenRouterProvider implements LLMProvider {
       const decoder = new TextDecoder();
       let buffer = "";
       while (true) {
+        if (request.signal?.aborted) {
+          await reader.cancel().catch(() => undefined);
+          throw new DOMException("Aborted", "AbortError");
+        }
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
@@ -362,6 +376,13 @@ export class OpenRouterProvider implements LLMProvider {
           for await (const delta of attempt(provider, model)) {
             emitted += delta.length;
             yield delta;
+          }
+          // A model that finishes with zero output must not "succeed" — rotate
+          // to the next model in the pool (seen with Hindi/Devanagari turns).
+          if (emitted === 0) {
+            provider.markFailed(model);
+            lastError = Errors.internal("OpenRouter returned an empty response.");
+            continue;
           }
           provider.lastUsed = model;
           return;

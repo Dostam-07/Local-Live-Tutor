@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type {
   AppSettings,
+  LatencyMetricsSummary,
   LessonLanguage,
   ModelInfo,
   TutorPersona,
@@ -20,6 +21,7 @@ import { piperAvailability } from "../../lib/offlineVoice";
 import { LANGUAGE_LABELS } from "@local-live-tutor/shared";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useProfilesStore } from "../../stores/profilesStore";
+import { useUiPromptStore } from "../../stores/uiPromptStore";
 
 const PERSONA_LABELS: Record<TutorPersona, string> = {
   friendly: "Friendly & warm (default)",
@@ -39,9 +41,36 @@ const VOICE_LABELS: Record<TutorVoice, string> = {
 export default function SettingsPage() {
   const { settings, health, load, update, refreshHealth } = useSettingsStore();
   const [models, setModels] = useState<ModelInfo[]>([]);
+  const [nvidiaModels, setNvidiaModels] = useState<ModelInfo[]>([]);
+  const [dialogueHealth, setDialogueHealth] = useState<
+    Record<string, { available: boolean; model?: string; detail?: string }>
+  >({});
+  const [latencySummary, setLatencySummary] = useState<LatencyMetricsSummary | null>(null);
   const [modelDetail, setModelDetail] = useState<string | null>(null);
+  const [geminiKeyInput, setGeminiKeyInput] = useState("");
+  const [nvidiaKeyInput, setNvidiaKeyInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const saveKey = async (keys: { geminiApiKey?: string; nvidiaApiKey?: string }) => {
+    setSaving(true);
+    setSaved(false);
+    setSaveError(null);
+    try {
+      await api.saveProviderKeys(keys);
+      await load();
+      await refreshModels();
+      await refreshHealth();
+      setSaved(true);
+      if (keys.geminiApiKey !== undefined) setGeminiKeyInput("");
+      if (keys.nvidiaApiKey !== undefined) setNvidiaKeyInput("");
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Failed to save API key");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   useEffect(() => {
     void load();
@@ -49,9 +78,17 @@ export default function SettingsPage() {
 
   const refreshModels = useCallback(async () => {
     if (!settings) return;
-    const result = await api.providerModels(settings.llmProvider);
-    setModels(result.models);
-    setModelDetail(result.detail ?? null);
+    const [primaryModels, nvModels, dlg, lat] = await Promise.all([
+      api.providerModels(settings.llmProvider),
+      api.providerModels("nvidia").catch(() => ({ models: [] as ModelInfo[] })),
+      api.dialogueHealth().catch(() => ({ activeMode: "local_cascade", providers: {} })),
+      api.getLatencyMetrics(20).catch(() => null),
+    ]);
+    setModels(primaryModels.models);
+    setModelDetail(primaryModels.detail ?? null);
+    setNvidiaModels(nvModels.models);
+    setDialogueHealth(dlg.providers ?? {});
+    if (lat) setLatencySummary(lat);
   }, [settings]);
 
   useEffect(() => {
@@ -69,10 +106,13 @@ export default function SettingsPage() {
   const save = async (patch: Partial<AppSettings>) => {
     setSaving(true);
     setSaved(false);
+    setSaveError(null);
     try {
       await update(patch);
       setSaved(true);
       await refreshHealth();
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Failed to save settings");
     } finally {
       setSaving(false);
     }
@@ -81,6 +121,77 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-6">
       <h1 className="text-lg font-bold">Settings</h1>
+      {saveError && (
+        <div className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-2.5 text-sm text-danger">
+          {saveError}
+        </div>
+      )}
+
+      <Panel title="Real-time conversation mode">
+        <div className="grid gap-4 p-4 sm:grid-cols-2">
+          <TextField label="Dialogue architecture">
+            <select
+              className={inputClass}
+              value={settings.dialogueMode ?? "local_cascade"}
+              onChange={(e) =>
+                void save({
+                  dialogueMode: e.target.value as NonNullable<AppSettings["dialogueMode"]>,
+                })
+              }
+            >
+              <option value="gemini_live">
+                Gemini Live (full-duplex native voice + blackboard tool)
+              </option>
+              <option value="local_cascade">
+                Local Cascade (modular STT + LLM + streaming TTS)
+              </option>
+            </select>
+          </TextField>
+          <div className="flex flex-wrap items-end gap-2">
+            <StatusPill tone={settings.geminiLiveApiKeyConfigured ? "ok" : "warn"}>
+              Gemini Live key{" "}
+              {settings.geminiLiveApiKeyConfigured ? "configured on server" : "not configured"}
+            </StatusPill>
+            {dialogueHealth.gemini_live?.model && (
+              <span className="text-xs text-ink-soft">
+                Model: {dialogueHealth.gemini_live.model}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
+            <div className="min-w-[220px] flex-1">
+              <TextField label="Gemini API key (stored server-side only)">
+                <input
+                  type="password"
+                  className={inputClass}
+                  placeholder={
+                    settings.geminiLiveApiKeyConfigured
+                      ? "Configured on server — paste to replace"
+                      : "Paste AIza… Gemini API key"
+                  }
+                  value={geminiKeyInput}
+                  onChange={(e) => setGeminiKeyInput(e.target.value)}
+                />
+              </TextField>
+            </div>
+            <Button
+              type="button"
+              disabled={saving || geminiKeyInput.trim().length === 0}
+              onClick={() => void saveKey({ geminiApiKey: geminiKeyInput })}
+            >
+              Save Gemini key
+            </Button>
+          </div>
+          {latencySummary && latencySummary.count > 0 && (
+            <div className="rounded-lg border border-paper-grid bg-black/5 px-3 py-2 text-xs text-ink-soft sm:col-span-2">
+              Measured server latency ({latencySummary.count} recent turns): median first token{" "}
+              {latencySummary.stages.llmFirstTokenMs.p50Ms} ms, median total{" "}
+              {latencySummary.stages.totalServerMs.p50Ms} ms (p95{" "}
+              {latencySummary.stages.totalServerMs.p95Ms} ms).
+            </div>
+          )}
+        </div>
+      </Panel>
 
       <Panel title="Model provider">
         <div className="grid gap-4 p-4 sm:grid-cols-2">
@@ -91,6 +202,7 @@ export default function SettingsPage() {
               onChange={(e) => void save({ llmProvider: e.target.value as AppSettings["llmProvider"] })}
             >
               <option value="ollama">Ollama (local, private)</option>
+              <option value="nvidia">NVIDIA NIM (remote, fast API)</option>
               <option value="openrouter">OpenRouter (remote)</option>
             </select>
           </TextField>
@@ -123,6 +235,49 @@ export default function SettingsPage() {
               onBlur={(e) => void save({ ollamaVisionModel: e.target.value })}
             />
           </TextField>
+          <TextField label="NVIDIA NIM model">
+            <input
+              className={inputClass}
+              list="nvidia-models"
+              defaultValue={settings.nvidiaModel ?? "meta/llama-3.3-70b-instruct"}
+              onBlur={(e) => void save({ nvidiaModel: e.target.value })}
+            />
+            <datalist id="nvidia-models">
+              {nvidiaModels.map((model) => (
+                <option key={model.name} value={model.name} />
+              ))}
+            </datalist>
+          </TextField>
+          <div className="flex flex-wrap items-end gap-2">
+            <StatusPill tone={settings.nvidiaApiKeyConfigured ? "ok" : "warn"}>
+              NVIDIA NIM {settings.nvidiaApiKeyConfigured ? "key ready" : "not set"}
+            </StatusPill>
+          </div>
+          <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
+            <div className="min-w-[220px] flex-1">
+              <TextField label="NVIDIA API key (stored server-side only)">
+                <input
+                  type="password"
+                  className={inputClass}
+                  placeholder={
+                    settings.nvidiaApiKeyConfigured
+                      ? "Configured on server — paste to replace"
+                      : "Paste nvapi-… key"
+                  }
+                  value={nvidiaKeyInput}
+                  onChange={(e) => setNvidiaKeyInput(e.target.value)}
+                />
+              </TextField>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={saving || nvidiaKeyInput.trim().length === 0}
+              onClick={() => void saveKey({ nvidiaApiKey: nvidiaKeyInput })}
+            >
+              Save NVIDIA key
+            </Button>
+          </div>
           <TextField label="OpenRouter model (free models change often)">
             <input
               className={inputClass}
@@ -188,7 +343,13 @@ export default function SettingsPage() {
             <select
               className={inputClass}
               value={settings.voiceMode ? "on" : "off"}
-              onChange={(e) => void save({ voiceMode: e.target.value === "on" })}
+              onChange={(e) => {
+                const enabled = e.target.value === "on";
+                useUiPromptStore
+                  .getState()
+                  .setVoiceInteractionMode(enabled ? "hands_free" : "push_to_talk");
+                void save({ voiceMode: enabled });
+              }}
             >
               <option value="on">On — continuous talk-it-out lessons (recommended)</option>
               <option value="off">Off — mic per message</option>

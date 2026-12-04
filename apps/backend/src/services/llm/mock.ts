@@ -324,6 +324,9 @@ export class MockProvider implements LLMProvider {
   static lastMessages: ChatRequest["messages"] = [];
 
   async chat(request: ChatRequest): Promise<ChatResponse> {
+    if (request.signal?.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
     MockProvider.lastMessages = request.messages;
     return this.respond(request);
   }
@@ -386,7 +389,13 @@ export class MockProvider implements LLMProvider {
     // Stream in word-sized chunks to emulate token streaming.
     const chunks = response.content.match(/\S+\s*/g) ?? [response.content];
     for (const chunk of chunks) {
+      if (request.signal?.aborted) {
+        throw new DOMException("Aborted", "AbortError");
+      }
       await smallDelay(4);
+      if (request.signal?.aborted) {
+        throw new DOMException("Aborted", "AbortError");
+      }
       yield chunk;
     }
   }

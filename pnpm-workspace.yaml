@@ -9,5 +9,7 @@ allowBuilds:
   "@tailwindcss/oxide": true
   sharp: true
   core-js: true
+  onnxruntime-node: set this to true or false
+  protobufjs: set this to true or false
 
 verifyDepsBeforeRun: false

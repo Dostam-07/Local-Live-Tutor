@@ -1,48 +1,63 @@
 /**
- * Continuous voice conversation (ADR-0005, Pengi-style).
- *
- * State machine:
- *   idle ──start()──▶ listening ⇄ (silence ≥ COMMIT_DELAY_MS)──▶ thinking ──▶
- *   speaking (tutor TTS; recognition paused) ──▶ listening …
- *
- * - Live interim transcript surfaces as a caption while you talk.
- * - `committedText` fires once per finalized utterance; the workspace sends it.
- * - Recognition pauses while the tutor speaks so the tutor doesn't hear itself
- *   (echo control) and resumes automatically afterwards.
- * - Browsers without Web Speech can still type (the workspace drawer).
+ * Real-Time Conversation Runtime Hook (Phase 1).
+ * Combines:
+ * - Continuous WebRTC microphone capture + local VAD (when mic is available)
+ * - WebSocket runtime connection (/api/runtime/ws) for PCM + control events
+ * - Partial/final ASR (browser SpeechRecognition or server Whisper sidecar)
+ * - Semantic endpointing (evaluateEndpointing)
+ * - Turn state machine (TurnSnapshot / transitionTurnState)
+ * - Interruption classification (classifyInterruption): backchannels never
+ *   cancel tutor generation; corrections/clarifications/barge-ins cancel immediately.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  classifyInterruption,
+  createInitialTurnSnapshot,
+  evaluateEndpointing,
+  normalizeSpokenMath,
+  transitionTurnState,
+  type InterruptionClassification,
+  type SttProviderId,
+  type TurnState,
+} from "@local-live-tutor/shared";
+import { isWebRtcCaptureSupported, WebRtcAudioCapture } from "../../lib/webrtcCapture";
 
-export const COMMIT_DELAY_MS = 1200;
+export const COMMIT_DELAY_MS = 800;
 
 export type VoicePhase =
   | "unsupported"
   | "idle"
   | "listening"
+  | "endpointing"
   | "thinking"
   | "speaking"
-  | "muted";
+  | "interrupted"
+  | "cancelling"
+  | "paused"
+  | "error";
 
 type SpeechRecognitionLike = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  onresult: ((event: SpeechRecognitionResultEventLike) => void) | null;
+  onend: (() => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
   start: () => void;
   stop: () => void;
   abort: () => void;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onend: (() => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
 };
 
-type SpeechRecognitionEventLike = {
+type SpeechRecognitionResultEventLike = {
   resultIndex: number;
-  results: ArrayLike<
-    ArrayLike<{ transcript: string }> & { isFinal: boolean }
-  >;
+  results: ArrayLike<{
+    isFinal?: boolean;
+    0?: { transcript?: string };
+  }>;
 };
 
-function getRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
+function getSpeechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
+  if (typeof window === "undefined") return null;
   const w = window as unknown as {
     SpeechRecognition?: new () => SpeechRecognitionLike;
     webkitSpeechRecognition?: new () => SpeechRecognitionLike;
@@ -50,231 +65,650 @@ function getRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-export function useVoiceConversation(options: {
-  onCommit: (text: string) => void;
-  /** True while the tutor's TTS is playing — the mic must not commit then. */
+function normalizeSpeechWords(text: string): string[] {
+  return normalizeSpokenMath(text)
+    .toLowerCase()
+    .replace(/\+/g, " plus ")
+    .replace(/=/g, " equals ")
+    .replace(/\*/g, " times ")
+    .replace(/\//g, " divided by ")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+/**
+ * Filters acoustic speaker feedback when the browser's SpeechRecognition
+ * picks up the tutor's own spoken output from speakers.
+ */
+export function isLikelyTutorEcho(candidate: string, recentTutorText: string): boolean {
+  const cWords = normalizeSpeechWords(candidate);
+  const tWords = normalizeSpeechWords(recentTutorText);
+  if (cWords.length === 0 || tWords.length === 0) return false;
+  const tailTutor = tWords.slice(-80);
+  const tailJoined = tailTutor.join(" ");
+  const candJoined = cWords.join(" ");
+  if (cWords.length >= 2 && tailJoined.includes(candJoined)) return true;
+  // A single token is too ambiguous to judge at any distance ("five", "x");
+  // while the tutor is actually speaking it is already handled by the window
+  // check, so do not swallow one-word student answers here.
+  const tutorSet = new Set(tailTutor);
+  let overlap = 0;
+  for (const w of cWords) {
+    if (tutorSet.has(w)) overlap++;
+  }
+  return cWords.length >= 2 && overlap / cWords.length >= 0.45;
+}
+
+/**
+ * Single decision for "is this transcript the tutor's own speaker output?"
+ * Kept pure so the browser ASR path, the server (Whisper) path and the tests
+ * all apply the exact same rule. Outside the post-speech window nothing is
+ * dropped, so a student can still repeat the tutor's words later.
+ */
+export function shouldDropAsrEcho(params: {
+  candidate: string;
+  recentTutorText: string;
   tutorSpeaking: boolean;
-  /** BCP-47 tag to listen in (roadmap: multilingual lessons), e.g. "es-ES". */
+  msSinceTutorSpoke: number;
+  echoLockRemainingMs: number;
+  bargedIn: boolean;
+  windowMs?: number;
+}): boolean {
+  const inEchoWindow =
+    params.tutorSpeaking ||
+    params.echoLockRemainingMs > 0 ||
+    params.msSinceTutorSpoke < (params.windowMs ?? 4000);
+  if (!inEchoWindow) return false;
+  if (params.tutorSpeaking && !params.bargedIn) return true;
+  return isLikelyTutorEcho(params.candidate, params.recentTutorText);
+}
+
+export function useVoiceConversation(options: {
+  sessionId?: string;
+  onCommit: (text: string) => void;
+  tutorSpeaking: boolean;
+  tutorThinking?: boolean;
+  recentTutorText?: string;
   language?: string;
-  /**
-   * Barge-in (user spec: live conversation, pengi-style): speech detected
-   * WHILE the tutor talks interrupts the tutor mid-word. The recognizer
-   * actually STAYS armed during tutor speech (unlike the old pause-entirely
-   * design) but only reacts once — firing this callback, which stops the TTS.
-   */
-  onBargeIn?: () => void;
-  /**
-   * Fires on every interim recognition update (inactivity nudge): the
-   * student talking IS engagement, even before the utterance commits.
-   */
+  sttProvider?: SttProviderId;
+  allowBrowserFallback?: boolean;
+  continuousTurns?: boolean;
+  onBargeIn?: (classification?: InterruptionClassification) => void;
+  onBackchannel?: (text: string) => void;
+  onTutorBackchannel?: (text: string) => void;
   onInterim?: () => void;
 }) {
-  const { onCommit, tutorSpeaking, language, onBargeIn, onInterim } = options;
-  const [phase, setPhase] = useState<VoicePhase>("idle");
+  const {
+    sessionId = "welcome",
+    onCommit,
+    tutorSpeaking,
+    tutorThinking = false,
+    recentTutorText = "",
+    language = "en-US",
+    sttProvider = "browser",
+    allowBrowserFallback = true,
+    continuousTurns = true,
+    onBargeIn,
+    onBackchannel,
+    onTutorBackchannel,
+    onInterim,
+  } = options;
+
+  const speechCtor = getSpeechRecognitionCtor();
+  const webrtcSupported = isWebRtcCaptureSupported();
+  const supported =
+    sttProvider === "whisper_local"
+      ? webrtcSupported || speechCtor !== null
+      : sttProvider === "none"
+        ? false
+        : speechCtor !== null;
+
+  const [phase, setPhase] = useState<VoicePhase>(supported ? "idle" : "unsupported");
   const [interim, setInterim] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [vadActive, setVadActive] = useState(false);
+  const vadActiveRef = useRef(false);
 
+  const turnSnapshotRef = useRef(createInitialTurnSnapshot(sessionId));
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const recEndedWhilePausedRef = useRef(false);
+  const webrtcRef = useRef<WebRtcAudioCapture | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
   const wantListeningRef = useRef(false);
-  const silenceTimerRef = useRef<number | null>(null);
-  const interimRef = useRef("");
+  const endpointTimerRef = useRef<number | null>(null);
+  const restartTimerRef = useRef<number | null>(null);
+  const fatalErrorRef = useRef(false);
+  const networkRetriesRef = useRef(0);
+  const echoLockUntilRef = useRef(0);
   const finalBufferRef = useRef("");
-  /** When the recognizer armed during tutor speech (echo-grace window). */
-  const bargeInArmedSinceRef = useRef<number | null>(null);
-  const onCommitRef = useRef(onCommit);
-  const tutorSpeakingRef = useRef(tutorSpeaking);
-  const languageRef = useRef(language);
-  const onBargeInRef = useRef(onBargeIn);
-  const onInterimRef = useRef(onInterim);
+  const interimBufferRef = useRef("");
+  const lastVoiceActivityMsRef = useRef(0);
+  const lastSpeechDurationMsRef = useRef(0);
 
-  onCommitRef.current = onCommit;
+  const tutorActive = tutorSpeaking || tutorThinking;
+  const tutorActiveRef = useRef(tutorActive);
+  tutorActiveRef.current = tutorActive;
+  const tutorSpeakingRef = useRef(tutorSpeaking);
   tutorSpeakingRef.current = tutorSpeaking;
-  languageRef.current = language;
+  const lastTutorSpokeMsRef = useRef(0);
+  if (tutorSpeaking) {
+    lastTutorSpokeMsRef.current = Date.now();
+    echoLockUntilRef.current = Math.max(echoLockUntilRef.current, Date.now() + 1000);
+  }
+  const recentTutorTextRef = useRef(recentTutorText);
+  recentTutorTextRef.current = recentTutorText;
+  const bargedInThisTurnRef = useRef(false);
+
+  const onCommitRef = useRef(onCommit);
+  onCommitRef.current = onCommit;
+  const onBargeInRef = useRef(onBargeIn);
   onBargeInRef.current = onBargeIn;
+  const onBackchannelRef = useRef(onBackchannel);
+  onBackchannelRef.current = onBackchannel;
+  const onTutorBackchannelRef = useRef(onTutorBackchannel);
+  onTutorBackchannelRef.current = onTutorBackchannel;
+  const onInterimRef = useRef(onInterim);
   onInterimRef.current = onInterim;
 
-  // Language switches (student changes the lesson language mid-lesson) apply
-  // to the live recognizer immediately.
-  useEffect(() => {
-    if (recognitionRef.current && language) recognitionRef.current.lang = language;
-  }, [language]);
+  const dispatchTurn = useCallback((event: Parameters<typeof transitionTurnState>[1]) => {
+    const { snapshot } = transitionTurnState(turnSnapshotRef.current, event);
+    turnSnapshotRef.current = snapshot;
+    const mapped: VoicePhase = (snapshot.state as TurnState) satisfies VoicePhase;
+    if (wantListeningRef.current || snapshot.state !== "idle") {
+      setPhase(mapped);
+    }
+    return snapshot;
+  }, []);
 
-  const clearSilenceTimer = useCallback(() => {
-    if (silenceTimerRef.current !== null) {
-      window.clearTimeout(silenceTimerRef.current);
-      silenceTimerRef.current = null;
+  const clearEndpointTimer = useCallback(() => {
+    if (endpointTimerRef.current !== null) {
+      window.clearTimeout(endpointTimerRef.current);
+      endpointTimerRef.current = null;
     }
   }, []);
 
-  const setPhaseSafe = useCallback((next: VoicePhase) => {
-    setPhase((current) => (current === "unsupported" || current === "muted" ? current : next));
-  }, []);
+  const flushCommit = useCallback(() => {
+    clearEndpointTimer();
+    const combined = `${finalBufferRef.current} ${interimBufferRef.current}`.trim();
+    if (!combined) return;
+    finalBufferRef.current = "";
+    interimBufferRef.current = "";
+    setInterim("");
 
-  const armSilenceTimer = useCallback(() => {
-    clearSilenceTimer();
-    silenceTimerRef.current = window.setTimeout(() => {
-      const text = `${finalBufferRef.current} ${interimRef.current}`.trim();
-      if (text.length > 0) {
-        finalBufferRef.current = "";
-        interimRef.current = "";
-        setInterim("");
-        setPhaseSafe("thinking");
-        onCommitRef.current(text);
+    // Speaker echo guard: server ASR (Whisper) also feeds this buffer, so the
+    // check must live here rather than only in the browser onresult handler.
+    // The tutor's own voice picked up by the mic is never a student turn.
+    const echoNow = Date.now();
+    const isEcho = shouldDropAsrEcho({
+      candidate: combined,
+      recentTutorText: recentTutorTextRef.current,
+      tutorSpeaking: tutorSpeakingRef.current,
+      msSinceTutorSpoke: echoNow - lastTutorSpokeMsRef.current,
+      echoLockRemainingMs: echoLockUntilRef.current - echoNow,
+      bargedIn: bargedInThisTurnRef.current,
+    });
+    if (isEcho) return;
+
+    // Spoken maths ("three x minus four equals six") becomes notation before
+    // it reaches the tutor or the board. Server ASR bypassed the browser-side
+    // normalizer, which is why problems used to appear in words.
+    const normalized = language.toLowerCase().startsWith("en")
+      ? normalizeSpokenMath(combined)
+      : combined;
+    const turnId = crypto.randomUUID();
+    dispatchTurn({ type: "endpoint.commit", turnId, text: normalized, inputSource: "voice" });
+    onCommitRef.current(normalized);
+    if (!continuousTurns) {
+      // Push-to-talk mode: click mic to talk once, then stop after committing.
+      wantListeningRef.current = false;
+      if (restartTimerRef.current !== null) {
+        window.clearTimeout(restartTimerRef.current);
+        restartTimerRef.current = null;
       }
-      // No speech in the window: simply keep listening.
-    }, COMMIT_DELAY_MS);
-  }, [clearSilenceTimer, setPhaseSafe]);
-
-  const startRecognition = useCallback(() => {
-    const recognition = recognitionRef.current;
-    if (!recognition || !wantListeningRef.current) return;
-    try {
-      recognition.start();
-    } catch {
-      // Already started — harmless.
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      if (webrtcRef.current) {
+        void webrtcRef.current.stop();
+        webrtcRef.current = null;
+      }
     }
-  }, []);
+  }, [clearEndpointTimer, continuousTurns, dispatchTurn, language]);
+
+  const scheduleEndpointCheck = useCallback(
+    (isSpeakingNow: boolean) => {
+      clearEndpointTimer();
+      const candidate = `${finalBufferRef.current} ${interimBufferRef.current}`.trim();
+      if (!candidate) return;
+      const silenceMs = Math.max(0, Date.now() - lastVoiceActivityMsRef.current);
+      const decision = evaluateEndpointing({
+        transcript: candidate,
+        silenceMs,
+        isSpeaking: isSpeakingNow,
+        baseSilenceMs: COMMIT_DELAY_MS,
+      });
+      if (decision.shouldCommit) {
+        flushCommit();
+        return;
+      }
+      const waitMs = Math.max(80, decision.recommendedSilenceMs - silenceMs);
+      dispatchTurn({ type: "endpoint.wait" });
+      endpointTimerRef.current = window.setTimeout(() => {
+        const nowSilence = Math.max(0, Date.now() - lastVoiceActivityMsRef.current);
+        const recheck = evaluateEndpointing({
+          transcript: `${finalBufferRef.current} ${interimBufferRef.current}`.trim(),
+          silenceMs: nowSilence,
+          isSpeaking: vadActiveRef.current,
+          baseSilenceMs: COMMIT_DELAY_MS,
+        });
+        if (recheck.shouldCommit) {
+          flushCommit();
+        } else {
+          scheduleEndpointCheck(false);
+        }
+      }, waitMs);
+    },
+    [clearEndpointTimer, dispatchTurn, flushCommit],
+  );
 
   const stopListening = useCallback(() => {
     wantListeningRef.current = false;
-    clearSilenceTimer();
+    fatalErrorRef.current = false;
+    clearEndpointTimer();
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    finalBufferRef.current = "";
+    interimBufferRef.current = "";
+    setInterim("");
+    setVadActive(false);
+    vadActiveRef.current = false;
+
+    if (wsRef.current) {
+      try {
+        if (wsRef.current.readyState === WebSocket.OPEN) {
+          wsRef.current.send(JSON.stringify({ type: "mic.stop" }));
+        }
+        wsRef.current.close();
+      } catch {
+        // ignore
+      }
+      wsRef.current = null;
+    }
+
+    if (webrtcRef.current) {
+      void webrtcRef.current.stop();
+      webrtcRef.current = null;
+    }
+
     try {
       recognitionRef.current?.stop();
     } catch {
-      /* noop */
+      // ignore
     }
-    setPhase("idle");
-  }, [clearSilenceTimer]);
+    recognitionRef.current = null;
+    recEndedWhilePausedRef.current = false;
+    dispatchTurn({ type: "mic.stop" });
+    setPhase(
+      sttProvider === "whisper_local"
+        ? isWebRtcCaptureSupported()
+          ? "idle"
+          : "unsupported"
+        : sttProvider === "none"
+          ? "unsupported"
+          : getSpeechRecognitionCtor()
+            ? "idle"
+            : "unsupported",
+    );
+  }, [clearEndpointTimer, dispatchTurn, sttProvider]);
 
   const startListening = useCallback(() => {
-    const ctor = getRecognitionCtor();
-    if (!ctor) {
+    const Ctor = getSpeechRecognitionCtor();
+    const canWebRtc = isWebRtcCaptureSupported();
+    if (
+      sttProvider === "none" ||
+      (sttProvider === "whisper_local" && !canWebRtc && !Ctor) ||
+      (sttProvider === "browser" && !Ctor)
+    ) {
       setPhase("unsupported");
       setError(
-        "Voice input isn't available in this browser — it needs the Web Speech API (Chrome or Edge). You can type in the bar below; everything else works the same.",
+        sttProvider === "whisper_local"
+          ? "Voice input needs microphone permission (WebRTC AudioWorklet). You can type below anytime."
+          : "Voice input needs Chrome or Edge (Web Speech API) or local Whisper in Settings. You can type below anytime.",
       );
       return;
     }
+    // Keep browser SpeechRecognition active when available on the welcome board
+    // or as a resilient fallback when no local Whisper server is running.
+    const useBrowserSpeech = Boolean(Ctor) && (sttProvider !== "whisper_local" || allowBrowserFallback);
+    // Inside live lessons (not the homepage), run echo-cancelled WebRTC VAD
+    // so genuine human barge-in can interrupt the AI while speaker output is
+    // playing, without letting non-AEC SpeechRecognition transcribe speaker echo.
+    const shouldStartWebRtc =
+      canWebRtc && sessionId !== "welcome" && (useBrowserSpeech || sttProvider === "whisper_local");
     setError(null);
+    fatalErrorRef.current = false;
+    networkRetriesRef.current = 0;
     wantListeningRef.current = true;
+    recEndedWhilePausedRef.current = false;
+    dispatchTurn({ type: "mic.start" });
 
-    if (!recognitionRef.current) {
-      const recognition = new ctor();
-      recognition.lang = languageRef.current ?? "en-US";
-      recognition.continuous = true;
-      recognition.interimResults = true;
-
-      recognition.onresult = (event) => {
-        // Barge-in: real speech (not the tutor's echo — the mic hears the
-        // speaker, so require a minimum transcript length) interrupts the
-        // tutor. One short grace window after speech starts filters the
-        // echo tail of the tutor's own voice.
-        if (tutorSpeakingRef.current) {
-          let heard = "";
-          for (let i = event.resultIndex; i < event.results.length; i += 1) {
-            heard += event.results[i]?.[0]?.transcript ?? "";
+    // Connect runtime WebSocket for continuous PCM, server ASR, and state sync.
+    if (typeof WebSocket !== "undefined" && sessionId !== "welcome") {
+      try {
+        const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const ws = new WebSocket(
+          `${proto}//${window.location.host}/api/runtime/ws?sessionId=${encodeURIComponent(sessionId)}`,
+        );
+        ws.onopen = () => {
+          ws.send(JSON.stringify({ type: "mic.start" }));
+        };
+        ws.onmessage = (msgEv) => {
+          try {
+            const payload = JSON.parse(String(msgEv.data)) as
+              | { type: "asr.partial"; text: string; source: "server" | "client" }
+              | { type: "asr.final"; text: string; source: "server" | "client" }
+              | { type: "interruption.classified"; classification: InterruptionClassification }
+              | { type: "tutor.backchannel"; text: string };
+            if (payload.type === "asr.partial" && (!useBrowserSpeech || payload.source === "server")) {
+              interimBufferRef.current = payload.text;
+              const display = `${finalBufferRef.current} ${interimBufferRef.current}`.trim();
+              setInterim(display);
+              lastVoiceActivityMsRef.current = Date.now();
+              if (display) onInterimRef.current?.();
+            } else if (payload.type === "asr.final" && (!useBrowserSpeech || payload.source === "server")) {
+              finalBufferRef.current = `${finalBufferRef.current} ${payload.text}`.trim();
+              interimBufferRef.current = "";
+              setInterim(finalBufferRef.current);
+              lastVoiceActivityMsRef.current = Date.now();
+              scheduleEndpointCheck(false);
+            } else if (payload.type === "interruption.classified") {
+              if (payload.classification.shouldCancelGeneration) {
+                onBargeInRef.current?.(payload.classification);
+              }
+            } else if (payload.type === "tutor.backchannel") {
+              onTutorBackchannelRef.current?.(payload.text);
+            }
+          } catch {
+            // Ignore malformed runtime frames
           }
-          bargeInArmedSinceRef.current ??= Date.now();
-          if (heard.trim().length >= 12 && Date.now() - bargeInArmedSinceRef.current > 700) {
-            bargeInArmedSinceRef.current = null;
-            onBargeInRef.current?.();
-          }
-          return;
-        }
-        bargeInArmedSinceRef.current = null;
-        let interimText = "";
-        for (let i = event.resultIndex; i < event.results.length; i += 1) {
-          const result = event.results[i];
-          if (!result) continue;
-          const transcript = result[0]?.transcript ?? "";
-          if (result.isFinal) {
-            finalBufferRef.current = `${finalBufferRef.current} ${transcript}`.trim();
-          } else {
-            interimText += transcript;
-          }
-        }
-        interimRef.current = interimText;
-        setInterim(interimText);
-        if (interimText.trim().length > 0) {
-          // Mid-utterance speech counts as engagement (inactivity nudge).
-          onInterimRef.current?.();
-        }
-        setPhaseSafe("listening");
-        // Any new speech resets the silence clock; silence commits the turn.
-        armSilenceTimer();
-      };
-
-      recognition.onend = () => {
-        // Chrome ends the session periodically; restart while the user wants
-        // continuous listening and the tutor is not speaking.
-        if (wantListeningRef.current && !tutorSpeakingRef.current) {
-          window.setTimeout(() => startRecognition(), 250);
-        }
-      };
-
-      recognition.onerror = (event) => {
-        if (event.error === "no-speech" || event.error === "aborted") return;
-        if (event.error === "not-allowed") {
-          wantListeningRef.current = false;
-          setPhase("muted");
-          setError("Microphone blocked. Allow mic access, then press the mic again.");
-          return;
-        }
-        setError("Voice recognition hiccup — still listening, or type instead.");
-      };
-
-      recognitionRef.current = recognition;
+        };
+        wsRef.current = ws;
+      } catch {
+        // WebSocket optional when running in unit tests / isolated environments.
+      }
     }
 
-    setPhaseSafe("listening");
-    startRecognition();
-  }, [armSilenceTimer, setPhaseSafe, startRecognition]);
+    // Start continuous WebRTC microphone capture + local VAD inside active
+    // runtime sessions (avoiding dual-mic contention on the welcome board).
+    if (shouldStartWebRtc) {
+      const capture = new WebRtcAudioCapture({
+        onVadFrame: (vadRes, pcm16) => {
+          vadActiveRef.current = vadRes.isSpeech;
+          setVadActive(vadRes.isSpeech);
+          if (vadRes.isSpeech) {
+            lastVoiceActivityMsRef.current = Date.now();
+            lastSpeechDurationMsRef.current = vadRes.speechDurationMs;
+          }
+          // Human-only acoustic barge-in: WebRTC runs with browser echoCancellation=true,
+          // so sustained speech energy while tutorSpeaking is playing is real human speech.
+          if (
+            tutorSpeakingRef.current &&
+            !bargedInThisTurnRef.current &&
+            vadRes.isSpeech &&
+            vadRes.speechDurationMs >= 280
+          ) {
+            bargedInThisTurnRef.current = true;
+            echoLockUntilRef.current = Date.now() + 120;
+            dispatchTurn({
+              type: "interruption.detected",
+              kind: "barge_in",
+              shouldCancel: true,
+              transcript: "",
+            });
+            if (wsRef.current?.readyState === WebSocket.OPEN) {
+              wsRef.current.send(JSON.stringify({ type: "turn.cancel", reason: "barge_in" }));
+            }
+            onBargeInRef.current?.({
+              kind: "barge_in",
+              shouldCancelGeneration: true,
+              shouldStopSpeech: true,
+              preserveInterruptedContext: true,
+              confidence: 0.9,
+              reason: "Echo-cancelled human voice barge-in",
+            });
+          }
+          if (vadRes.speechStart) {
+            dispatchTurn({ type: "vad.speech_start" });
+          } else if (vadRes.speechEnd) {
+            dispatchTurn({ type: "vad.speech_end" });
+            scheduleEndpointCheck(false);
+          }
+          if (wsRef.current?.readyState === WebSocket.OPEN && (vadRes.isSpeech || vadRes.speechEnd)) {
+            wsRef.current.send(pcm16.buffer);
+          }
+        },
+        onStateChange: () => undefined,
+        onError: () => {
+          // Graceful degradation: SpeechRecognition/typed bar keep working even
+          // if getUserMedia permission is denied or unavailable.
+        },
+      });
+      webrtcRef.current = capture;
+      void capture.start();
+    }
 
-  // Live conversation (user spec): the recognizer STAYS RUNNING while the
-  // tutor speaks so the student can interrupt naturally (barge-in) instead of
-  // waiting for the tutor to finish. Echo of the tutor's own voice is filtered
-  // by the grace window + minimum length in onresult. The phase still shows
-  // "speaking" so the UI reads correctly.
-  useEffect(() => {
-    if (tutorSpeaking) {
-      clearSilenceTimer();
-      setPhaseSafe("speaking");
-      if (recognitionRef.current) {
-        try {
-          // start() throws when already running — that's fine; we only want
-          // to guarantee it IS running.
-          startRecognition();
-        } catch {
-          /* noop */
+    if (!useBrowserSpeech || !Ctor) {
+      recognitionRef.current = null;
+      setPhase("listening");
+      return;
+    }
+
+    try {
+      recognitionRef.current?.abort();
+    } catch {
+      // ignore
+    }
+
+    const rec = new Ctor();
+    rec.lang = language;
+    rec.continuous = true;
+    rec.interimResults = true;
+
+    rec.onresult = (event) => {
+      networkRetriesRef.current = 0;
+      let finalChunk = "";
+      let interimChunk = "";
+      for (let i = event.resultIndex ?? 0; i < event.results.length; i++) {
+        const res = event.results[i];
+        const transcript = res?.[0]?.transcript ?? "";
+        if (res?.isFinal) finalChunk += transcript + " ";
+        else interimChunk += transcript;
+      }
+
+      const candidateChunk = `${finalChunk} ${interimChunk}`.trim();
+      const nowMs = Date.now();
+      const inEchoWindow =
+        tutorSpeakingRef.current || nowMs < echoLockUntilRef.current || nowMs - lastTutorSpokeMsRef.current < 4000;
+      // Never transcribe the AI's own laptop-speaker audio as "You: ..."
+      if (inEchoWindow && !bargedInThisTurnRef.current) {
+        return;
+      }
+      if (inEchoWindow && candidateChunk && isLikelyTutorEcho(candidateChunk, recentTutorTextRef.current)) {
+        return;
+      }
+
+      if (tutorActiveRef.current && candidateChunk) {
+        const classification = classifyInterruption({
+          text: candidateChunk,
+          isTutorActive: true,
+          inputSource: "voice",
+          speechDurationMs: lastSpeechDurationMsRef.current,
+        });
+        if (!classification.shouldCancelGeneration) {
+          onBackchannelRef.current?.(candidateChunk);
+          return;
+        }
+        bargedInThisTurnRef.current = true;
+        dispatchTurn({
+          type: "interruption.detected",
+          kind: classification.kind,
+          shouldCancel: true,
+          transcript: candidateChunk,
+        });
+        if (wsRef.current?.readyState === WebSocket.OPEN) {
+          wsRef.current.send(JSON.stringify({ type: "turn.cancel", reason: classification.kind }));
+        }
+        onBargeInRef.current?.(classification);
+      }
+
+      const formatVoiceText = (rawText: string) =>
+        language.toLowerCase().startsWith("en") ? normalizeSpokenMath(rawText) : rawText;
+
+      if (finalChunk.trim()) {
+        const normalizedFinal = formatVoiceText(finalChunk.trim());
+        finalBufferRef.current = `${finalBufferRef.current} ${normalizedFinal}`.trim();
+        dispatchTurn({ type: "asr.final", text: normalizedFinal });
+      }
+      interimBufferRef.current = formatVoiceText(interimChunk.trim());
+      const display = formatVoiceText(`${finalBufferRef.current} ${interimBufferRef.current}`.trim());
+      setInterim(display);
+      lastVoiceActivityMsRef.current = Date.now();
+      if (display) {
+        if (!finalChunk.trim()) {
+          dispatchTurn({ type: "asr.partial", text: display });
+        }
+        onInterimRef.current?.();
+        if (wsRef.current?.readyState === WebSocket.OPEN) {
+          wsRef.current.send(
+            JSON.stringify({
+              type: "asr.transcript",
+              text: display,
+              isFinal: Boolean(finalChunk.trim() && !interimChunk.trim()),
+              speechDurationMs: lastSpeechDurationMsRef.current,
+            }),
+          );
         }
       }
-    } else if (wantListeningRef.current) {
-      bargeInArmedSinceRef.current = null;
-      setPhaseSafe("listening");
-      startRecognition();
-    }
-  }, [tutorSpeaking, clearSilenceTimer, setPhaseSafe, startRecognition]);
 
-  // Cleanup on unmount.
-  useEffect(() => {
-    return () => {
-      wantListeningRef.current = false;
-      clearSilenceTimer();
-      try {
-        recognitionRef.current?.abort();
-      } catch {
-        /* noop */
+      if (finalBufferRef.current.trim() || interimBufferRef.current.trim()) {
+        scheduleEndpointCheck(Boolean(interimChunk.trim()));
       }
     };
-  }, [clearSilenceTimer]);
+
+    rec.onerror = (evt) => {
+      if (evt.error === "aborted" || evt.error === "no-speech") return;
+      if (evt.error === "network" && continuousTurns && networkRetriesRef.current < 3) {
+        networkRetriesRef.current += 1;
+        return;
+      }
+      if (
+        evt.error === "not-allowed" ||
+        evt.error === "service-not-allowed" ||
+        evt.error === "audio-capture"
+      ) {
+        fatalErrorRef.current = true;
+        wantListeningRef.current = false;
+        setPhase("error");
+      }
+      setError(`Voice input error (${evt.error ?? "unknown"}). You can type below anytime.`);
+    };
+
+    rec.onend = () => {
+      if (wantListeningRef.current && !fatalErrorRef.current) {
+        const delayMs = networkRetriesRef.current > 0 ? 1500 : 150;
+        if (restartTimerRef.current !== null) {
+          window.clearTimeout(restartTimerRef.current);
+        }
+        restartTimerRef.current = window.setTimeout(() => {
+          restartTimerRef.current = null;
+          if (!wantListeningRef.current || fatalErrorRef.current) return;
+          try {
+            rec.start();
+          } catch {
+            recEndedWhilePausedRef.current = true;
+          }
+        }, delayMs);
+      } else if (!wantListeningRef.current) {
+        setPhase("idle");
+      }
+    };
+
+    recognitionRef.current = rec;
+    setPhase("listening");
+    try {
+      rec.start();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start voice recognition.");
+      setPhase("idle");
+    }
+  }, [allowBrowserFallback, language, sessionId, sttProvider, dispatchTurn, scheduleEndpointCheck]);
+
+  useEffect(() => {
+    if (tutorSpeaking) {
+      bargedInThisTurnRef.current = false;
+      finalBufferRef.current = "";
+      interimBufferRef.current = "";
+      setInterim("");
+      clearEndpointTimer();
+    }
+  }, [tutorSpeaking, clearEndpointTimer]);
+
+  useEffect(() => {
+    if (!wantListeningRef.current) return;
+    if (tutorSpeaking) {
+      setPhase("speaking");
+    } else if (tutorThinking) {
+      setPhase("thinking");
+    } else if (
+      phase === "speaking" ||
+      phase === "thinking" ||
+      phase === "paused" ||
+      phase === "interrupted" ||
+      phase === "endpointing"
+    ) {
+      setPhase("listening");
+      if (recEndedWhilePausedRef.current && recognitionRef.current && !fatalErrorRef.current) {
+        recEndedWhilePausedRef.current = false;
+        try {
+          recognitionRef.current.start();
+        } catch {
+          // Ignore already-started errors
+        }
+      }
+    }
+  }, [tutorSpeaking, tutorThinking, phase]);
+
+  const stopListeningRef = useRef(stopListening);
+  stopListeningRef.current = stopListening;
+  useEffect(() => () => stopListeningRef.current(), []);
+
+  // Follow a language switch (auto-detect or a new pin) while the mic is
+  // already listening: recognition was created with the old language tag, so
+  // restart it once with the new one instead of transcribing in the wrong
+  // language for the rest of the lesson.
+  const startListeningRef = useRef(startListening);
+  startListeningRef.current = startListening;
+  const previousLanguageRef = useRef(language);
+  useEffect(() => {
+    if (previousLanguageRef.current === language) return;
+    previousLanguageRef.current = language;
+    if (!wantListeningRef.current || !recognitionRef.current) return;
+    stopListeningRef.current();
+    startListeningRef.current();
+  }, [language]);
 
   return {
     phase,
     interim,
     error,
+    vadActive,
     startListening,
     stopListening,
-    /** True when the browser cannot do speech recognition at all. */
-    supported: typeof window !== "undefined" && getRecognitionCtor() !== null,
+    supported,
   };
 }

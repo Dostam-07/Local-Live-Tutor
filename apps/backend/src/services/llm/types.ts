@@ -14,6 +14,8 @@ export type ChatRequest = {
   /** Ask the provider for JSON-constrained output where supported. */
   forceJson?: boolean;
   maxTokens?: number;
+  /** Cooperative cancellation signal for barge-in interruption (Phase 1). */
+  signal?: AbortSignal;
 };
 
 export type ChatResponse = {

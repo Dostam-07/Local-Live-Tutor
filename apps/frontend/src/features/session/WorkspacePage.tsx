@@ -10,20 +10,39 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import type { Message, Session, StudyStats, WhiteboardOperation } from "@local-live-tutor/shared";
-import { BADGES } from "@local-live-tutor/shared";
+import type { LessonLanguage, Message, Session, StudyStats, WhiteboardOperation } from "@local-live-tutor/shared";
+import { BADGES, detectLessonLanguage } from "@local-live-tutor/shared";
 
 import { Banner, Spinner } from "../../components/ui";
+import { Orb } from "../../components/Orb";
+import {
+  CheckCircleIcon,
+  DownloadIcon,
+  EraserIcon,
+  KeyboardIcon,
+  LayersIcon,
+  LightbulbIcon,
+  MessageSquareIcon,
+  MicIcon,
+  PaperclipIcon,
+  PenToolIcon,
+  SendIcon,
+  SparklesIcon,
+  ZapIcon,
+} from "../../components/Icons";
 import { api } from "../../lib/api";
 import { consumeFirstMessage, type FirstInput } from "../../lib/firstMessage";
 import { primeVoices, type TutorVoicePref } from "../../lib/tutorVoice";
-import { resolveTutorVoice, sttLangTag } from "../../lib/lessonLanguage";
-import { toSpeechChunks } from "../../lib/speechText";
+import { sttLangTag } from "../../lib/lessonLanguage";
 import { LiveSpeechExtractor } from "../../lib/liveSpeech";
 import { SpeechQueue } from "../../lib/speechQueue";
+import { StreamingAudioPlayer } from "../../lib/streamingAudioPlayer";
 import { InactivityTimer, pickNudge } from "../../lib/inactivityNudge";
-import { streamLessonOpener, streamMessage, streamRecap } from "../../lib/sse";
+import { streamDialogueTurn } from "../../lib/dialogueClient";
+import { streamLessonOpener, streamRecap } from "../../lib/sse";
+import { ClientLatencyTracker, recordClientLatency } from "../../lib/latencyMetrics";
 import { useSettingsStore } from "../../stores/settingsStore";
+import { isGeminiKeyError, useUiPromptStore } from "../../stores/uiPromptStore";
 import { useWhiteboardStore } from "../../stores/whiteboardStore";
 import { CHALK_STEP_MS, scheduleChalkOps, runChalkSequence } from "../whiteboard/chalkSequencer";
 import { applyOpToEditor, setBoardLanguage } from "../whiteboard/opsBridge";
@@ -103,6 +122,12 @@ export default function WorkspacePage() {
   const appendServerOps = useWhiteboardStore((s) => s.appendServerOps);
   const autoSpeak = useSettingsStore((s) => s.settings?.autoSpeak ?? false);
   const voiceMode = useSettingsStore((s) => s.settings?.voiceMode ?? false);
+  const sttProvider = useSettingsStore((s) => s.settings?.sttProvider ?? "browser");
+  const dialogueMode = useSettingsStore((s) => s.settings?.dialogueMode ?? "local_cascade");
+  const geminiKeyConfigured = useSettingsStore((s) => s.settings?.geminiLiveApiKeyConfigured ?? true);
+  const voiceInteractionMode = useUiPromptStore((s) => s.voiceInteractionMode);
+  const setVoiceInteractionMode = useUiPromptStore((s) => s.setVoiceInteractionMode);
+  const openGeminiKeyModal = useUiPromptStore((s) => s.openGeminiKeyModal);
   const appVoice = useSettingsStore((s) => s.settings?.tutorVoice ?? "auto");
   const appPersona = useSettingsStore((s) => s.settings?.tutorPersona ?? "friendly");
   const appLanguage = useSettingsStore((s) => s.settings?.lessonLanguage ?? "auto");
@@ -116,6 +141,11 @@ export default function WorkspacePage() {
   const tutorPersona = session?.persona ?? appPersona;
   const tutorVoicePref = session?.voice ?? appVoice;
   const lessonLanguage = session?.language ?? appLanguage;
+  // The spoken language for the CURRENT turn. Auto lessons detect it from the
+  // student's message so the very first Hindi reply is voiced in Hindi, not
+  // only after the backend has persisted the session language.
+  const speechLanguageRef = useRef<LessonLanguage>(lessonLanguage);
+  speechLanguageRef.current = lessonLanguage;
 
   // RTL board layout (roadmap: right-to-left chalk flow for Arabic/Hebrew):
   // the renderer mirrors the chalk column whenever the lesson language pins
@@ -124,8 +154,9 @@ export default function WorkspacePage() {
     setBoardLanguage(session?.language ?? appLanguage);
   }, [session?.language, appLanguage]);
 
-  const ttsStopRef = useRef<() => void>(() => undefined);
   const knownOpIdsRef = useRef<Set<string>>(new Set());
+  const ttsStopRef = useRef<() => void>(() => undefined);
+  const activeTurnAbortRef = useRef<AbortController | null>(null);
   /** Fire-time learning context for the inactivity nudge (quiz vs stuck vs waiting). */
   const nudgeContextRef = useRef<"quiz" | "explained" | "stuck" | "waiting">("waiting");
   const inactivityTimerRef = useRef<InactivityTimer | null>(null);
@@ -204,6 +235,7 @@ export default function WorkspacePage() {
   const greetingRef = useRef<() => void>(() => undefined);
   /** First-input handoff from the welcome board (text or upload), if any. */
   const firstInputRef = useRef<FirstInput | null>(null);
+  const lastResetSessionIdRef = useRef<string | null>(null);
   /** Late-bound runners for the handoff (sendTurn/upload live further down). */
   const handoffRunnersRef = useRef<{
     sendText: (text: string) => void;
@@ -220,6 +252,28 @@ export default function WorkspacePage() {
   useEffect(() => {
     if (!sessionId) return;
     let cancelled = false;
+    // Reset all UI state and chalkboard state when entering a different session
+    // so a new lesson never starts showing an older session's board or caption.
+    if (lastResetSessionIdRef.current !== sessionId) {
+      lastResetSessionIdRef.current = sessionId;
+      useWhiteboardStore.getState().reset();
+      knownOpIdsRef.current.clear();
+      firstInputRef.current = null;
+      setSession(null);
+      setLoadError(null);
+      setMaterial(null);
+      setEntries([]);
+      entriesRef.current = [];
+      setCaption(null);
+      setStarted(false);
+      setGreetingDelivered(false);
+      setActiveQuiz(null);
+      setFlashcards(null);
+      setRitualDone(false);
+      setNudge(null);
+      setUnansweredNudges(0);
+      setNote(null);
+    }
     void (async () => {
       try {
         const loaded = await api.getSession(sessionId);
@@ -274,84 +328,81 @@ export default function WorkspacePage() {
     })();
     return () => {
       cancelled = true;
+      useWhiteboardStore.getState().reset();
     };
   }, [sessionId, loadSessionBoard, refreshMessages]);
 
-  /** Speaks text aloud and flips tutorSpeaking for echo control. The text
-   *  goes through the SPEECH REPRESENTATION LAYER first (user spec §5–§7):
-   *  math → words, markup/UI labels dropped — never raw board text. The
-   *  voice honors the lesson's language + voice preference and stays stable
-   *  across turns. */
+  /** Speaks text aloud through SpeechQueue (streaming local/cloud TTS + fallback). */
   const speakTutor = useCallback(
     (text: string) => {
-      if (!autoSpeak || !("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      // Breath-group chunks with a small pause between them — a tutor
-      // explaining, not a paragraph being raced through.
-      const chunks = toSpeechChunks(text, 180, lessonLanguage);
-      const voice = resolveTutorVoice(lessonLanguage, tutorVoicePref);
-      const synth = window.speechSynthesis;
-      const makeUtterance = (chunk: string) => {
-        const u = new SpeechSynthesisUtterance(chunk);
-        u.rate = 0.94;
-        u.pitch = 1.02;
-        if (voice) {
-          u.voice = voice;
-          u.lang = voice.lang;
-        } else {
-          u.lang = sttLangTag(lessonLanguage);
-        }
-        return u;
-      };
-      // Chain chunks recursively: each ends, breathes, then speaks the next —
-      // one queue of speech, natural pauses, single cancel point (barge-in).
-      const speakAt = (i: number) => {
-        if (i >= chunks.length) {
-          setTutorSpeaking(false);
-          return;
-        }
-        const utterance = makeUtterance(chunks[i]!);
-        if (i === 0) {
-          utterance.onstart = () => setTutorSpeaking(true);
-          ttsStopRef.current = () => {
-            synth.cancel();
-            setTutorSpeaking(false);
-          };
-        }
-        utterance.onend = () => window.setTimeout(() => speakAt(i + 1), 220);
-        utterance.onerror = () => setTutorSpeaking(false);
-        synth.speak(utterance);
-      };
-      if (chunks.length === 0) {
+      if (!autoSpeak || !text.trim()) return;
+      liveSpeechRef.current?.stop();
+      nativeAudioPlayerRef.current?.stop();
+      const queue = new SpeechQueue({
+        language: speechLanguageRef.current,
+        voicePref: tutorVoicePref,
+        onSpeakingChange: setTutorSpeaking,
+      });
+      liveSpeechRef.current = queue;
+      ttsStopRef.current = () => {
+        queue.stop();
+        nativeAudioPlayerRef.current?.stop();
         setTutorSpeaking(false);
-        return;
-      }
-      speakAt(0);
+      };
+      queue.enqueue([text]);
     },
-    [autoSpeak, tutorVoicePref, lessonLanguage],
+    [autoSpeak, tutorVoicePref],
   );
 
   const stopSpeaking = useCallback(() => {
     ttsStopRef.current();
     liveSpeechRef.current?.stop();
+    nativeAudioPlayerRef.current?.stop();
+    setTutorSpeaking(false);
   }, []);
 
+  const cancelActiveTurn = useCallback(() => {
+    stopSpeaking();
+    if (activeTurnAbortRef.current) {
+      activeTurnAbortRef.current.abort();
+      activeTurnAbortRef.current = null;
+    }
+    if (sessionId) {
+      void fetch(`/api/runtime/sessions/${sessionId}/cancel`, { method: "POST" }).catch(() => undefined);
+    }
+  }, [sessionId, stopSpeaking]);
+
   /**
-   * Live speech (user spec: talk like pengi — no waiting for the whole
-   * reply). A per-lesson queue + extractor pair; `beginLiveSpeech` opens a
-   * new stream window, `speakStreamDelta` feeds it, `endLiveSpeech` flushes
-   * the final partial sentence. Barge-in: stopSpeaking() kills it mid-word.
+   * Live speech (streaming sentences + native PCM16 audio playback).
    */
   const liveSpeechRef = useRef<SpeechQueue | null>(null);
+  const nativeAudioPlayerRef = useRef<StreamingAudioPlayer | null>(null);
+  if (!nativeAudioPlayerRef.current && typeof window !== "undefined") {
+    nativeAudioPlayerRef.current = new StreamingAudioPlayer((playing) => {
+      setTutorSpeaking(playing);
+      if (playing) activeLatencyRef.current?.markFirstAudio();
+    });
+  }
   const liveExtractorRef = useRef<LiveSpeechExtractor | null>(null);
+  const activeLatencyRef = useRef<ClientLatencyTracker | null>(null);
   const beginLiveSpeech = useCallback(() => {
+    liveSpeechRef.current?.stop();
+    nativeAudioPlayerRef.current?.stop();
+    if (!autoSpeak) {
+      liveSpeechRef.current = null;
+      liveExtractorRef.current = null;
+      return;
+    }
     liveSpeechRef.current = new SpeechQueue({
-      language: lessonLanguage,
+      language: speechLanguageRef.current,
       voicePref: tutorVoicePref,
-      onSpeakingChange: setTutorSpeaking,
+      onSpeakingChange: (speaking) => {
+        setTutorSpeaking(speaking);
+        if (speaking) activeLatencyRef.current?.markFirstAudio();
+      },
     });
     liveExtractorRef.current = new LiveSpeechExtractor("message");
-  }, [lessonLanguage, tutorVoicePref]);
+  }, [autoSpeak, tutorVoicePref]);
   const speakStreamDelta = useCallback((raw: string) => {
     const queue = liveSpeechRef.current;
     const extractor = liveExtractorRef.current;
@@ -499,6 +550,11 @@ export default function WorkspacePage() {
         const ops = useWhiteboardStore.getState().ops;
         const fresh = ops.filter((op) => !knownOpIdsRef.current.has(op.id));
         revealChalkOps(fresh);
+        if (activeLatencyRef.current) {
+          activeLatencyRef.current.markBoardApplied();
+          recordClientLatency(activeLatencyRef.current.snapshot());
+          activeLatencyRef.current = null;
+        }
       });
     },
     [speakTutor, showEncouragement, applySession, absorbStats, loadSessionBoard, sessionId, revealChalkOps],
@@ -706,69 +762,185 @@ export default function WorkspacePage() {
   );
 
   const sendTurn = useCallback(
-    async (content: string, forceDirectAnswer = false) => {
-      if (!sessionId || thinking) return;
+    async (content: string, forceDirectAnswer = false, inputType: "text" | "voice" = "voice") => {
+      if (!sessionId) return;
+      if (thinking || tutorSpeaking) {
+        cancelActiveTurn();
+      }
       // Warm re-entry (user spec): if the student is returning after a nudge,
       // tell the tutor so it OPENS with a recap of the last board step. The
       // flag is consumed by this one turn (recap on the re-entry only).
       const returnedAfterAbsence = returnedAfterAbsenceRef.current;
       returnedAfterAbsenceRef.current = false;
-      noteStudentInteraction("typed");
+      noteStudentInteraction(inputType === "text" ? "typed" : "spoke");
+      // Auto language: follow what the student just wrote/spoke for this
+      // turn's voice and board rendering; a pinned lesson keeps its language.
+      const languageAuto = session?.languageAuto ?? !session?.language;
+      const turnLanguage = languageAuto
+        ? (detectLessonLanguage(content) ?? lessonLanguage)
+        : lessonLanguage;
+      speechLanguageRef.current = turnLanguage;
+      if (languageAuto && session && turnLanguage !== session.language) {
+        setSession((prev) => (prev ? { ...prev, language: turnLanguage } : prev));
+      }
       setThinking(true);
+      const abortController = new AbortController();
+      activeTurnAbortRef.current = abortController;
+      const tracker = new ClientLatencyTracker(crypto.randomUUID(), sessionId);
+      activeLatencyRef.current = tracker;
       beginLiveSpeech();
+
+      let captionBuf = "";
+      let nativeAudioActive = false;
+      let hasSpokenSentence = false;
+
       try {
-        const result = await streamMessage(
+        const completion = await streamDialogueTurn(
           sessionId,
-          { content, inputType: "voice", forceDirectAnswer, returnedAfterAbsence },
-          { onDelta: speakStreamDelta },
+          {
+            content,
+            inputSource: inputType === "text" ? "text" : "voice",
+            providerId: dialogueMode,
+            forceDirectAnswer,
+            returnedAfterAbsence,
+          },
+          (event) => {
+            if (abortController.signal.aborted) return;
+            switch (event.type) {
+              case "tutor.delta":
+                tracker.markFirstDelta();
+                captionBuf += event.text;
+                setCaption(captionBuf);
+                break;
+              case "tutor.sentence":
+                hasSpokenSentence = true;
+                if (!nativeAudioActive) {
+                  liveSpeechRef.current?.enqueue([event.text]);
+                }
+                break;
+              case "audio.chunk":
+                if (autoSpeak && event.chunk.pcm16Base64) {
+                  if (!nativeAudioActive) {
+                    nativeAudioActive = true;
+                    liveSpeechRef.current?.stop();
+                  }
+                  tracker.markFirstAudio();
+                  nativeAudioPlayerRef.current?.enqueuePcm16Base64(
+                    event.chunk.pcm16Base64,
+                    event.chunk.sampleRate,
+                  );
+                }
+                break;
+              case "board.ack":
+                useWhiteboardStore.getState().applyAck(event.ack);
+                if (event.operations && event.operations.length > 0) {
+                  revealChalkOps(event.operations);
+                }
+                break;
+              case "board.failed":
+                setUploadNote(event.ack.clarificationPrompt ?? event.ack.message);
+                window.setTimeout(() => setUploadNote(null), 6000);
+                break;
+              case "turn.completed":
+                tracker.markDone(event.completion.latency);
+                break;
+            }
+          },
+          abortController.signal,
         );
-        endLiveSpeech();
+        if (abortController.signal.aborted || !completion) return;
+        tracker.markDone(completion.latency);
         await refreshMessages();
         // Conversational finish: the backend detected "I'm done / let's wrap
         // up" and ran the end-of-lesson ritual — play its choreography
         // (erase → chalk → speak → download CTA) instead of a normal turn.
         if (
-          result.tutorMessage.responseType === "summary" &&
-          result.session?.status === "completed"
+          completion.tutorMessage.responseType === "summary" &&
+          completion.session?.status === "completed"
         ) {
-          await runRitual(result);
+          await runRitual({
+            tutorMessage: completion.tutorMessage,
+            whiteboardOps: completion.whiteboardOps,
+            session: completion.session,
+            stats: completion.stats,
+            newBadges: completion.newBadges,
+          });
           return;
         }
-        absorbTurn({ ...result, spokenLive: true });    } finally {
-      endLiveSpeech();
-      setThinking(false);
-    }
+        absorbTurn({
+          tutorMessage: completion.tutorMessage,
+          session: completion.session,
+          xpAwarded: completion.xpAwarded,
+          stats: completion.stats,
+          newBadges: completion.newBadges,
+          spokenLive: (hasSpokenSentence || nativeAudioActive) && autoSpeak,
+        });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        if (isGeminiKeyError(err)) {
+          openGeminiKeyModal(
+            "expired",
+            err instanceof Error
+              ? err.message
+              : "Your Gemini API key expired or was rejected.",
+          );
+          return;
+        }
+        const msg = err instanceof Error ? err.message : "Could not complete turn.";
+        setUploadNote(msg);
+        window.setTimeout(() => setUploadNote(null), 6000);
+      } finally {
+        if (activeTurnAbortRef.current === abortController) {
+          activeTurnAbortRef.current = null;
+        }
+        setThinking(false);
+      }
   }, [
     sessionId,
     thinking,
-    handleTurnComplete,
+    tutorSpeaking,
+    dialogueMode,
+    autoSpeak,
+    cancelActiveTurn,
+    openGeminiKeyModal,
     refreshMessages,
     absorbTurn,
     runRitual,
     beginLiveSpeech,
-    speakStreamDelta,
-    endLiveSpeech,
+    revealChalkOps,
     noteStudentInteraction,
+    session,
+    lessonLanguage,
   ]);
-  ;
 
   /** Greeting-first opening: tutor says hello and asks what we're learning. */
   const openLesson = useCallback(async () => {
     if (!sessionId) return;
     setThinking(true);
+    beginLiveSpeech();
     try {
       const result = await streamLessonOpener(sessionId, { onDelta: speakStreamDelta });
       endLiveSpeech();
       await refreshMessages();
-      absorbTurn({ ...result, spokenLive: true });
-    } catch {
+      absorbTurn({ ...result, spokenLive: autoSpeak });
+    } catch (err) {
+      if (isGeminiKeyError(err)) {
+        openGeminiKeyModal(
+          "expired",
+          err instanceof Error
+            ? err.message
+            : "Your Gemini API key expired or was rejected.",
+        );
+      }
       // Non-fatal: the student can still type/talk; the drawer shows history.
     } finally {
       endLiveSpeech();
       setThinking(false);
       setGreetingDelivered(true);
     }
-  }, [sessionId, refreshMessages, absorbTurn, beginLiveSpeech, speakStreamDelta, endLiveSpeech]);
+  }, [sessionId, autoSpeak, refreshMessages, absorbTurn, beginLiveSpeech, speakStreamDelta, endLiveSpeech]);
 
   /** Drawer / CTA entry: explicitly ask the tutor to wrap up the lesson. */
   const finishLesson = useCallback(async () => {
@@ -786,17 +958,22 @@ export default function WorkspacePage() {
   }, [sessionId, recapping, ritualDone, refreshMessages, runRitual]);
 
   const voice = useVoiceConversation({
+    sessionId,
+    sttProvider,
+    continuousTurns: voiceInteractionMode !== "push_to_talk",
+    recentTutorText: caption ?? "",
     onCommit: (text) => {
       // A spoken answer is the strongest engagement signal there is.
       noteStudentInteraction("spoke");
-      void sendTurn(text);
+      void sendTurn(text, false, "voice");
     },
     tutorSpeaking,
+    tutorThinking: thinking,
     // Multilingual roadmap: the mic listens in the lesson's language.
     language: sttLangTag(lessonLanguage),
     // Live conversation (user spec): talking over the tutor interrupts it
     // mid-sentence — the student never waits for permission to speak.
-    onBargeIn: stopSpeaking,
+    onBargeIn: cancelActiveTurn,
     // Interim speech also restarts the quiet countdown (they're mid-answer).
     onInterim: () => noteStudentInteraction("spoke"),
   });
@@ -804,17 +981,43 @@ export default function WorkspacePage() {
   // The load effect fires before openLesson is defined; bind it late.
   greetingRef.current = openLesson;
 
+  const isVoiceListening =
+    voice.phase === "listening" || voice.phase === "endpointing" || voice.phase === "interrupted";
+
   const onMicClick = useCallback(() => {
     // Pressing the mic is a meaningful interaction by definition.
     noteStudentInteraction("spoke");
-    if (voice.phase === "listening" || voice.phase === "thinking") {
+    if (isVoiceListening || voice.phase === "thinking") {
       voice.stopListening();
     } else if (voice.phase === "speaking") {
       stopSpeaking();
     } else {
       voice.startListening();
     }
-  }, [voice, stopSpeaking, noteStudentInteraction]);
+  }, [isVoiceListening, voice, stopSpeaking, noteStudentInteraction]);
+
+  // Hands-free conversation continuity: ONLY auto-arms when the user opted into
+  // "hands_free" voice mode and mic permission is granted (respecting "push_to_talk").
+  const autoArmedRef = useRef(false);
+  useEffect(() => {
+    if (autoArmedRef.current || ritualDone || !voiceMode || !voice.supported) return;
+    if (voiceInteractionMode !== "hands_free") return;
+    if (typeof navigator === "undefined" || navigator.webdriver) return;
+    let cancelled = false;
+    void navigator.permissions
+      ?.query({ name: "microphone" as PermissionName })
+      .then((status) => {
+        if (cancelled || autoArmedRef.current) return;
+        if (status.state === "granted" && voice.phase === "idle") {
+          autoArmedRef.current = true;
+          voice.startListening();
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [ritualDone, voiceMode, voiceInteractionMode, voice.supported, voice.phase, voice.startListening]);
 
   const clearBoard = useCallback(async () => {
     if (!sessionId) return;
@@ -877,10 +1080,11 @@ export default function WorkspacePage() {
     },
   };
 
-  /** Download the complete solved lesson as a PDF (user spec: PDF, not md). */
+  /** Download compact, complete study notes (printable page — the browser
+   *  renders every script, so Hindi notes are not stripped like the PDF). */
   const downloadLesson = useCallback(() => {
     if (!sessionId) return;
-    window.location.href = `/api/sessions/${sessionId}/export.pdf`;
+    window.open(`/api/sessions/${sessionId}/export.notes.html`, "_blank", "noopener,noreferrer");
   }, [sessionId]);
 
   // Mic interaction (user spec §4): pressing the mic must NOT swap the UI —
@@ -892,16 +1096,16 @@ export default function WorkspacePage() {
     voice.supported ? (
       <button
         type="button"
-        aria-label={voice.phase === "listening" ? "Stop listening" : "Start voice"}
-        aria-pressed={voice.phase === "listening"}
+        aria-label={isVoiceListening ? "Stop listening" : "Start voice"}
+        aria-pressed={isVoiceListening}
         onClick={onMicClick}
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg shadow [touch-action:manipulation] transition-shadow ${
-          voice.phase === "listening"
-            ? "mic-live bg-[#f6c453] text-[#33302a]"
-            : "bg-[#e3dccb] text-[#3f3a30]"
+        className={`flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border shadow [touch-action:manipulation] transition-colors ${
+          isVoiceListening
+            ? "mic-live border-[#F5B731] bg-[#F5B731] text-[#161412]"
+            : "border-[#4A4238] bg-[#2B2620] text-[#F5F2EB] hover:border-[#F5B731]/60 hover:bg-[#352F27]"
         }`}
       >
-        <span aria-hidden="true">🎙</span>
+        <MicIcon size={18} />
       </button>
     ) : (
       <button
@@ -909,9 +1113,9 @@ export default function WorkspacePage() {
         aria-label="Voice input is not available in this browser; use the type bar"
         title="Voice input needs Chrome or Edge (Web Speech API). Tap to dismiss."
         onClick={onMicClick}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3dccb] text-lg text-[#3c3a33] [touch-action:manipulation]"
+        className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-[#4A4238] bg-[#2B2620]/70 text-[#C4BCB0] [touch-action:manipulation] hover:bg-[#352F27]"
       >
-        <span aria-hidden="true">🎙</span>
+        <MicIcon size={18} />
       </button>
     );
 
@@ -938,103 +1142,115 @@ export default function WorkspacePage() {
 
   return (
     <div className="mockup-shell relative flex h-full min-h-0 flex-col">
-      {/* Header: title · level/XP · New session (mockup top bar). */}
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3">
-        <div className="flex items-center gap-4">
+      {/* Header: title · level/XP · New session · Lesson settings (zero canvas overlap). */}
+      <header className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
+        <div className="flex min-w-0 items-center gap-3">
           <span className="mockup-title whitespace-nowrap">AI Teacher</span>
-          <span className="min-w-0 flex-1 truncate text-sm text-[#cfc6b8]">
+          <span className="hidden min-w-0 truncate text-sm text-ink-soft md:inline">
             Socratic voice &amp; chalkboard tutor
             {session.currentGoal ? ` · ${session.currentGoal}` : ""}
           </span>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* XP / level / streak pill (gamification, ADR-0006). */}
           <div
-            className="relative flex items-center gap-2 rounded-full border border-amber-300/40 bg-amber-400/10 px-3 py-1.5 text-sm text-amber-200"
+            className="relative flex min-h-[36px] items-center gap-2 rounded-full border border-[#F5B731]/40 bg-[#F5B731]/10 px-3 py-1 text-xs font-medium text-[#FFE066] sm:text-sm"
             title={"Quiz score: ".concat(String(session.quizScore[0]), " of ", String(session.quizScore[1]))}
           >
-            <span aria-hidden>⚡</span>
+            <ZapIcon size={14} className="text-[#F5B731]" />
             <span className="font-semibold">Lv {level}</span>
-            <span className="h-1.5 w-12 overflow-hidden rounded-full bg-black/40">
+            <span className="h-1.5 w-10 overflow-hidden rounded-full bg-black/40 sm:w-12">
               <span
-                className="block h-full rounded-full bg-amber-300"
+                className="block h-full rounded-full bg-[#F5B731]"
                 style={{ width: `${(xpIntoLevel / 50) * 100}%` }}
               />
             </span>
             <span className="tabular-nums">{session.xp} XP</span>
-            {quizPct !== null && <span aria-hidden>· 🎯 {quizPct}%</span>}
+            {quizPct !== null && <span>· {quizPct}%</span>}
             {(stats?.dailyStreak ?? 0) > 0 && (
-              <span aria-hidden title={`${stats?.dailyStreak ?? 0}-day study streak`}>· 🔥 {stats?.dailyStreak}</span>
-            )}
-            {(stats?.badges.length ?? 0) > 0 && (
-              <span
-                aria-hidden
-                title={(stats?.badges ?? []).map((b) => BADGES.find((x) => x.id === b)?.label ?? b).join(", ")}
-              >
-                · {stats?.badges.slice(-3).map((b) => BADGES.find((x) => x.id === b)?.icon ?? "🏅").join("")}
-              </span>
+              <span title={`${stats?.dailyStreak ?? 0}-day study streak`}>· {stats?.dailyStreak}d</span>
             )}
             {xpToast !== null && (
-              <span className="xp-toast absolute -top-8 right-0 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-black">
+              <span className="xp-toast absolute -top-8 right-0 rounded-full bg-[#F5B731] px-2 py-0.5 text-xs font-bold text-[#161412]">
                 +{xpToast} XP
               </span>
             )}
             {levelUp !== null && (
-              <span className="level-up absolute -top-10 right-0 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-1 text-sm font-extrabold text-black shadow-lg">
-                ✨ LEVEL {levelUp}!
+              <span className="level-up absolute -top-10 right-0 rounded-xl bg-[#F5B731] px-3 py-1 text-sm font-extrabold text-[#161412] shadow-lg">
+                LEVEL {levelUp}!
               </span>
             )}
             {badgeToast && (
-              <span className="badge-toast absolute -top-10 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-xl border border-amber-300/60 bg-[#2b2924] px-3 py-1 text-xs font-bold text-amber-200 shadow-lg">
+              <span className="badge-toast absolute -top-10 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-xl border border-[#F5B731]/60 bg-surface px-3 py-1 text-xs font-bold text-[#FFE066] shadow-lg">
                 {badgeToast}
               </span>
             )}
           </div>
-          {/* New session exit (self-improving personalization, spec §1):
-              leaving a real lesson offers the optional feedback prompt first —
-              Skip goes straight to the welcome board. */}
           {hasRealLesson ? (
             <button
               type="button"
               data-testid="new-session-btn"
-              className="whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-sm font-semibold text-[#f0ead9] hover:bg-white/10"
+              className="min-h-[36px] whitespace-nowrap rounded-full border border-paper-grid bg-[#2B2620] px-3 py-1 text-xs font-semibold text-ink transition-colors hover:bg-[#352F27] sm:text-sm"
               onClick={() => setExitFeedbackOpen(true)}
             >
-              ＋ New session
+              + New session
             </button>
           ) : (
             <Link
               to="/"
-              className="whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-sm font-semibold text-[#f0ead9] hover:bg-white/10"
+              className="inline-flex min-h-[36px] items-center whitespace-nowrap rounded-full border border-paper-grid bg-[#2B2620] px-3 py-1 text-xs font-semibold text-ink transition-colors hover:bg-[#352F27] sm:text-sm"
             >
-              ＋ New session
+              + New session
             </Link>
           )}
           <Link
             to="/history"
-            className="whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-sm font-semibold text-[#f0ead9] hover:bg-white/10"
+            className="inline-flex min-h-[36px] items-center whitespace-nowrap rounded-full border border-paper-grid bg-[#2B2620] px-3 py-1 text-xs font-semibold text-ink transition-colors hover:bg-[#352F27] sm:text-sm"
           >
             My learning
           </Link>
           <button
             type="button"
-            className="whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-sm text-[#f0ead9] hover:bg-white/10"
+            className="min-h-[36px] whitespace-nowrap rounded-full border border-paper-grid bg-[#2B2620] px-3 py-1 text-xs font-medium text-ink transition-colors hover:bg-[#352F27] sm:text-sm"
             onClick={() => setDrawerOpen(true)}
           >
             Transcript
           </button>
+          <LessonControlPopover
+            subject={session.subject}
+            gradeLevel={session.gradeLevel}
+            helpLevel={session.helpLevel}
+            disabled={thinking}
+            persona={tutorPersona}
+            voice={tutorVoicePref}
+            language={lessonLanguage}
+            updateSettings={(patch) => {
+              applySession({ ...session, ...patch });
+              void api
+                .updateSession(sessionId, patch)
+                .then(applySession)
+                .catch(() => setUploadNote("Could not save the lesson settings."));
+            }}
+            onChange={(patch) => {
+              applySession({ ...session, ...patch });
+              void api
+                .updateSession(sessionId, patch)
+                .then(applySession)
+                .catch(() => setUploadNote("Could not save the lesson settings."));
+            }}
+          />
         </div>
       </header>
 
       {/* Framed chalkboard. */}
-      <div className="chalk-frame mx-5 min-h-0 flex-1">
+      <div className="chalk-frame mx-3 min-h-0 flex-1 sm:mx-5">
         <div
           className="board-green relative h-full min-h-0"
           // Board contact (drawing, panning, zooming) is engagement too —
           // capture-phase so every child tool sees it first.
           onPointerDownCapture={() => noteStudentInteraction("tapped")}
         >
-          <WhiteboardPanel sessionId={sessionId} onDrawingChange={setDrawingOnBoard} />
+          <WhiteboardPanel key={sessionId} sessionId={sessionId} onDrawingChange={setDrawingOnBoard} />
 
           {/* Sticky encouragement note — only on a hint or a correct answer. */}
           {note && (
@@ -1047,39 +1263,7 @@ export default function WorkspacePage() {
             </div>
           )}
 
-          {/* Subject pill → lesson controls (mockup top-right). Subject,
-              grade level, and help style are the explicit knobs from the old
-              setup form, now opt-in: they PATCH the live session and shape
-              the tutor's next turn. */}
-          <div className="absolute right-3 top-3 z-20">
-            <LessonControlPopover
-              subject={session.subject}
-              gradeLevel={session.gradeLevel}
-              helpLevel={session.helpLevel}
-              disabled={thinking}
-              persona={tutorPersona}
-              voice={tutorVoicePref}
-              language={lessonLanguage}
-              // Board pill edits THIS lesson (per-session memory, roadmap):
-              // persona/voice/language patch the session row and are restored
-              // verbatim next time the student reopens it.
-              updateSettings={(patch) => {
-                applySession({ ...session, ...patch });
-                void api
-                  .updateSession(sessionId, patch)
-                  .then(applySession)
-                  .catch(() => setUploadNote("Could not save the lesson settings."));
-              }}
-              onChange={(patch) => {
-                // Optimistic: the pill reflects the choice instantly.
-                applySession({ ...session, ...patch });
-                void api
-                  .updateSession(sessionId, patch)
-                  .then(applySession)
-                  .catch(() => setUploadNote("Could not save the lesson settings."));
-              }}
-            />
-          </div>
+          {/* Lesson settings moved to header bar to eliminate overlap with tldraw toolbar */}
 
           {/* Upload notice. */}
           {uploadNote && (
@@ -1107,11 +1291,13 @@ export default function WorkspacePage() {
           {ritualDone && (
             <div className="absolute left-1/2 top-3 z-30 -translate-x-1/2">
               <a
-                href={`/api/sessions/${sessionId}/export.pdf`}
+                href={`/api/sessions/${sessionId}/export.notes.html`}
+                target="_blank"
+                rel="noopener noreferrer"
                 data-testid="ritual-download"
-                className="flex items-center gap-2 rounded-full border border-amber-300/50 bg-amber-400/15 px-4 py-2 text-sm font-semibold text-amber-200 shadow-lg backdrop-blur-sm transition-colors hover:bg-amber-400/30 [touch-action:manipulation]"
+                className="flex items-center gap-2 rounded-full border border-[#F5B731]/50 bg-[#221E19]/95 px-4 py-2 text-sm font-semibold text-[#FFE066] shadow-lg backdrop-blur-sm transition-colors hover:bg-[#2B2620] [touch-action:manipulation]"
               >
-                <span aria-hidden>⬇️</span> Download your solved lesson
+                <DownloadIcon size={16} /> Download study notes
               </a>
             </div>
           )}
@@ -1125,14 +1311,14 @@ export default function WorkspacePage() {
               role="group"
               aria-label="Quiz question"
               dir="auto"
-              className="absolute inset-x-4 bottom-[76px] z-30 mx-auto max-w-2xl rounded-2xl border border-amber-300/40 bg-[#2b2924]/95 p-3 shadow-xl"
+              className="absolute inset-x-4 bottom-[82px] z-30 mx-auto max-w-2xl rounded-2xl border border-[#F5B731]/50 bg-[#221E19]/95 p-4 shadow-xl"
             >
-              <p className="mb-2 flex items-start gap-2 text-sm font-semibold text-[#f6e9c8]">
-                <span aria-hidden>🎯</span>
+              <p id="quiz-question" className="mb-3 flex items-start gap-2 text-sm font-semibold text-[#F5F2EB]">
+                <CheckCircleIcon size={16} className="mt-0.5 text-[#F5B731]" />
                 <span>{activeQuiz.question}</span>
               </p>
               {activeQuiz.choices?.length ? (
-                <div className="flex flex-wrap gap-2">
+                <div role="group" aria-labelledby="quiz-question" className="flex flex-wrap gap-2.5">
                   {activeQuiz.choices.map((choice) => (
                     <button
                       key={choice}
@@ -1143,7 +1329,7 @@ export default function WorkspacePage() {
                         setActiveQuiz(null);
                         void sendTurn(choice);
                       }}
-                      className="rounded-full border border-amber-300/40 bg-amber-400/10 px-3.5 py-2 text-sm font-semibold text-[#ffe9b0] transition-colors hover:bg-amber-400/25 disabled:opacity-50 [touch-action:manipulation]"
+                      className="quiz-choice flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#F5B731]/50 bg-[#2B2620] px-4 py-2 text-sm font-semibold text-[#FFE066] transition-colors hover:bg-[#352F27] disabled:opacity-50 [touch-action:manipulation]"
                     >
                       {choice}
                     </button>
@@ -1162,7 +1348,11 @@ export default function WorkspacePage() {
             <div className="absolute inset-x-4 bottom-3 z-20">
             <div className="answer-bar flex items-center gap-2 px-2 py-2">
               {micOrbCompact}
+              <label htmlFor="answer-input" className="sr-only">
+                Ask anything or answer the tutor
+              </label>
               <input
+                id="answer-input"
                 className="h-10 min-w-0 flex-1 bg-transparent px-2 text-sm text-chalk outline-none"
                 placeholder="Ask anything — or answer the tutor…"
                 value={typed}
@@ -1174,22 +1364,26 @@ export default function WorkspacePage() {
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && typed.trim()) {
-                    void sendTurn(typed);
+                    void sendTurn(typed, false, "text");
                     setTyped("");
                   }
                 }}
+                disabled={uploading || recapping}
+                autoComplete="off"
+                aria-describedby="answer-hint"
               />
+              <span id="answer-hint" className="sr-only">Press Enter to send</span>
               <button
                 type="button"
                 aria-label="Send answer"
-                disabled={thinking || typed.trim().length === 0}
+                disabled={uploading || recapping || typed.trim().length === 0}
                 onClick={() => {
-                  void sendTurn(typed);
+                  void sendTurn(typed, false, "text");
                   setTyped("");
                 }}
-                className="flex h-11 w-11 items-center justify-center rounded-full bg-[#f6c453] text-lg text-[#33302a] shadow disabled:opacity-50"
+                className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#F5B731] text-[#161412] shadow transition-colors [touch-action:manipulation] hover:bg-[#F7C552] disabled:opacity-45"
               >
-                ➤
+                <SendIcon size={18} />
               </button>
             </div>
           </div>
@@ -1197,13 +1391,61 @@ export default function WorkspacePage() {
         </div>
       </div>
 
-      {/* Action orb row (mockup): Voice · Type · Upload · Hint · Explain · Check · Cards · Save · Clear.
-          shrink-0: on short viewports the board shrinks instead of clipping the orbs/labels. */}
-      <div className="flex shrink-0 flex-wrap items-start justify-center gap-3 px-5 py-3 sm:gap-5">
-        <Orb label="Voice" icon="🎙" active={voice.phase === "listening"} onClick={onMicClick} />
+      {/* Gemini key & voice-mode banners inside lessons */}
+      {dialogueMode === "gemini_live" && !geminiKeyConfigured && (
+        <div className="mx-3 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F5B731]/40 bg-surface px-4 py-2 text-xs text-ink sm:mx-5">
+          <span>Gemini API key is needed for Gemini Live voice in this lesson.</span>
+          <button
+            type="button"
+            onClick={() => openGeminiKeyModal("missing")}
+            className="min-h-[30px] rounded-lg bg-[#F5B731] px-3 py-1 text-xs font-semibold text-[#0B0E14] hover:bg-[#F7C552]"
+          >
+            Enter Gemini key
+          </button>
+        </div>
+      )}
+
+      {voice.supported &&
+        voiceInteractionMode === "unset" &&
+        typeof navigator !== "undefined" &&
+        !navigator.webdriver && (
+          <div className="mx-3 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-paper-grid bg-surface px-4 py-2 text-xs text-ink sm:mx-5">
+            <span>
+              Keep the mic live continuously across turns (hands-free), or click mic each time?
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setVoiceInteractionMode("hands_free");
+                  void useSettingsStore.getState().update({ voiceMode: true }).catch(() => undefined);
+                  voice.startListening();
+                }}
+                className="min-h-[30px] rounded-lg bg-[#F5B731] px-3 py-1 text-xs font-semibold text-[#0B0E14] hover:bg-[#F7C552]"
+              >
+                Hands-free voice
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setVoiceInteractionMode("push_to_talk");
+                  void useSettingsStore.getState().update({ voiceMode: false }).catch(() => undefined);
+                  voice.stopListening();
+                }}
+                className="min-h-[30px] rounded-lg border border-paper-grid px-2.5 py-1 text-xs text-ink-soft hover:bg-white/10 hover:text-ink"
+              >
+                Click mic to talk
+              </button>
+            </div>
+          </div>
+        )}
+
+      {/* Action orb row: accessible high-contrast studio buttons + >= 12px spacing */}
+      <div className="flex shrink-0 flex-wrap items-start justify-center gap-3 px-3 py-3 sm:gap-4 sm:px-5">
+        <Orb label="Voice" icon={<MicIcon size={18} />} active={isVoiceListening} onClick={onMicClick} />
         <Orb
           label="Type"
-          icon="⌨"
+          icon={<KeyboardIcon size={18} />}
           onClick={() => {
             setDrawerOpen(true);
             window.setTimeout(() => {
@@ -1213,7 +1455,7 @@ export default function WorkspacePage() {
         />
         <Orb
           label="Upload"
-          icon="📎"
+          icon={<PaperclipIcon size={18} />}
           disabled={uploading || thinking}
           onClick={() => {
             noteStudentInteraction("tapped");
@@ -1222,31 +1464,31 @@ export default function WorkspacePage() {
         />
         <Orb
           label="Hint"
-          icon="💡"
+          icon={<LightbulbIcon size={18} />}
           disabled={thinking || (!started && !greetingDelivered)}
           onClick={() => void sendTurn("I'm stuck — give me a hint, please.")}
         />
         <Orb
           label="Explain"
-          icon="💬"
+          icon={<MessageSquareIcon size={18} />}
           disabled={thinking || (!started && !greetingDelivered)}
           onClick={() => void sendTurn("Explain this completely so I really understand it.")}
         />
         <Orb
           label="Quiz"
-          icon="✅"
+          icon={<CheckCircleIcon size={18} />}
           disabled={thinking || (!started && !greetingDelivered)}
           onClick={() => void sendTurn("Quiz me on what we just covered.")}
         />
         <Orb
           label="Cards"
-          icon="🃏"
+          icon={<LayersIcon size={18} />}
           disabled={thinking || (!started && !greetingDelivered)}
           onClick={() => void sendTurn("Please make me flashcards from this lesson.")}
         />
         <Orb
           label="Write"
-          icon="✍️"
+          icon={<PenToolIcon size={18} />}
           disabled={thinking}
           onClick={() =>
             setHandwriting(
@@ -1256,8 +1498,8 @@ export default function WorkspacePage() {
             )
           }
         />
-        <Orb label="Save" icon="⬇️" onClick={downloadLesson} />
-        <Orb label="Clear" icon="🧽" onClick={() => void clearBoard()} />
+        <Orb label="Save" icon={<DownloadIcon size={18} />} onClick={downloadLesson} />
+        <Orb label="Clear" icon={<EraserIcon size={18} />} onClick={() => void clearBoard()} />
       </div>
 
       {/* Hidden file input: images + PDFs. */}
@@ -1273,21 +1515,20 @@ export default function WorkspacePage() {
         }}
       />
 
-      {/* Tutor speech bubble (mockup bottom bar). Voice errors surface here —
-          same place the student is already looking. */}
-      <div className="shrink-0 px-5 pb-4">
-        {/* dir=auto (RTL roadmap): Arabic/Hebrew captions align correctly
-            without flipping the whole UI for LTR lessons. */}
-        <div className="speech-bubble mx-auto max-w-4xl px-4 py-2.5 text-sm" data-testid="speech-bubble" dir="auto">
-          <span className="mr-1">✨</span>
+      {/* Tutor speech bubble */}
+      <div className="shrink-0 px-3 pb-4 sm:px-5">
+        <div
+          className="speech-bubble mx-auto flex max-w-4xl items-start gap-2.5 px-4 py-3 text-sm"
+          data-testid="speech-bubble"
+          dir="auto"
+        >
+          <SparklesIcon size={16} className="mt-0.5 text-[#F5B731]" />
+          <div className="min-w-0 flex-1">
           {voice.error ? (
             <span data-testid="voice-fallback" className="text-chalk-pink">
               {voice.error}
             </span>
           ) : voice.interim ? (
-            // Listening caption (user spec §4): the tutor's last line STAYS,
-            // the live transcript joins it as a quiet prefix — the context
-            // never disappears while the student talks.
             <span>
               <span className="text-chalk-dim">{caption ? `${caption}  ·  ` : "listening · "}</span>
               <span className="text-chalk">{voice.interim}</span>
@@ -1296,6 +1537,7 @@ export default function WorkspacePage() {
             caption ??
             (thinking ? "The tutor is thinking…" : "Say hello and tell me what we're learning today!")
           )}
+          </div>
         </div>
       </div>
 
@@ -1357,35 +1599,6 @@ export default function WorkspacePage() {
           onClose={() => setHandwriting(null)}
         />
       )}
-    </div>
-  );
-}
-
-function Orb({
-  label,
-  icon,
-  active = false,
-  disabled = false,
-  onClick,
-}: {
-  label: string;
-  icon: string;
-  active?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <div className="orb">
-      <button
-        type="button"
-        aria-label={label}
-        disabled={disabled}
-        onClick={onClick}
-        className={`orb-button ${active ? (label === "Voice" ? "mic-active" : "active") : ""} ${disabled ? "opacity-50" : ""}`}
-      >
-        <span aria-hidden="true">{icon}</span>
-      </button>
-      <span className="orb-label" aria-hidden="true">{label}</span>
     </div>
   );
 }

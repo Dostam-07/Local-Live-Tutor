@@ -43,16 +43,31 @@ export async function registerTutoringRoutes(
       reply.raw.end();
     };
 
+    const abortController = new AbortController();
+    reply.raw.on("close", () => {
+      if (!reply.raw.writableEnded) {
+        abortController.abort();
+      }
+    });
+
     try {
       const result = await deps.tutoring.handleStudentMessage(
         id,
         input,
         (delta) => {
-          send("delta", { text: delta });
+          if (!reply.raw.writableEnded) send("delta", { text: delta });
         },
+        abortController.signal,
       );
+      if (abortController.signal.aborted || reply.raw.writableEnded) {
+        return reply;
+      }
+      if (result.latency) send("metrics", result.latency);
       close("done", result);
     } catch (error) {
+      if (abortController.signal.aborted || reply.raw.writableEnded) {
+        return reply;
+      }
       if (error instanceof AppError) {
         close("error", {
           error: { code: error.code, message: error.message, details: error.details },
@@ -89,6 +104,7 @@ export async function registerTutoringRoutes(
       const result = await deps.tutoring.openLesson(id, (delta) => {
         send("delta", { text: delta });
       });
+      if (result.latency) send("metrics", result.latency);
       close("done", result);
     } catch (error) {
       if (error instanceof AppError) {
@@ -141,6 +157,7 @@ export async function registerTutoringRoutes(
       const result = await deps.tutoring.recapLesson(id, (delta) => {
         send("delta", { text: delta });
       });
+      if (result.latency) send("metrics", result.latency);
       close("done", result);
     } catch (error) {
       if (error instanceof AppError) {

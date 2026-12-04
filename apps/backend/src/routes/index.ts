@@ -17,8 +17,13 @@ import type { WhiteboardRepo } from "../db/repos/whiteboard.js";
 import type { ProviderRegistry } from "../services/llm/registry.js";
 import type { TutoringService } from "../services/tutoring/tutoring.js";
 import type { FeedbackInterpreter } from "../services/tutoring/feedback.js";
+import type { LatencyRecorder } from "../services/metrics/latency.js";
+import type { RuntimeRegistry } from "../services/runtime/conversationRuntime.js";
+import type { DialogueAdapterRegistry } from "../services/dialogue/registry.js";
+import type { Db } from "../db/client.js";
 
 export type AppDeps = {
+  db: Db;
   sessions: SessionRepo;
   messages: MessageRepo;
   ops: WhiteboardRepo;
@@ -32,6 +37,9 @@ export type AppDeps = {
   registry: ProviderRegistry;
   tutoring: TutoringService;
   feedback: FeedbackInterpreter;
+  latency: LatencyRecorder;
+  runtimes: RuntimeRegistry;
+  dialogue: DialogueAdapterRegistry;
   allowFallback: () => boolean;
   /** Abandoned-session sweep grace in ms; 0 disables the sweep. */
   sweepGraceMs: () => number;
@@ -77,6 +85,10 @@ export async function registerRoutes(
   const { registerProfileRoutes } = await import("./profiles.js");
   const { registerTtsRoutes } = await import("./tts.js");
   const { registerPreferenceRoutes } = await import("./preferences.js");
+  const { registerMetricsRoutes } = await import("./metrics.js");
+  const { registerRuntimeRoutes } = await import("./runtime.js");
+  const { registerDialogueRoutes } = await import("./dialogue.js");
+  const { registerEvalRoutes } = await import("./eval.js");
 
   await registerSessionRoutes(app, deps);
   await registerProblemRoutes(app, deps);
@@ -88,4 +100,8 @@ export async function registerRoutes(
   await registerProfileRoutes(app, deps);
   await registerTtsRoutes(app, deps);
   await registerPreferenceRoutes(app, deps);
+  await registerMetricsRoutes(app, deps);
+  await registerRuntimeRoutes(app, deps);
+  await registerDialogueRoutes(app, deps);
+  await registerEvalRoutes(app, deps);
 }

@@ -53,14 +53,17 @@ export class OllamaProvider implements LLMProvider {
     };
 
     let response: Response;
+    const timeout = AbortSignal.timeout(300_000);
+    const signal = request.signal ? AbortSignal.any([timeout, request.signal]) : timeout;
     try {
       response = await fetch(`${this.baseUrl}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(300_000),
+        signal,
       });
-    } catch {
+    } catch (error) {
+      if (request.signal?.aborted) throw error;
       throw Errors.ollamaUnreachable(this.baseUrl);
     }
 
@@ -101,6 +104,8 @@ export class OllamaProvider implements LLMProvider {
     };
 
     let response: Response;
+    const timeout = AbortSignal.timeout(600_000);
+    const signal = request.signal ? AbortSignal.any([timeout, request.signal]) : timeout;
     try {
       response = await fetch(`${this.baseUrl}/api/chat`, {
         method: "POST",
@@ -108,9 +113,10 @@ export class OllamaProvider implements LLMProvider {
         body: JSON.stringify(body),
         // Local models generating structured JSON can take minutes on CPU —
         // a hard total timeout here would abort healthy generations.
-        signal: AbortSignal.timeout(600_000),
+        signal,
       });
     } catch (error) {
+      if (request.signal?.aborted) throw error;
       if (error instanceof Error && error.name === "TimeoutError") {
         throw Errors.internal(
           `The local model "${this.modelName}" did not respond in time. Try a smaller model in Settings.`,
@@ -129,6 +135,10 @@ export class OllamaProvider implements LLMProvider {
     const decoder = new TextDecoder();
     let buffer = "";
     while (true) {
+      if (request.signal?.aborted) {
+        await reader.cancel().catch(() => undefined);
+        throw new DOMException("Aborted", "AbortError");
+      }
       const { done, value } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
@@ -174,14 +184,17 @@ export class OllamaProvider implements LLMProvider {
     };
 
     let response: Response;
+    const timeout = AbortSignal.timeout(300_000);
+    const signal = request.signal ? AbortSignal.any([timeout, request.signal]) : timeout;
     try {
       response = await fetch(`${this.baseUrl}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(300_000),
+        signal,
       });
-    } catch {
+    } catch (error) {
+      if (request.signal?.aborted) throw error;
       throw Errors.ollamaUnreachable(this.baseUrl);
     }
     if (response.status === 404) throw Errors.modelMissing(this.modelName);

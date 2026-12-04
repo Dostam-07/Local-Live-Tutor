@@ -13,12 +13,15 @@ import type { TutorVoicePref } from "./tutorVoice";
 import { resolveTutorVoice, sttLangTag } from "./lessonLanguage";
 import { toSpeechChunks } from "./speechText";
 import { speakViaPiper } from "./offlineVoice";
+import { StreamingAudioPlayer } from "./streamingAudioPlayer";
 
 export class SpeechQueue {
   private items: string[] = [];
   private speaking = false;
   private stopped = false;
   private activeCount = 0;
+  private streamingDisabled = false;
+  private readonly streamPlayer: StreamingAudioPlayer;
 
   constructor(
     private readonly opts: {
@@ -26,7 +29,14 @@ export class SpeechQueue {
       voicePref: TutorVoicePref;
       onSpeakingChange: (speaking: boolean) => void;
     },
-  ) {}
+  ) {
+    this.streamPlayer = new StreamingAudioPlayer((playing) => {
+      if (playing && !this.speaking) {
+        this.speaking = true;
+        this.opts.onSpeakingChange(true);
+      }
+    });
+  }
 
   /** Enqueue more sentences; starts speaking immediately if idle. */
   enqueue(sentences: string[]): void {
@@ -46,6 +56,7 @@ export class SpeechQueue {
   stop(): void {
     this.stopped = true;
     this.items = [];
+    this.streamPlayer.stop();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -77,6 +88,23 @@ export class SpeechQueue {
     }
     // Small inter-chunk pause: the natural "breath" between steps.
     const pauseMs = 220;
+    // Phase 5: prefer streaming local/cloud TTS via /api/tts/stream when available.
+    if (!this.streamingDisabled && typeof window !== "undefined" && "AudioContext" in window) {
+      const chunk = next;
+      const lang = this.opts.language === "auto" ? "en" : this.opts.language;
+      this.activeCount += 1;
+      void this.streamPlayer.streamFromBackend(chunk, lang).then((served) => {
+        this.activeCount -= 1;
+        if (this.stopped) return;
+        if (served) {
+          window.setTimeout(() => this.drain(), pauseMs);
+          return;
+        }
+        this.streamingDisabled = true;
+        this.speakBrowser(this.makeBrowserUtterance(chunk));
+      });
+      return;
+    }
     // Offline-voice fallback (roadmap): no native browser voice for this
     // language → the local Piper server voices the chunk instead. Resolves
     // false when Piper can't serve it (not configured / no model / down) and

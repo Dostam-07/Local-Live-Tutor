@@ -39,9 +39,15 @@ export function WhiteboardPanel({
   const loadSession = useWhiteboardStore((s) => s.loadSession);
   const flush = useWhiteboardStore((s) => s.flush);
 
-  // Load persisted ops for this session.
+  // Load persisted ops for this session cleanly (resetting stale board first).
   useEffect(() => {
+    appliedIdsRef.current.clear();
+    useWhiteboardStore.getState().reset();
     void loadSession(sessionId);
+    return () => {
+      appliedIdsRef.current.clear();
+      useWhiteboardStore.getState().reset();
+    };
   }, [sessionId, loadSession]);
 
   // Apply server ops the editor has not yet rendered.
@@ -164,7 +170,7 @@ export function WhiteboardPanel({
 
   return (
     <div className="relative h-full min-h-0" data-testid="chalkboard-surface">
-      <Tldraw onMount={handleMount} hideUi />
+      <Tldraw key={sessionId} onMount={handleMount} hideUi />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 top-0 z-10">
         {/* Chalk toolbar (top-left overlay, tldraw UI hidden). */}
         <div className="pointer-events-auto absolute left-3 top-3 flex items-center gap-1 rounded-full border border-white/15 bg-black/35 px-2 py-1 backdrop-blur-sm">

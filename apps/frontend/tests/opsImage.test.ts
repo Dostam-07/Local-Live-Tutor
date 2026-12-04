@@ -102,7 +102,7 @@ describe("image ops in the chalk flow (user spec)", () => {
     expect(shapes.size).toBe(0);
   });
 
-  it("chalks a source credit line when the payload carries one (spec §11)", async () => {
+  it("keeps attribution out of the board (no tiny credit mark)", async () => {
     const { editor, shapes } = makeFakeEditor();
     const op = {
       id: "op-img3",
@@ -120,12 +120,11 @@ describe("image ops in the chalk flow (user spec)", () => {
       createdAt: new Date().toISOString(),
     };
     const created = applyOpToEditor(editor as never, op as never, { width: 800, height: 600 });
+    // Image + written caption only; the source credit stays in the exported
+    // notes footer, never as a small mark on the board (user spec).
+    expect(created.length).toBe(2);
     const texts = [...shapes.values()].filter((s) => s.type === "text");
-    const creditShape = texts.find((s) => String((s.props?.richText as never) ?? "").includes("Wikimedia"));
-    // richText is a structured tip tap doc — check via the created list
-    // length instead (image + caption + credit = 3 shapes).
-    expect(created.length).toBe(3);
-    expect(creditShape ?? texts[1]).toBeTruthy();
+    expect(texts.some((s) => JSON.stringify(s.props?.richText ?? "").includes("Wikimedia"))).toBe(false);
   });
 
   it("draws a focus annotation ring for a valid relative focus rect (spec §8)", async () => {

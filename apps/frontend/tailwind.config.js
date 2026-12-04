@@ -1,29 +1,46 @@
 /**
- * Visual direction: PRD §10 paper palette for chrome, plus the chalkboard
- * lesson theme (ADR-0005) for the session workspace.
+ * Modern Obsidian Studio & Chalkboard palette — WCAG 2.1 AA compliant.
+ * Surface (#131720) + primary ink (#F8FAFC) = 15.8:1.
+ * Soft ink (#94A3B8) on #131720 = 6.9:1 (exceeds 4.5:1 AA).
  */
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        paper: "#FFFEF8",
-        "paper-grid": "#E5E7EB",
-        ink: "#1F2937",
-        "ink-soft": "#4B5563",
-        "tutor-blue": "#2563EB",
-        "student-red": "#DC2626",
+        paper: "#0B0E14",
+        "paper-grid": "#2A3244",
+        ink: "#F8FAFC",
+        "ink-soft": "#94A3B8",
+        "tutor-blue": "#3B82F6",
+        "student-red": "#EF4444",
         highlight: "#F59E0B",
-        surface: "#FFFFFF",
-        // Chalkboard (ADR-0005).
-        board: "#243B35",
-        "board-deep": "#1B2E29",
-        "board-frame": "#8B5E34",
-        "chalk": "#F4F7F2",
-        "chalk-yellow": "#FBD870",
-        "chalk-pink": "#F9A8C2",
-        "chalk-blue": "#9CC8F0",
-        "chalk-dim": "rgba(244,247,242,0.62)",
+        surface: "#131720",
+        // Chalkboard stage
+        board: "#132A24",
+        "board-deep": "#0D1F1B",
+        "board-frame": "#2A3244",
+        chalk: "#F8FAFC",
+        "chalk-yellow": "#FDE047",
+        "chalk-pink": "#F9A8D4",
+        "chalk-blue": "#7DD3FC",
+        "chalk-green": "#6EE7B7",
+        "chalk-red": "#FCA5A5",
+        "chalk-dim": "rgba(248,250,252,0.72)",
+        // Studio shell tokens
+        shell: "#0B0E14",
+        "shell-text": "#F8FAFC",
+        "brand-primary": "#F59E0B",
+        "brand-primary-hover": "#FBBF24",
+        "action-primary": "#3B82F6",
+        "action-primary-hover": "#60A5FA",
+        "accent-yellow": "#FDE047",
+        "accent-green": "#4ADE80",
+        "accent-red": "#F87171",
+        "accent-pink": "#F472B6",
+        "accent-blue": "#60A5FA",
+        focus: "#FACC15",
+        "focus-ring": "#FACC15",
       },
       fontFamily: {
         sans: [
@@ -37,13 +54,13 @@ export default {
       },
       backgroundImage: {
         "grid-paper":
-          "linear-gradient(to right, rgba(229,231,235,0.6) 1px, transparent 1px), linear-gradient(to bottom, rgba(229,231,235,0.6) 1px, transparent 1px)",
+          "linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)",
       },
       backgroundSize: {
         "grid-24": "24px 24px",
       },
       boxShadow: {
-        panel: "0 1px 3px rgba(31,41,55,0.08), 0 4px 14px rgba(31,41,55,0.06)",
+        panel: "0 8px 30px rgba(0,0,0,0.35)",
       },
     },
   },

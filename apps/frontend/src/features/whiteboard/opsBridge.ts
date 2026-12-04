@@ -125,6 +125,30 @@ const layoutCursors = new WeakMap<Editor, number>();
 void BOTTOM_FRACTION; // kept for the clear_region ritual geometry
 /** Created chalk ids (oldest first) per editor, in board order. */
 const chalkQueue = new WeakMap<Editor, TLShapeId[]>();
+/** Stable board objectId -> tldraw TLShapeId map (Phase 3). */
+const objectShapeMap = new WeakMap<Editor, Map<string, TLShapeId>>();
+
+function getObjectMap(editor: Editor): Map<string, TLShapeId> {
+  let map = objectShapeMap.get(editor);
+  if (!map) {
+    map = new Map<string, TLShapeId>();
+    objectShapeMap.set(editor, map);
+  }
+  return map;
+}
+
+function registerObjectShape(
+  editor: Editor,
+  op: WhiteboardOperation,
+  shapeId: TLShapeId,
+): void {
+  const objId =
+    op.objectId ??
+    (typeof op.payload.objectId === "string" ? op.payload.objectId : undefined);
+  if (objId) {
+    getObjectMap(editor).set(objId, shapeId);
+  }
+}
 
 function estimateChalkHeight(text: string, w: number): number {
   let lines = 0;
@@ -419,7 +443,10 @@ export function applyOpToEditor(
   const color = payloadColor(props, op.actor);
   const created: TLShape[] = [];
 
-  const push = (shape: TLShape) => created.push(shape);
+  const push = (shape: TLShape) => {
+    registerObjectShape(editor, op, shape.id);
+    created.push(shape);
+  };
 
   switch (op.type) {
     case "write": {
@@ -498,24 +525,28 @@ export function applyOpToEditor(
       break;
     }
     case "highlight": {
-      // Semantic highlight: circle the text shape that best matches the target.
-      const target = String(props.target ?? "").toLowerCase();
-      const candidates = Array.from(editor.getCurrentPageShapeIds())
-        .map((id) => editor.getShape(id))
-        .filter((shape): shape is TLShape => Boolean(shape));
-      const match = candidates
-        .filter((s) => s.type === "text")
-        .map((s) => {
-          const richText = (s.props as { richText?: { type: string } }).richText;
-          const content = JSON.stringify(richText ?? {}).toLowerCase();
-          return { s, index: content.indexOf(target) };
-        })
-        .filter((entry) => entry.index >= 0)
-        .sort((a, b) => a.index - b.index)[0];
-      const bounds =
-        match?.s
+      // Phase 3: prefer targetObjectId; fall back to substring match for legacy ops.
+      const targetObjId = typeof props.targetObjectId === "string" ? props.targetObjectId : undefined;
+      const mappedId = targetObjId ? getObjectMap(editor).get(targetObjId) : undefined;
+      let bounds = mappedId ? editor.getShapePageBounds(mappedId) : undefined;
+      if (!bounds) {
+        const target = String(props.target ?? "").toLowerCase();
+        const candidates = Array.from(editor.getCurrentPageShapeIds())
+          .map((id) => editor.getShape(id))
+          .filter((shape): shape is TLShape => Boolean(shape));
+        const match = candidates
+          .filter((s) => s.type === "text")
+          .map((s) => {
+            const richText = (s.props as { richText?: { type: string } }).richText;
+            const content = JSON.stringify(richText ?? {}).toLowerCase();
+            return { s, index: target ? content.indexOf(target) : -1 };
+          })
+          .filter((entry) => entry.index >= 0)
+          .sort((a, b) => a.index - b.index)[0];
+        bounds = match?.s
           ? editor.getShapePageBounds(match.s.id)
           : editor.getCurrentPageBounds();
+      }
       if (!bounds) break;
       const id = newId();
       editor.createShapes([
@@ -543,10 +574,13 @@ export function applyOpToEditor(
       break;
     }
     case "circle": {
-      const cx = scale(Number(props.cx ?? 500), size);
-      const cy = scale(Number(props.cy ?? 500), size);
-      const rx = Math.max(8, scale(Number(props.rx ?? 60), size));
-      const ry = Math.max(8, scale(Number(props.ry ?? 60), size));
+      const targetObjId = typeof props.targetObjectId === "string" ? props.targetObjectId : undefined;
+      const mappedId = targetObjId ? getObjectMap(editor).get(targetObjId) : undefined;
+      const targetBounds = mappedId ? editor.getShapePageBounds(mappedId) : undefined;
+      const cx = targetBounds ? targetBounds.x + targetBounds.w / 2 : scale(Number(props.cx ?? 500), size);
+      const cy = targetBounds ? targetBounds.y + targetBounds.h / 2 : scale(Number(props.cy ?? 500), size);
+      const rx = targetBounds ? Math.max(12, targetBounds.w / 2 + 8) : Math.max(8, scale(Number(props.rx ?? 60), size));
+      const ry = targetBounds ? Math.max(12, targetBounds.h / 2 + 6) : Math.max(8, scale(Number(props.ry ?? 60), size));
       const id = newId();
       editor.createShapes([
         {
@@ -575,8 +609,15 @@ export function applyOpToEditor(
     }
     case "underline":
     case "line": {
-      const from = scalePair((props.from as [number, number]) ?? [0, 0], size);
-      const to = scalePair((props.to as [number, number]) ?? [100, 100], size);
+      const targetObjId = typeof props.targetObjectId === "string" ? props.targetObjectId : undefined;
+      const mappedId = targetObjId ? getObjectMap(editor).get(targetObjId) : undefined;
+      const targetBounds = mappedId ? editor.getShapePageBounds(mappedId) : undefined;
+      const from = targetBounds
+        ? { x: targetBounds.x, y: targetBounds.y + targetBounds.h + 4 }
+        : scalePair((props.from as [number, number]) ?? [0, 0], size);
+      const to = targetBounds
+        ? { x: targetBounds.x + targetBounds.w, y: targetBounds.y + targetBounds.h + 4 }
+        : scalePair((props.to as [number, number]) ?? [100, 100], size);
       const id = newId();
       editor.createShapes([
         {
@@ -612,13 +653,26 @@ export function applyOpToEditor(
       break;
     }
     case "arrow": {
-      const from = scalePair((props.from as [number, number]) ?? [0, 0], size);
-      const to = scalePair((props.to as [number, number]) ?? [100, 100], size);
-      // Slide the whole arrow down to a free row (never over existing chalk).
-      const freeY = nudgeRow(editor, Math.min(from.x, to.x), Math.min(from.y, to.y), size);
-      const dy = freeY - Math.min(from.y, to.y);
-      from.y += dy;
-      to.y += dy;
+      const fromObjId = typeof props.fromObjectId === "string" ? props.fromObjectId : undefined;
+      const toObjId = typeof props.toObjectId === "string" ? props.toObjectId : undefined;
+      const fromShapeId = fromObjId ? getObjectMap(editor).get(fromObjId) : undefined;
+      const toShapeId = toObjId ? getObjectMap(editor).get(toObjId) : undefined;
+      const fromBounds = fromShapeId ? editor.getShapePageBounds(fromShapeId) : undefined;
+      const toBounds = toShapeId ? editor.getShapePageBounds(toShapeId) : undefined;
+
+      const from = fromBounds
+        ? { x: fromBounds.x + fromBounds.w / 2, y: fromBounds.y + fromBounds.h }
+        : scalePair((props.from as [number, number]) ?? [0, 0], size);
+      const to = toBounds
+        ? { x: toBounds.x + toBounds.w / 2, y: toBounds.y }
+        : scalePair((props.to as [number, number]) ?? [100, 100], size);
+      if (!fromBounds && !toBounds) {
+        // Slide coordinate-only arrows to a free row (never over existing chalk).
+        const freeY = nudgeRow(editor, Math.min(from.x, to.x), Math.min(from.y, to.y), size);
+        const dy = freeY - Math.min(from.y, to.y);
+        from.y += dy;
+        to.y += dy;
+      }
       const label = typeof props.label === "string" ? props.label : undefined;
       const id = newId();
       editor.createShapes([
@@ -697,6 +751,44 @@ export function applyOpToEditor(
       if (region !== "student") {
         layoutCursors.delete(editor);
         chalkQueue.set(editor, []);
+        if (region === "all") getObjectMap(editor).clear();
+      }
+      break;
+    }
+    case "update_object": {
+      const targetId = typeof props.targetObjectId === "string" ? props.targetObjectId : undefined;
+      const shapeId = targetId ? getObjectMap(editor).get(targetId) : undefined;
+      if (!shapeId) break;
+      const existing = editor.getShape(shapeId);
+      if (!existing) break;
+      if (existing.type === "text") {
+        const nextText =
+          typeof props.text === "string"
+            ? props.text
+            : typeof props.latex === "string"
+              ? props.latex
+              : undefined;
+        if (nextText) {
+          editor.updateShapes([
+            {
+              id: shapeId,
+              type: "text",
+              props: { richText: toRichText(nextText) },
+            },
+          ]);
+        }
+      } else if (existing.type === "image" && props.focus) {
+        drawFocusRing(editor, shapeId, props.focus);
+      }
+      break;
+    }
+    case "delete_object": {
+      const targetId = typeof props.targetObjectId === "string" ? props.targetObjectId : undefined;
+      const map = getObjectMap(editor);
+      const shapeId = targetId ? map.get(targetId) : undefined;
+      if (shapeId) {
+        editor.deleteShapes([shapeId]);
+        map.delete(targetId!);
       }
       break;
     }
@@ -819,36 +911,9 @@ export function applyOpToEditor(
           created.push(caption);
         }
       }
-      // Spec §11: source credit where required — chalked small under the
-      // caption so students see where the visual came from.
-      const credit = typeof props.credit === "string" ? props.credit : "";
-      if (credit) {
-        const creditId = newId();
-        const credY = layoutCursors.get(editor) ?? placeY;
-        editor.createShapes([
-          {
-            id: creditId,
-            type: "text",
-            x,
-            y: credY,
-            props: {
-              richText: toRichText(`— ${credit.slice(0, 140)}`),
-              color: "light-blue" as never,
-              autoSize: false,
-              w: colW,
-              scale: CHALK_SCALE * 0.8,
-              ...(boardIsRtl() ? { horizontalAlign: "end" as const } : {}),
-            },
-          },
-        ]);
-        const creditShape = editor.getShape(creditId);
-        if (creditShape) {
-          const cb = editor.getShapePageBounds(creditId);
-          if (cb) advanceCursor(editor, cb.y + cb.h + 8);
-          enqueueChalk(editor, creditId);
-          created.push(creditShape);
-        }
-      }
+      // Attribution stays in the exported notes footer. On the board it was a
+      // tiny, hard-to-read mark (user spec: do not show it) — the written
+      // caption above the picture is the only text students see.
       break;
     }
     case "draw": {

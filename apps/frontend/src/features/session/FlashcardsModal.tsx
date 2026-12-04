@@ -30,6 +30,8 @@ export function FlashcardsModal({
   const [masteredFronts, setMasteredFronts] = useState<Set<string>>(new Set());
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
+  const focusTrapRef = useRef<HTMLDivElement>(null);
+  const previousActiveElement = useRef<HTMLElement | null>(null);
 
   const deck: CardState[] = (cards ?? []).map((c) => ({
     ...c,
@@ -114,6 +116,43 @@ export function FlashcardsModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [cards, onClose, stopListening]);
 
+  // Focus trap for modal
+  useEffect(() => {
+    previousActiveElement.current = document.activeElement as HTMLElement | null;
+
+    const focusableElements = focusTrapRef.current?.querySelectorAll(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    );
+    if (!focusableElements || focusableElements.length === 0) return;
+
+    const firstFocusable = focusableElements[0] as HTMLElement;
+    const lastFocusable = focusableElements[focusableElements.length - 1] as HTMLElement;
+
+    const handleTab = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+
+      if (e.shiftKey) {
+        if (document.activeElement === firstFocusable) {
+          e.preventDefault();
+          lastFocusable?.focus();
+        }
+      } else {
+        if (document.activeElement === lastFocusable) {
+          e.preventDefault();
+          firstFocusable?.focus();
+        }
+      }
+    };
+
+    document.addEventListener("keydown", handleTab);
+    firstFocusable?.focus();
+
+    return () => {
+      document.removeEventListener("keydown", handleTab);
+      previousActiveElement.current?.focus();
+    };
+  }, [cards]);
+
   useEffect(() => () => stopListening(), [stopListening]);
 
   if (!cards || cards.length === 0) return null;
@@ -152,15 +191,20 @@ export function FlashcardsModal({
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       role="dialog"
+      aria-modal="true"
       aria-label="Flashcards"
       onClick={() => {
         stopListening();
         onClose();
       }}
     >
-      <div className="w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={focusTrapRef}
+        className="w-full max-w-md"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Explicit close (user spec): every floating surface needs one. */}
-        <div className="mb-1 flex justify-end">
+        <div className="mb-2 flex justify-end">
           <button
             type="button"
             aria-label="Close flashcards"
@@ -168,106 +212,115 @@ export function FlashcardsModal({
               stopListening();
               onClose();
             }}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-sm text-chalk hover:bg-white/15 [touch-action:manipulation]"
+            className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-paper-grid bg-surface text-sm text-ink hover:bg-[#352F27] [touch-action:manipulation]"
           >
             ✕
           </button>
         </div>
         <div
-          className="flex min-h-56 cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border border-white/15 bg-board-deep p-6 text-center shadow-panel transition-transform"
-          onClick={() => setFlipped((f) => !f)}
-          role="button"
-          aria-label={flipped ? "Show question" : "Reveal answer"}
-        >
-          {flipped ? (
-            <>
-              <p className="text-xs uppercase tracking-wide text-chalk-dim">Answer</p>
-              <p className="chalk-font chalk-text text-lg">{card.back}</p>
-            </>
-          ) : (
-            <>
-              <p className="text-xs uppercase tracking-wide text-chalk-dim">
-                Card {index + 1} of {deck.length}
-                {card.mastered ? " · ✅ mastered" : ""} — click to flip
-              </p>
-              <p className="chalk-font chalk-text text-lg">{card.front}</p>
-            </>
-          )}
-        </div>
-
-        {/* Voice answer strip (ADR-0007): speak it, then self-mark. */}
-        <div className="mt-3 flex items-center justify-center gap-2 text-sm">
-          <button
-            type="button"
-            className={`rounded-full border px-3 py-1.5 ${listening ? "border-red-400 bg-red-500/20 text-red-200 mic-active" : "border-white/15 text-[#f0ead9]"}`}
-            onClick={() => (listening ? stopListening() : startListening())}
-            title="Say your answer out loud"
+            className="flex min-h-56 cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border border-white/15 bg-board-deep p-6 text-center shadow-panel transition-transform"
+            onClick={() => setFlipped((f) => !f)}
+            role="button"
+            tabIndex={0}
+            aria-label={flipped ? "Show question" : "Reveal answer"}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setFlipped((f) => !f);
+              }
+            }}
           >
-            {listening ? "🎙 Listening…" : "🎙 Speak it"}
-          </button>
-          {spoken && <span className="max-w-52 truncate text-chalk-dim">“{spoken}”</span>}
-        </div>
-        {voiceNote && (
-          <p data-testid="cards-voice-fallback" className="mt-2 text-center text-xs text-chalk-pink">
-            {voiceNote}
-          </p>
-        )}
+            {flipped ? (
+              <>
+                <p className="text-xs uppercase tracking-wide text-chalk-dim">Answer</p>
+                <p className="chalk-font chalk-text text-lg">{card.back}</p>
+              </>
+            ) : (
+              <>
+                <p className="text-xs uppercase tracking-wide text-chalk-dim">
+                  Card {index + 1} of {deck.length}
+                  {card.mastered ? " · ✅ mastered" : ""} — click to flip
+                </p>
+                <p className="chalk-font chalk-text text-lg">{card.front}</p>
+              </>
+            )}
+          </div>
 
-        {flipped && (
+          {/* Voice answer strip (ADR-0007): speak it, then self-mark. */}
           <div className="mt-3 flex items-center justify-center gap-2 text-sm">
             <button
               type="button"
-              className="rounded-full bg-emerald-500/20 px-4 py-1.5 font-semibold text-emerald-200"
-              onClick={markKnown}
+              className={`rounded-full border px-3 py-1.5 ${
+                listening ? "border-red-400 bg-red-500/20 text-red-200 mic-active" : "border-white/15 text-[#f0ead9]"
+              }`}
+              onClick={() => (listening ? stopListening() : startListening())}
+              title="Say your answer out loud"
             >
-              ✅ I knew it
+              {listening ? "🎙 Listening…" : "🎙 Speak it"}
             </button>
+            {spoken && <span className="max-w-52 truncate text-chalk-dim">"{spoken}"</span>}
+          </div>
+          {voiceNote && (
+            <p data-testid="cards-voice-fallback" className="mt-2 text-center text-xs text-chalk-pink">
+              {voiceNote}
+            </p>
+          )}
+
+          {flipped && (
+            <div className="mt-3 flex items-center justify-center gap-2 text-sm">
+              <button
+                type="button"
+                className="rounded-full bg-emerald-500/20 px-4 py-1.5 font-semibold text-emerald-200"
+                onClick={markKnown}
+              >
+                ✅ I knew it
+              </button>
+              <button
+                type="button"
+                className="rounded-full border border-white/15 px-4 py-1.5 text-[#f0ead9]"
+                onClick={markUnsure}
+              >
+                🔄 Show me again
+              </button>
+            </div>
+          )}
+
+          <div className="mt-3 flex items-center justify-between text-sm">
             <button
               type="button"
-              className="rounded-full border border-white/15 px-4 py-1.5 text-[#f0ead9]"
-              onClick={markUnsure}
+              className="rounded-full border border-white/15 px-3 py-1.5 text-[#f0ead9] disabled:opacity-40"
+              disabled={index === 0}
+              onClick={() => {
+                setIndex((i) => Math.max(i - 1, 0));
+                setFlipped(false);
+                setSpoken(null);
+              }}
             >
-              🔄 Show me again
+              ← Prev
+            </button>
+            <span className="text-chalk-dim">
+              {masteredFronts.size > 0
+                ? `✅ ${masteredFronts.size} mastered this round · `
+                : ""}Space flips · arrows move
+            </span>
+            <button
+              type="button"
+              className="rounded-full border border-white/15 px-3 py-1.5 text-[#f0ead9] disabled:opacity-40"
+              disabled={index === deck.length - 1}
+              onClick={() => {
+                setIndex((i) => Math.min(i + 1, deck.length - 1));
+                setFlipped(false);
+                setSpoken(null);
+              }}
+            >
+              Next →
             </button>
           </div>
-        )}
-
-        <div className="mt-3 flex items-center justify-between text-sm">
-          <button
-            type="button"
-            className="rounded-full border border-white/15 px-3 py-1.5 text-[#f0ead9] disabled:opacity-40"
-            disabled={index === 0}
-            onClick={() => {
-              setIndex((i) => Math.max(i - 1, 0));
-              setFlipped(false);
-              setSpoken(null);
-            }}
-          >
-            ← Prev
-          </button>
-          <span className="text-chalk-dim">
-            {masteredFronts.size > 0
-              ? `✅ ${masteredFronts.size} mastered this round · `
-              : ""}Space flips · arrows move
-          </span>
-          <button
-            type="button"
-            className="rounded-full border border-white/15 px-3 py-1.5 text-[#f0ead9] disabled:opacity-40"
-            disabled={index === deck.length - 1}
-            onClick={() => {
-              setIndex((i) => Math.min(i + 1, deck.length - 1));
-              setFlipped(false);
-              setSpoken(null);
-            }}
-          >
-            Next →
-          </button>
-        </div>
-        {index === deck.length - 1 && flipped && (
-          <p className="mt-3 text-center text-sm text-amber-300">
-            🎉 Deck complete — {masteredFronts.size > 0 ? `${masteredFronts.size} mastered! ` : ""}Nice work! +5 XP
-          </p>
-        )}
+          {index === deck.length - 1 && flipped && (
+            <p className="mt-3 text-center text-sm text-amber-300">
+              Deck complete — {masteredFronts.size > 0 ? `${masteredFronts.size} mastered! ` : ""}Nice work! +5 XP
+            </p>
+          )}
       </div>
     </div>
   );

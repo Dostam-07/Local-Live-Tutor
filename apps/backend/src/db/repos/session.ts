@@ -38,6 +38,11 @@ function rowToSession(row: SessionRow): Session {
     persona: (row.persona ?? undefined) as Session["persona"],
     voice: (row.voice ?? undefined) as Session["voice"],
     language: (row.language ?? undefined) as Session["language"],
+    // Legacy rows: an explicit language was a pin; no language means auto.
+    languageAuto:
+      row.languageAuto === null || row.languageAuto === undefined
+        ? !row.language
+        : Boolean(row.languageAuto),
     profileId: row.profileId ?? undefined,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -75,6 +80,8 @@ export class SessionRepo {
       persona?: Session["persona"];
       voice?: Session["voice"];
       language?: Session["language"];
+      /** True (default for no language): follow the student's language. */
+      languageAuto?: boolean;
       /** Owning student profile (roadmap). */
       profileId?: string;
     },
@@ -95,6 +102,7 @@ export class SessionRepo {
       persona: input.persona ?? null,
       voice: input.voice ?? null,
       language: input.language ?? null,
+      languageAuto: (input.languageAuto ?? !input.language) ? 1 : 0,
       profileId: input.profileId ?? null,
       provider: input.provider,
       model: input.model,
@@ -128,6 +136,15 @@ export class SessionRepo {
   update(id: string, patch: UpdateSessionInput): Session | undefined {
     const existing = this.getById(id);
     if (!existing) return undefined;
+    // An explicit language choice pins the lesson (auto=false); auto-detection
+    // updates keep languageAuto=true so the tutor keeps following the student.
+    const languageAuto =
+      patch.languageAuto !== undefined
+        ? patch.languageAuto
+        : patch.language !== undefined
+          ? false
+          : (existing.languageAuto ?? !existing.language);
+    const language = patch.language ?? (existing.language ?? null);
     const next: SessionRow = {
       ...existing,
       title: patch.title !== undefined ? patch.title : (existing.title ?? null),
@@ -178,7 +195,8 @@ export class SessionRepo {
         gradeLevel: next.gradeLevel,
         persona: next.persona,
         voice: next.voice,
-        language: next.language,
+        language,
+        languageAuto: languageAuto ? 1 : 0,
         xp: next.xp,
         quizCorrect: next.quizCorrect,
         quizAsked: next.quizAsked,

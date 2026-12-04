@@ -4,6 +4,9 @@
  */
 import type {
   AppSettings,
+  BoardRevisionRecord,
+  BoardSnapshot,
+  BoardTransactionAck,
   CreateProfileInput,
   ExtractionResult,
   HandwritingFeedback,
@@ -12,6 +15,8 @@ import type {
   Profile,
   Session,
   StudyStats,
+  TurnLatencyMetrics,
+  LatencyMetricsSummary,
   UpdateProfileInput,
   WhiteboardOperation,
   EngagementSummary,
@@ -36,6 +41,19 @@ export type ParentSummary = {
   stats: StudyStats;
   dueCards: number;
   engagement: EngagementSummary;
+};
+
+export type UploadedDocument = {
+  id: string;
+  sessionId: string;
+  sessionTitle: string;
+  subject: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  previewText: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export class ApiError extends Error {
@@ -75,6 +93,13 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
 export const api = {
   // Health & providers
   health: () => request<{ ok: boolean }>("GET", "/api/health"),
+  dialogueHealth: () =>
+    request<{
+      activeMode: string;
+      providers: Record<string, { available: boolean; model?: string; detail?: string }>;
+    }>("GET", "/api/dialogue/health"),
+  getLatencyMetrics: (limit = 20) =>
+    request<LatencyMetricsSummary>("GET", `/api/metrics/latency?limit=${limit}`),
   providerHealth: () =>
     request<{
       primary: { provider: string; available: boolean; detail?: string; models?: { name: string }[] };
@@ -92,6 +117,11 @@ export const api = {
   getSettings: () => request<AppSettings>("GET", "/api/settings"),
   updateSettings: (patch: Partial<AppSettings>) =>
     request<AppSettings>("PATCH", "/api/settings", patch),
+  saveProviderKeys: (keys: {
+    geminiApiKey?: string;
+    nvidiaApiKey?: string;
+    openRouterApiKey?: string;
+  }) => request<{ settings: AppSettings }>("POST", "/api/providers/keys", keys),
 
   // Profiles (roadmap: multi-student local profiles)
   listProfiles: () =>
@@ -162,6 +192,8 @@ export const api = {
       { imageDataUrl },
     ),
   // Documents (ADR-0006): photo or PDF study material.
+  listDocuments: () =>
+    request<{ documents: UploadedDocument[] }>("GET", "/api/documents"),
   uploadDocument: (id: string, dataUrl: string) =>
     request<{ session: Session; text: string; kind: "image" | "pdf" }>(
       "POST",
@@ -218,12 +250,45 @@ export const api = {
   // Messages & board
   listMessages: (id: string) => request<Message[]>("GET", `/api/sessions/${id}/messages`),
   getWhiteboard: (id: string) =>
-    request<{ operations: WhiteboardOperation[] }>("GET", `/api/sessions/${id}/whiteboard`),
-  pushStudentOps: (id: string, operations: { type: string; payload: Record<string, unknown> }[]) =>
-    request<{ operations: WhiteboardOperation[] }>(
+    request<{ operations: WhiteboardOperation[]; revision?: number; snapshot?: BoardSnapshot }>(
+      "GET",
+      `/api/sessions/${id}/whiteboard`,
+    ),
+  getWhiteboardRevisions: (id: string) =>
+    request<{ currentRevision: number; revisions: BoardRevisionRecord[] }>(
+      "GET",
+      `/api/sessions/${id}/whiteboard/revisions`,
+    ),
+  applyWhiteboardTransaction: (
+    id: string,
+    tx: {
+      baseRevision?: number;
+      strictVersion?: boolean;
+      actor?: "student" | "tutor" | "system";
+      summary?: string;
+      operations: Array<{ objectId?: string; type: string; payload: Record<string, unknown> }>;
+    },
+  ) =>
+    request<{ ack: BoardTransactionAck; operations: WhiteboardOperation[] }>(
+      "POST",
+      `/api/sessions/${id}/whiteboard/transactions`,
+      tx,
+    ),
+  rollbackWhiteboard: (id: string, targetRevision: number) =>
+    request<{ ack: BoardTransactionAck; operations: WhiteboardOperation[] }>(
+      "POST",
+      `/api/sessions/${id}/whiteboard/rollback`,
+      { targetRevision },
+    ),
+  pushStudentOps: (
+    id: string,
+    operations: { type: string; payload: Record<string, unknown> }[],
+    baseRevision?: number,
+  ) =>
+    request<{ operations: WhiteboardOperation[]; revision?: number; ack?: BoardTransactionAck }>(
       "POST",
       `/api/sessions/${id}/whiteboard/operations`,
-      { operations },
+      { operations, baseRevision },
     ),
   clearWhiteboard: (id: string) =>
     request<{ deleted: number }>("DELETE", `/api/sessions/${id}/whiteboard`),
@@ -245,4 +310,6 @@ export type TurnResult = {
   stats?: StudyStats;
   /** Badges newly unlocked by this turn (ADR-0007). */
   newBadges?: string[];
+  /** Real stage-level server latency timings (Phase 0). */
+  latency?: TurnLatencyMetrics;
 };

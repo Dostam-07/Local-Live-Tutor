@@ -13,6 +13,8 @@ export interface ResolvedImage {
   url: string;
   /** Human-readable source credit, e.g. "Wikipedia — Water cycle (CC BY-SA)". */
   credit: string;
+  /** Article title when known — the accurate written caption. */
+  title?: string;
   /** "web" = real educational source; "generated" = AI illustration. */
   kind: "web" | "generated";
 }
@@ -24,6 +26,10 @@ interface CacheEntry {
 
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 min
 const cache = new Map<string, CacheEntry>();
+
+/** Wikimedia asks clients to back off after a 429; never keep hammering. */
+const RATE_LIMIT_COOLDOWN_MS = 5 * 60 * 1000;
+let rateLimitedUntil = 0;
 
 function cacheKey(query: string, mode: string): string {
   return `${mode}:${query.trim().toLowerCase()}`;
@@ -48,20 +54,11 @@ function writeCache(key: string, image: ResolvedImage | null): void {
   }
 }
 
-/**
- * Right-size Wikimedia thumb URLs (…/NNNNpx-name) to a display-friendly
- * width — the summary API happily hands back 3840px thumbs and originals
- * can be bigger still. Non-thumb URLs pass through untouched.
- */
-function rightSizeWikimedia(url: string, width = 1200): string {
-  return url.replace(/(\/thumb\/.*?\/)\d+px-/, `$1${width}px-`);
-}
-
 async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, {
+    const res = await fetch(url, {
       signal: controller.signal,
       headers: {
         // Wikimedia APIs ask for a descriptive UA.
@@ -69,6 +66,10 @@ async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Respons
         Accept: "application/json",
       },
     });
+    if (res.status === 429 || res.status === 403) {
+      rateLimitedUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS;
+    }
+    return res;
   } finally {
     clearTimeout(timer);
   }
@@ -80,6 +81,87 @@ function cleanQuery(raw: string): string {
     .replace(/^(tell me (about|more about)|teach me|explain|what is|what are|who is|show me)\s+/i, "")
     .replace(/[?.!,]+$/, "")
     .trim();
+}
+
+/**
+ * "photosynthesis diagram labeled" is a good image brief but a terrible page
+ * title. These descriptors and the trailing qualifiers are stripped to build
+ * fallback queries, so the same request can still find the Wikipedia article.
+ */
+const DESCRIPTOR_WORDS =
+  /\b(diagram|labeled|labelled|illustration|picture|image|drawing|sketch|chart|poster|photo|photograph|for kids|simple|explained|explanation|step by step|worksheet|vector|clip art)\b/gi;
+
+function candidateQueries(raw: string, max = 2): string[] {
+  const clean = cleanQuery(raw);
+  const stripped = clean
+    .replace(DESCRIPTOR_WORDS, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const core = stripped.split(/\s+/).slice(0, 3).join(" ");
+  return [...new Set([clean, stripped, core].filter((q) => q.length >= 3))].slice(0, max);
+}
+
+interface WikiSearchResult {
+  query?: { search?: Array<{ title?: string }> };
+}
+
+/**
+ * Wikipedia full-text search → the best article title → its summary image.
+ * Lets "water cycle evaporation condensation" resolve to "Water cycle"
+ * instead of requiring an exact page title.
+ */
+/** Wikipedia language edition for a lesson language (hi → hi.wikipedia). */
+function wikiLang(language: string | undefined): string {
+  const code = (language ?? "en").toLowerCase();
+  return /^[a-z]{2,3}$/.test(code) && code !== "auto" ? code : "en";
+}
+
+async function fromWikipediaSearch(
+  query: string,
+  timeoutMs: number,
+  language?: string,
+): Promise<ResolvedImage | null> {
+  const clean = cleanQuery(query);
+  if (!clean) return null;
+  const lang = wikiLang(language);
+  const params = new URLSearchParams({
+    action: "query",
+    format: "json",
+    list: "search",
+    srlimit: "3",
+    srsearch: clean,
+    origin: "*",
+  });
+  try {
+    const res = await fetchWithTimeout(
+      `https://${lang}.wikipedia.org/w/api.php?${params.toString()}`,
+      timeoutMs,
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as WikiSearchResult;
+    // Rank hit titles by overlap with the query. Picking the literal first
+    // result once gave "Water" (a molecule diagram) for a "water cycle"
+    // request, so titles sharing no real word with the query are skipped.
+    const wanted = clean
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length >= 3);
+    const ranked = (data.query?.search ?? [])
+      .filter((hit): hit is { title: string } => Boolean(hit.title))
+      .map((hit) => ({
+        title: hit.title,
+        score: wanted.filter((w) => hit.title.toLowerCase().includes(w)).length,
+      }))
+      .filter((hit) => hit.score > 0)
+      .sort((a, b) => b.score - a.score);
+    for (const hit of ranked) {
+      const image = await fromWikipedia(hit.title, timeoutMs, lang);
+      if (image) return image;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 interface WikiSummary {
@@ -94,23 +176,15 @@ interface WikiSummary {
  * Wikipedia REST summary — returns the page image for the best-matching
  * article. Quality bar: article must exist and have a real image.
  */
-async function fromWikipedia(query: string, timeoutMs: number): Promise<ResolvedImage | null> {
+async function fromWikipedia(
+  query: string,
+  timeoutMs: number,
+  language?: string,
+): Promise<ResolvedImage | null> {
   const clean = cleanQuery(query);
   if (!clean) return null;
-  // Exact-title lookup: strip a leading article too — students say "the
-  // water cycle", Wikipedia's article is "Water_cycle".
-  const candidates = [clean];
-  const deArticle = clean.replace(/^(the|a|an)\s+/i, "");
-  if (deArticle !== clean) candidates.push(deArticle);
-  for (const candidate of candidates) {
-    const found = await wikiSummaryFor(candidate, timeoutMs);
-    if (found) return found;
-  }
-  return null;
-}
-
-async function wikiSummaryFor(clean: string, timeoutMs: number): Promise<ResolvedImage | null> {
-  const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
+  const lang = wikiLang(language);
+  const url = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
     clean.replace(/\s+/g, "_"),
   )}?redirect=true`;
   try {
@@ -120,8 +194,9 @@ async function wikiSummaryFor(clean: string, timeoutMs: number): Promise<Resolve
     const image = data.originalimage?.source ?? data.thumbnail?.source;
     if (!image || data.type === "disambiguation") return null;
     return {
-      url: rightSizeWikimedia(image),
+      url: image,
       credit: `Wikipedia — ${data.title ?? clean}`,
+      title: data.title ?? clean,
       kind: "web",
     };
   } catch {
@@ -131,24 +206,18 @@ async function wikiSummaryFor(clean: string, timeoutMs: number): Promise<Resolve
 
 interface CommonsQueryResult {
   query?: {
-    // generator=search returns pages keyed by pageid (search[] is only
-    // populated without a generator — a real bug we hit live).
-    pages?: Record<
-      string,
-      {
-        title: string;
-        index?: number;
-        imageinfo?: Array<{
-          url: string;
-          thumburl?: string;
-          descriptionurl?: string;
-          extmetadata?: {
-            LicenseShortName?: { value?: string };
-            Artist?: { value?: string };
-          };
-        }>;
-      }
-    >;
+    search?: Array<{
+      title: string;
+      imageinfo?: Array<{
+        url: string;
+        thumburl?: string;
+        descriptionurl?: string;
+        extmetadata?: {
+          LicenseShortName?: { value?: string };
+          Artist?: { value?: string };
+        };
+      }>;
+    }>;
   };
 }
 
@@ -176,8 +245,7 @@ async function fromCommons(query: string, timeoutMs: number): Promise<ResolvedIm
     const res = await fetchWithTimeout(url, timeoutMs);
     if (!res.ok) return null;
     const data = (await res.json()) as CommonsQueryResult;
-    const pages = Object.values(data.query?.pages ?? {})
-      .sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
+    const pages = data.query?.search ?? [];
     for (const page of pages) {
       const info = page.imageinfo?.[0];
       // Prefer the resized thumb (iiurlwidth) — originals can be enormous.
@@ -226,10 +294,14 @@ async function generatedIllustration(query: string, timeoutMs: number): Promise<
  * Commons → generated. mode "web": real sources only. mode "generated":
  * generated only. mode "off"/anything else: no image.
  */
-export async function resolveEducationalImage(query: string): Promise<ResolvedImage | null> {
+export async function resolveEducationalImage(
+  query: string,
+  language?: string,
+): Promise<ResolvedImage | null> {
   // Unit/integration tests must be deterministic and network-free: report
   // honestly that no image could be fetched rather than hitting the web.
   if (process.env.NODE_ENV === "test") return null;
+  if (Date.now() < rateLimitedUntil) return null;
   const env = loadEnv();
   const mode = env.IMAGE_SOURCE_MODE;
   if (mode === "off") return null;
@@ -238,17 +310,49 @@ export async function resolveEducationalImage(query: string): Promise<ResolvedIm
   const cached = readCache(key);
   if (cached !== undefined) return cached;
 
-  const timeoutMs = env.IMAGE_LOOKUP_TIMEOUT_MS;
+  // One total budget for the whole lookup — a picture must never stall a turn.
+  const deadline = Date.now() + env.IMAGE_LOOKUP_TIMEOUT_MS;
+  const remaining = () => Math.max(300, deadline - Date.now());
+  const candidates = candidateQueries(query);
+  // English model briefs are searched on English Wikipedia first: throwing an
+  // English phrase at hi.wikipedia returns near-random articles. A Hindi/
+  // Devanagari query does belong to the lesson-language edition first.
+  const primary = wikiLang(language);
+  const hasNonLatinScript = /[^\u0000-\u024F]/.test(query);
+  const langs =
+    primary === "en"
+      ? ["en"]
+      : hasNonLatinScript
+        ? [...new Set([primary, "en"])]
+        : [...new Set(["en", primary])];
   let image: ResolvedImage | null = null;
 
   if (mode === "web" || mode === "auto") {
-    image = (await fromWikipedia(query, timeoutMs)) ?? (await fromCommons(query, timeoutMs));
+    for (const lang of langs) {
+      for (const candidate of candidates) {
+        image = await fromWikipedia(candidate, remaining(), lang);
+        if (image) break;
+      }
+      if (image) break;
+    }
+    if (!image) {
+      for (const lang of langs) {
+        for (const candidate of candidates) {
+          image = await fromWikipediaSearch(candidate, remaining(), lang);
+          if (image) break;
+        }
+        if (image) break;
+      }
+    }
+    if (!image) {
+      for (const candidate of candidates) {
+        image = await fromCommons(candidate, remaining());
+        if (image) break;
+      }
+    }
   }
-  if (!image && mode === "auto") {
-    image = await generatedIllustration(query, timeoutMs);
-  }
-  if (!image && mode === "generated") {
-    image = await generatedIllustration(query, timeoutMs);
+  if (!image && (mode === "auto" || mode === "generated")) {
+    image = await generatedIllustration(candidates[0] ?? query, remaining());
   }
 
   writeCache(key, image);

@@ -6,6 +6,7 @@ import type { AppSettings, ProviderHealth } from "@local-live-tutor/shared";
 import { loadEnv } from "../../config/env.js";
 import { Errors } from "../../errors.js";
 import { MockProvider } from "./mock.js";
+import { NvidiaProvider } from "./nvidia.js";
 import { OllamaProvider } from "./ollama.js";
 import { OpenRouterProvider } from "./openrouter.js";
 import type { LLMProvider } from "./types.js";
@@ -52,6 +53,10 @@ export class ProviderRegistry {
           .filter((m) => m.endsWith(":free"));
         return new OpenRouterProvider(env.OPENROUTER_BASE_URL, key ?? "", fallbackPool);
       }
+      case "nvidia": {
+        const model = modelOverride ?? settings.nvidiaModel ?? env.NVIDIA_MODEL;
+        return new NvidiaProvider(env.NVIDIA_BASE_URL, env.NVIDIA_API_KEY ?? "", model);
+      }
       default:
         throw Errors.internal(`Unknown provider: ${String(selected)}`);
     }
@@ -79,8 +84,9 @@ export class ProviderRegistry {
       return { provider: primary, fellBack: false };
     }
 
-    const order: Array<"ollama" | "openrouter" | "mock"> = [
+    const order: Array<"ollama" | "openrouter" | "nvidia" | "mock"> = [
       "ollama",
+      "nvidia",
       "openrouter",
       "mock",
     ];

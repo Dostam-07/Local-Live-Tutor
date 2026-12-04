@@ -30,6 +30,8 @@ const DEFAULTS: AppSettings = {
   ollamaVisionModel: undefined,
   openRouterModel: undefined,
   openRouterApiKeyConfigured: false,
+  nvidiaModel: undefined,
+  nvidiaApiKeyConfigured: false,
   sttProvider: "browser",
   ttsProvider: "browser",
   autoSpeak: true,
@@ -39,6 +41,8 @@ const DEFAULTS: AppSettings = {
   lessonLanguage: "auto",
   adaptivePersona: true,
   nudgeTimeoutSeconds: 120,
+  dialogueMode: "local_cascade",
+  geminiLiveApiKeyConfigured: false,
   telemetryEnabled: false,
 };
 
@@ -66,6 +70,8 @@ export class SettingsRepo {
       ollamaVisionModel: stored.ollamaVisionModel ?? env.OLLAMA_VISION_MODEL,
       openRouterModel: stored.openRouterModel ?? env.OPENROUTER_MODEL,
       openRouterApiKeyConfigured: Boolean(env.OPENROUTER_API_KEY),
+      nvidiaModel: stored.nvidiaModel ?? env.NVIDIA_MODEL,
+      nvidiaApiKeyConfigured: Boolean(env.NVIDIA_API_KEY),
       sttProvider: stored.sttProvider ?? "browser",
       ttsProvider: stored.ttsProvider ?? "browser",
       autoSpeak: stored.autoSpeak ?? true,
@@ -75,6 +81,8 @@ export class SettingsRepo {
       lessonLanguage: stored.lessonLanguage ?? "auto",
       adaptivePersona: stored.adaptivePersona ?? true,
       nudgeTimeoutSeconds: clampNudgeTimeout(stored.nudgeTimeoutSeconds),
+      dialogueMode: stored.dialogueMode ?? env.DIALOGUE_MODE,
+      geminiLiveApiKeyConfigured: Boolean(env.GEMINI_API_KEY),
       telemetryEnabled: stored.telemetryEnabled ?? false,
     };
     return merged;
@@ -88,6 +96,8 @@ export class SettingsRepo {
       ...patch,
       // Never accept key material or its boolean from the client.
       openRouterApiKeyConfigured: Boolean(loadEnv().OPENROUTER_API_KEY),
+      nvidiaApiKeyConfigured: Boolean(loadEnv().NVIDIA_API_KEY),
+      geminiLiveApiKeyConfigured: Boolean(loadEnv().GEMINI_API_KEY),
     };
     this.db
       .insert(settingsTable)

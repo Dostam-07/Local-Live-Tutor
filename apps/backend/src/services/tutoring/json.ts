@@ -41,9 +41,49 @@ export function tryParseJsonObject(text: string): Record<string, unknown> | unde
   try {
     const parsed = JSON.parse(candidate) as unknown;
     return typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
+      ? sanitizeTutorCandidate(parsed as Record<string, unknown>)
       : undefined;
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Strips empty placeholder fields that OpenRouter/Ollama models frequently
+ * emit (`quiz: {}`, `quiz_grading: {}`, `subject: ""`) so schema validation
+ * succeeds instead of falling back to raw JSON text.
+ */
+export function sanitizeTutorCandidate(raw: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...raw };
+  for (const k of ["topic", "subject", "student_action", "misconception", "detected_progress"] as const) {
+    if (typeof out[k] === "string" && out[k].trim() === "") {
+      delete out[k];
+    }
+  }
+  if (out.quiz && typeof out.quiz === "object") {
+    const q = out.quiz as Record<string, unknown>;
+    if (typeof q.question !== "string" || !q.question.trim() || typeof q.answer !== "string" || !q.answer.trim()) {
+      delete out.quiz;
+    }
+  } else if (out.quiz !== undefined) {
+    delete out.quiz;
+  }
+  if (out.quiz_grading && typeof out.quiz_grading === "object") {
+    const g = out.quiz_grading as Record<string, unknown>;
+    if (typeof g.correct !== "boolean" || typeof g.feedback !== "string") {
+      delete out.quiz_grading;
+    }
+  } else if (out.quiz_grading !== undefined) {
+    delete out.quiz_grading;
+  }
+  if (Array.isArray(out.flashcards)) {
+    out.flashcards = out.flashcards.filter(
+      (f) =>
+        f &&
+        typeof f === "object" &&
+        typeof (f as Record<string, unknown>).front === "string" &&
+        typeof (f as Record<string, unknown>).back === "string",
+    );
+  }
+  return out;
 }

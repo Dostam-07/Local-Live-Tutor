@@ -47,6 +47,8 @@ CREATE TABLE IF NOT EXISTS whiteboard_ops (
   id TEXT PRIMARY KEY,
   session_id TEXT NOT NULL,
   message_id TEXT,
+  object_id TEXT,
+  revision INTEGER NOT NULL DEFAULT 0,
   actor TEXT NOT NULL,
   type TEXT NOT NULL,
   payload TEXT NOT NULL,
@@ -54,6 +56,19 @@ CREATE TABLE IF NOT EXISTS whiteboard_ops (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS whiteboard_ops_session_idx ON whiteboard_ops (session_id, seq);
+
+CREATE TABLE IF NOT EXISTS board_revisions (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  tx_id TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  summary TEXT,
+  ops_json TEXT NOT NULL,
+  snapshot_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS board_revisions_session_idx ON board_revisions (session_id, revision);
 
 CREATE TABLE IF NOT EXISTS app_settings (
   key TEXT PRIMARY KEY,
@@ -119,6 +134,22 @@ CREATE TABLE IF NOT EXISTS behavior_patterns (
   count INTEGER NOT NULL DEFAULT 0,
   last_seen_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS ab_study_ratings (
+  id TEXT PRIMARY KEY,
+  participant_id TEXT NOT NULL,
+  session_id TEXT,
+  condition TEXT NOT NULL,
+  naturalness INTEGER NOT NULL,
+  responsiveness INTEGER NOT NULL,
+  interruption_handling INTEGER NOT NULL,
+  blackboard_usefulness INTEGER NOT NULL,
+  speech_quality INTEGER NOT NULL,
+  timing INTEGER NOT NULL,
+  preferred_condition TEXT,
+  notes TEXT,
+  created_at TEXT NOT NULL
+);
 `;
 
 export function createDb(databaseFile: string): Db {
@@ -145,6 +176,7 @@ function migrate(sqlite: Database.Database): void {
       ["persona", "TEXT"],
       ["voice", "TEXT"],
       ["language", "TEXT"],
+      ["language_auto", "INTEGER"],
       ["profile_id", "TEXT"],
     ],
     messages: [
@@ -154,6 +186,10 @@ function migrate(sqlite: Database.Database): void {
       ["quiz", "TEXT"],
       ["is_greeting", "INTEGER"],
       ["subject", "TEXT"],
+    ],
+    whiteboard_ops: [
+      ["object_id", "TEXT"],
+      ["revision", "INTEGER NOT NULL DEFAULT 0"],
     ],
   };
   for (const [table, columnsToAdd] of Object.entries(additions)) {
