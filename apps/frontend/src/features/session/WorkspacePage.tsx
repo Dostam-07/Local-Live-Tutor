@@ -45,7 +45,7 @@ import { useSettingsStore } from "../../stores/settingsStore";
 import { isGeminiKeyError, useUiPromptStore } from "../../stores/uiPromptStore";
 import { useWhiteboardStore } from "../../stores/whiteboardStore";
 import { CHALK_STEP_MS, scheduleChalkOps, runChalkSequence } from "../whiteboard/chalkSequencer";
-import { applyOpToEditor, setBoardLanguage } from "../whiteboard/opsBridge";
+import { setBoardLanguage } from "../whiteboard/opsBridge";
 import { WhiteboardPanel } from "../whiteboard/WhiteboardPanel";
 import { LessonControlPopover } from "./LessonControls";
 import { ProblemSetupOverlay } from "./ProblemSetupOverlay";
@@ -719,17 +719,10 @@ export default function WorkspacePage() {
       try {
         // Deliberately NOT absorbTurn() here — its board reload would insta-
         // apply every ritual op in one commit and kill the choreography.
-        // 1) ERASE — clear_region applied to the editor immediately.
-        const eraseOp = result.whiteboardOps.find((op) => op.type === "clear_region");
-        if (eraseOp) {
-          const editor = (window as unknown as { __chalkEditor?: import("tldraw").Editor }).__chalkEditor;
-          if (editor) {
-            applyOpToEditor(editor, eraseOp, {
-              width: window.innerWidth,
-              height: window.innerHeight,
-            });
-          }
-          knownOpIdsRef.current.add(eraseOp.id);
+        // Append-only board (user spec): the recap card lands BELOW the
+        // existing chalk; a clear op (old sessions) is ignored, never applied.
+        for (const op of result.whiteboardOps) {
+          if (op.type === "clear_region") knownOpIdsRef.current.add(op.id);
         }
         // 2) CHALK — recap ops land one per beat, like real sequential writing.
         const chalkOps = result.whiteboardOps.filter(

@@ -1348,8 +1348,10 @@ export class TutoringService {
         (op) => op.type === "write" && typeof (op.payload as { text?: unknown }).text === "string",
       )?.payload as { text?: string } | undefined;
 
+    // Append-only board (user spec): finishing a lesson adds a recap card
+    // below everything already chalked — nothing is erased until a NEW
+    // session (or the student presses Clear deliberately).
     const ritualOps: { type: WhiteboardOpType; payload: Record<string, unknown> }[] = [
-      { type: "clear_region", payload: { region: "all" } },
       {
         type: "write",
         payload: {

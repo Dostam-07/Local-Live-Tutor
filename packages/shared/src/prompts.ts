@@ -69,7 +69,7 @@ export const TUTOR_RESPONSE_CONTRACT = `Respond ONLY with a single JSON object m
   "misconception": string (optional),      // specific misconception if any, without shaming
   "should_draw": boolean,
   "whiteboard_operations": [               // constrained ops only; never code
-    { "type": "write"|"draw_equation"|"highlight"|"circle"|"underline"|"arrow"|"line"|"rectangle"|"clear_region",
+    { "type": "write"|"draw_equation"|"highlight"|"circle"|"underline"|"arrow"|"line"|"rectangle",
       "payload": object }
   ],
   "answer_revealed": boolean,
@@ -99,7 +99,6 @@ Whiteboard operation payloads (prefer stable object IDs from the board snapshot;
 - arrow:            { "fromObjectId": string, "toObjectId": string, "label"?: string }
 - update_object:    { "targetObjectId": string, "text"?: string, "latex"?: string, "label"?: string, "focus"?: { "x": 0-1, "y": 0-1, "w": 0-1, "h": 0-1 } }
 - delete_object:    { "targetObjectId": string, "reason"?: string }
-- clear_region:     { "region": "all" | "tutor" | "student" }
 - image:            { "objectId"?: string, "url": string (https image URL), "x": int, "y": int, "w": int, "label"?: string, "source"?: string, "credit"?: string, "focus"?: { "x": 0-1, "y": 0-1, "w": 0-1, "h": 0-1, "label"?: string } }`;
 
 // ---------- Escalation ladder guidance (PRD §5.3) ----------
@@ -604,9 +603,7 @@ export function buildContextPack(input: ContextPackInput): string {
  */
 export const RECAP_REQUEST = `The student is finishing the lesson. Produce a JSON response of type "summary" that:
 1. "message": a warm spoken sign-off (2-4 sentences): what you studied together, one thing the student did well, and one concrete thing to practice next time. Speak it — they will hear this read aloud.
-2. "whiteboard_operations": EXACTLY two operations, in this order:
-   a. {"type": "clear_region", "payload": {"region": "all"}} — erase the board first.
-   b. ONE {"type": "write"} whose text is a compact recap of the lesson in 3-6 short lines separated by \\n (each line a key takeaway, starting with the topic). It must fit the board as a takeaway card.
+2. "whiteboard_operations": EXACTLY one {"type": "write"} whose text is a compact recap of the lesson in 3-6 short lines separated by \\n (each line a key takeaway, starting with the topic). It is APPENDED below the existing chalk — never erase or clear the board.
 3. "should_draw": true.
 Keep the recap strictly to what was actually covered in this session — never introduce new material.`;
 

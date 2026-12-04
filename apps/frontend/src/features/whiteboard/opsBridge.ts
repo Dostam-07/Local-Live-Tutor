@@ -340,19 +340,52 @@ function relayoutChalk(
 }
 
 /**
- * Pans the camera so the newest chalk stays on screen (the append-only
- * board's "scrolling": the column grows downward, the viewport follows —
- * the student can always pan/zoom back to earlier steps; nothing is ever
- * deleted to make room).
+ * Keeps the WHOLE session on screen (user spec: "all the info of that session
+ * will be on the blackboard until it's a new session"). Instead of following
+ * only the newest chalk, the camera zooms out to frame every board shape —
+ * older questions and steps stay visible as the new ones are added. Below a
+ * readable zoom floor (very long lessons) it falls back to following the
+ * newest chalk, because 8% zoom is worse than scrolling; nothing is erased.
  */
-function panToLatestChalk(editor: Editor): void {
+function frameAllChalk(editor: Editor): void {
+  const ids = Array.from(editor.getCurrentPageShapeIds());
+  if (ids.length === 0) return;
+
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const id of ids) {
+    const b = editor.getShapePageBounds(id);
+    if (!b) continue;
+    minX = Math.min(minX, b.x);
+    minY = Math.min(minY, b.y);
+    maxX = Math.max(maxX, b.x + b.w);
+    maxY = Math.max(maxY, b.y + b.h);
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) return;
+
+  const width = Math.max(1, maxX - minX);
+  const height = Math.max(1, maxY - minY);
+  const vp = editor.getViewportPageBounds();
+  const fitZoom = Math.min(vp.width / (width + 80), vp.height / (height + 80));
+
+  if (fitZoom >= 0.99) return; // everything already fits
+  if (fitZoom >= 0.25) {
+    editor.zoomToBounds(
+      { x: minX, y: minY, w: width, h: height },
+      { inset: 32, animation: { duration: 180 } },
+    );
+    return;
+  }
+
+  // Very long lesson: keep the readable zoom, follow the newest line.
   const queue = chalkQueue.get(editor) ?? [];
   let maxBottom = 0;
   for (const id of queue) {
     const b = editor.getShapePageBounds(id);
     if (b) maxBottom = Math.max(maxBottom, b.y + b.h);
   }
-  const vp = editor.getViewportPageBounds();
   const targetBottom = vp.y + vp.height * 0.62;
   if (maxBottom > targetBottom) {
     const cam = editor.getCamera();
@@ -371,12 +404,12 @@ function panToLatestChalk(editor: Editor): void {
 export function scheduleChalkRelayout(
   editor: Editor,
   canvasSize: { width: number; height: number },
-  opts: { rolling?: boolean; panToLatest?: boolean } = {},
+  opts: { rolling?: boolean; frameAll?: boolean } = {},
 ): void {
   const run = () => {
     try {
       relayoutChalk(editor, canvasSize, opts.rolling !== false);
-      if (opts.panToLatest !== false) panToLatestChalk(editor);
+      if (opts.frameAll !== false) frameAllChalk(editor);
     } catch {
       // Layout is cosmetic — never let it take the board down.
     }

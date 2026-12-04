@@ -66,9 +66,14 @@ export function WhiteboardPanel({
     const isRestore = appliedIdsRef.current.size === 0 && pending.length > 1;
     for (const op of pending) {
       try {
-        applyOpToEditor(editor, op, canvasSize.width > 0 ? canvasSize : size, {
-          rolling: !isRestore,
-        });
+        // The board is the session's permanent record: a persisted clear op
+        // (from an older recap) must never replay and wipe the lesson. Only
+        // the student's explicit Clear action resets the board.
+        if (op.type !== "clear_region") {
+          applyOpToEditor(editor, op, canvasSize.width > 0 ? canvasSize : size, {
+            rolling: !isRestore,
+          });
+        }
       } catch {
         // Invalid op dropped safely (PRD §9, §15).
       }
@@ -82,9 +87,9 @@ export function WhiteboardPanel({
     // batches erase the oldest chalk to stay inside the board.
     scheduleChalkRelayout(editor, canvasSize.width > 0 ? canvasSize : size, {
       rolling: !isRestore,
-      // Always keep the newest chalk on screen (restore pans down a long
-      // lesson; live turns re-frame after the rolling erase).
-      panToLatest: true,
+      // Keep the whole session framed as new chalk lands (user spec: every
+      // question/steps stay on the board until a new session).
+      frameAll: true,
     });
   }, [ops, ready, canvasSize]);
 

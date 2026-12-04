@@ -324,7 +324,8 @@ describe("session flow (PRD §16 integration list)", () => {
     expect(done.body.tutorMessage.responseType).toBe("summary");
     expect(done.body.session.status).toBe("completed");
     const types = (done.body.whiteboardOps ?? []).map((o: { type: string }) => o.type);
-    expect(types).toContain("clear_region");
+    // Append-only board: finishing a lesson adds the recap card, never erases.
+    expect(types).not.toContain("clear_region");
     expect(types).toContain("write");
     const check = await json("GET", `/api/sessions/${id}`);
     expect(check.body.status).toBe("completed");

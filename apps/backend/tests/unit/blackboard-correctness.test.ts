@@ -256,3 +256,44 @@ describe("tolerant delete_object resolution (user-reported board update)", () =>
     expect(ops.getSnapshot(session.id).objects.map((o) => o.text)).toEqual(["Keep", "Keep this too"]);
   });
 });
+
+describe("append-only board (nothing is erased by a tutor turn)", () => {
+  it("ignores a clear_region from a model/tool plan", () => {
+    const { session, ops } = makeRepo();
+    ops.applyTransaction(session.id, {
+      operations: [
+        { objectId: "keep_1", actor: "tutor", type: "write", payload: { text: "Earlier step" } },
+      ],
+    });
+
+    const tx = ops.applyTransaction(session.id, {
+      baseRevision: 1,
+      operations: [
+        { actor: "tutor", type: "clear_region", payload: { region: "all" } },
+        { actor: "tutor", type: "write", payload: { text: "New question" } },
+      ],
+    });
+
+    expect(tx.ack.ok).toBe(true);
+    expect(ops.getSnapshot(session.id).objects.map((o) => o.text)).toEqual([
+      "Earlier step",
+      "New question",
+    ]);
+  });
+
+  it("still allows an explicit clear when the user asks for it", () => {
+    const { session, ops } = makeRepo();
+    ops.applyTransaction(session.id, {
+      operations: [
+        { objectId: "keep_1", actor: "tutor", type: "write", payload: { text: "Earlier step" } },
+      ],
+    });
+    const tx = ops.applyTransaction(session.id, {
+      baseRevision: 1,
+      allowClear: true,
+      operations: [{ actor: "tutor", type: "clear_region", payload: { region: "all" } }],
+    });
+    expect(tx.ack.ok).toBe(true);
+    expect(ops.getSnapshot(session.id).objects).toHaveLength(0);
+  });
+});

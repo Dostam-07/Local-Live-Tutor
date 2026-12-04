@@ -233,6 +233,12 @@ export type ApplyBoardTxInput = {
   strictVersion?: boolean;
   messageId?: string;
   summary?: string;
+  /**
+   * Explicit, user-initiated erase (the Clear orb / legacy evaluation). Model
+   * and tool plans never set this: the board is the session's permanent
+   * record and must never be cleared by a tutor turn.
+   */
+  allowClear?: boolean;
   operations: Array<{
     objectId?: string;
     actor: "student" | "tutor";
@@ -370,6 +376,12 @@ export class WhiteboardRepo {
             }
             validatedType = parsed.data.type;
             validatedPayload = { ...(parsed.data.payload as Record<string, unknown>) };
+          }
+
+          // Append-only board (user spec): a model/tutor plan cannot wipe the
+          // session record. Only the explicit Clear action sets allowClear.
+          if (validatedType === "clear_region" && !input.allowClear) {
+            continue;
           }
 
           // Update/delete targets are resolved by objectId first, then by the

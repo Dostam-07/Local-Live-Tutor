@@ -202,7 +202,6 @@ function buildScriptedResponse(messages: ChatRequest["messages"]): Record<string
       hint_level: 0,
       should_draw: true,
       whiteboard_operations: [
-        { type: "clear_region", payload: { region: "all" } },
         {
           type: "write",
           payload: {

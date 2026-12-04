@@ -58,7 +58,7 @@ export type GeminiWsFactory = (url: string) => GeminiSocketLike;
 const APPLY_BOARD_PLAN_DECLARATION = {
   name: "apply_board_plan",
   description:
-    "Atomically apply a structured plan of whiteboard operations using stable objectId references (passed in payload.targetObjectId or objectId) instead of raw coordinates. Use clear_region with payload { region: 'all' } to clear the board.",
+    "Atomically apply a structured plan of whiteboard operations using stable objectId references (passed in payload.targetObjectId or objectId) instead of raw coordinates. The board is APPEND-ONLY: add new lines below what is already there. Never clear, delete, or erase the entire board.",
   parameters: {
     type: "OBJECT",
     properties: {
@@ -168,10 +168,9 @@ function normalizeLiveBoardOps(
         candidateTarget === "*" ||
         candidateTarget === "board"
       ) {
-        result.push({
-          type: "clear_region",
-          payload: { region: "all" },
-        });
+        // "Delete everything" is not a valid tutor action: the board is the
+        // session's permanent record (user spec: nothing vanishes until a new
+        // session). Ignore it instead of turning it into a clear.
         continue;
       }
       if (!existingObjectIds.has(candidateTarget)) {
@@ -184,7 +183,9 @@ function normalizeLiveBoardOps(
         payload.targetObjectId = candidateTarget;
       }
     } else if (type === "clear_region") {
-      if (typeof payload.region !== "string") payload.region = "all";
+      // Model-initiated clears are rejected; only the student's Clear action
+      // may wipe the board.
+      continue;
     }
 
     if (type === "draw_equation" && typeof payload.latex !== "string" && typeof payload.text === "string") {
