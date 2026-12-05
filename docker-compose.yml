@@ -1,0 +1,116 @@
+version: '3.8'
+
+services:
+  # Whisper.cpp ASR Server
+  whisper-asr:
+    build:
+      context: ./apps/backend/whisper.cpp
+      dockerfile: Dockerfile
+    container_name: tutor-whisper-asr
+    ports:
+      - "9000:9000"
+    volumes:
+      - ./apps/backend/whisper.cpp/models:/models
+    environment:
+      - WHISPER_MODEL=/models/ggml-base.en.bin
+      - WHISPER_THREADS=4
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 4G
+        reservations:
+          cpus: '2'
+          memory: 2G
+
+  # Piper TTS Server
+  piper-tts:
+    image: rhasspy/piper:latest
+    container_name: tutor-piper-tts
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./apps/backend/piper/models:/models
+    environment:
+      - PIPER_MODEL=en_US-lessac-medium
+    command: ["--model", "/models/en_US-lessac-medium.onnx", "--data-dir", "/models", "--host", "0.0.0.0", "--port", "5000"]
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
+
+  # Backend API
+  backend:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    container_name: tutor-backend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./apps/backend:/app
+      - ./packages:/packages
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - WHISPER_URL=http://whisper-asr:9000
+      - PIPER_URL=http://piper-tts:5000
+      - DATABASE_PATH=/data/tutor.db
+      - SWEEP_GRACE_MS=3600000
+      - AUTO_SAVE_IDLE_MS=1800000
+    depends_on:
+      whisper-asr:
+        condition: service_healthy
+      piper-tts:
+        condition: service_started
+    volumes:
+      - tutor-data:/data
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
+
+  # Frontend (Vite dev server for development, nginx for production)
+  frontend:
+    build:
+      context: ./apps/frontend
+      dockerfile: Dockerfile.dev
+    container_name: tutor-frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./apps/frontend:/app
+      - ./packages:/packages
+    environment:
+      - VITE_API_URL=http://localhost:3000
+      - VITE_WS_URL=ws://localhost:3000
+      - VITE_WEBRTC_SIGNALING_URL=ws://localhost:3000/api/webrtc/signaling
+    depends_on:
+      - backend
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+
+volumes:
+  tutor-data:
+
+networks:
+  default:
+    name: tutor-network

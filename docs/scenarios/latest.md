@@ -1,0 +1,129 @@
+# Acceptance scenario baseline (Phase 0)
+
+Generated: 2026-12-05T22:48:10.219Z
+
+Scenarios: **10** | pass **10** | gap **0** | fail **0**
+
+A `gap` is a capability the master brief requires that the baseline does not have yet.
+It is not a pass. It names the phase that owns the work.
+
+## Scenario A: Complete worksheet teaching (PASS)
+
+Owning phase(s): 1, 2, 7
+
+| Check | Status | Detail |
+|---|---|---|
+| upload | pass | PDF accepted; 20 activity record(s), checklist total 20 |
+| full-coverage | pass | 20 of 20 numbered activities extracted |
+| structured-document | pass | 32 block(s) across 1 section(s) and 4 page(s) |
+| lesson-plan | pass | plan built with 20 task(s); current: "Calculate 2/3 + 1/4." |
+| teaches | pass | tutor produced a teaching turn |
+| orchestrated-action | pass | explain/explain: the student asked to be taught or had something explained |
+| no-skip | pass | decision is pinned to the open task "Calculate 2/3 + 1/4." |
+| quality-gate | pass | quality 10/10 recorded on the turn |
+| tracker-persists | pass | activity completion survives a reload |
+| plan-and-coverage | pass | coverage tracked: 0 done, 1 in progress, 19 pending |
+
+## Scenario B: Difficult concept (PASS)
+
+Owning phase(s): 1, 3, 5
+
+| Check | Status | Detail |
+|---|---|---|
+| explains | pass | 104 chars, 2 board ops |
+| uses-board | pass | chalked 2 op(s) |
+| strategy-change | pass | third confusion request switched to demonstrate via visual (rung similar_example) |
+| stays-in-lesson | pass | every hint turn returned to the same plan task |
+
+## Scenario C: Misconception handling (PASS)
+
+Owning phase(s): 4
+
+| Check | Status | Detail |
+|---|---|---|
+| poses-quiz | pass | quiz posed: "1/2 + 1/3" |
+| grades-and-retries | pass | wrong answer graded, quiz stays pending for another attempt |
+| misconception-recorded | pass | recorded: "Adds numerators and denominators instead of finding a common denominat" |
+| misconception-changes-strategy | pass | recurrence 2x switched the next move to demonstrate (worked example) |
+
+## Scenario D: Voice interruption (PASS)
+
+Owning phase(s): 8
+
+| Check | Status | Detail |
+|---|---|---|
+| voice-stack | pass | voice routes and runtime are mounted |
+| recorded-clip | pass | real recorded clip: 20524 bytes, ~0.64s of PCM16 at 16 kHz |
+| interruption-classified | pass | 20 real audio frames plus barge-in speech classified as correction |
+| generation-cancelled | pass | the in-flight tutor generation was cancelled |
+| runtime-state | pass | runtime is interrupted with 1 interruption(s) |
+| stream-handled | pass | the dialogue stream was served while the barge-in arrived |
+
+## Scenario E: Teacher personality (PASS)
+
+Owning phase(s): 3, 6
+
+| Check | Status | Detail |
+|---|---|---|
+| all-personas-teach | pass | all 6 personas produced a teaching turn |
+| persona-quality-parity | pass | all 6 personas scored 10/10 on the quality gate |
+| persona-strategy-parity | pass | 6 personas produced the same sequence ["hint","hint","demonstrate"] (mock provider; real-model wording parity is Phase 8) |
+
+## Scenario F: Writing lesson (PASS)
+
+Owning phase(s): 2, 5, 6
+
+| Check | Status | Detail |
+|---|---|---|
+| diagnosis | pass | 4 findings with explanations |
+| next-steps | pass | student gets concrete revision moves |
+| no-rewrite | pass | response contains no replacement prose |
+| writing-mode | pass | tutor accepted a writing-coaching turn |
+| board-annotations | pass | the student's own words are echoed and annotated (One sentence runs 41 words — Around 28 words a rea...) |
+
+## Scenario G: Learning mastery (PASS)
+
+Owning phase(s): 4
+
+| Check | Status | Detail |
+|---|---|---|
+| poses | pass | quiz posed with a gradeable answer |
+| grades | pass | correct answer graded and recorded |
+| stats | pass | stats updated: totalCorrect=1, xp=14 |
+| lucky-answer-not-mastered | pass | one correct answer is "practicing" (evidence: correct_answer) |
+| concept-tracked | pass | tracked concept: "Lesson concept" |
+
+## Scenario H: Visual teaching (PASS)
+
+Owning phase(s): 2, 5
+
+| Check | Status | Detail |
+|---|---|---|
+| slides-read | pass | PPTX text extracted; 3 activity record(s) |
+| teaches-slide | pass | tutor produced a slide-based turn |
+| diagram-understanding | pass | 1 figure block(s) with a shape-based caption; semantic redraw is Phase 5 |
+
+## Scenario I: Teaching modes (PASS)
+
+Owning phase(s): 6
+
+| Check | Status | Detail |
+|---|---|---|
+| test-mode-no-leak | pass | three direct requests in test mode returned no hint and no reveal |
+| test-mode-strategy | pass | the lesson stayed on asking, not explaining |
+| teach-back-grades-reasoning | pass | the student's explanation was graded as reasoning |
+| revision-targets-misconception | pass | revision changed the representation for the recorded wrong rule |
+| explore-not-graded | pass | the tangent turn was answered without grading |
+
+## Scenario J: Worksheet coverage and resume (PASS)
+
+Owning phase(s): 7
+
+| Check | Status | Detail |
+|---|---|---|
+| upload-25 | pass | a 25-activity worksheet was accepted |
+| activities-25 | pass | all 25 activities were extracted |
+| plan-25 | pass | the plan has one distinct task per activity |
+| resume-start | pass | a fresh plan resumes at activity 1 |
+| generated-exercises | pass | 1 exercise(s) generated from the worksheet text (numeric_steps) |
+| resume-advances | pass | 1 activity closed, resume point now 2 of 25 (the engine closes all 25 in the coverage unit test) |

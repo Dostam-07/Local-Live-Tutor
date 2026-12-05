@@ -1,0 +1,3336 @@
+{
+  "generatedAt": "2026-12-05T22:42:57.712Z",
+  "durationSeconds": 136.3,
+  "provider": "mock",
+  "providerConfigured": true,
+  "realModelRow": false,
+  "personas": [
+    "friendly",
+    "calm",
+    "sweet",
+    "sarcastic",
+    "genz",
+    "strict"
+  ],
+  "scripts": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S07",
+    "S08",
+    "S09",
+    "S10",
+    "S11",
+    "S12"
+  ],
+  "summary": {
+    "scripts": 72,
+    "turns": 240,
+    "percent": 100,
+    "dimensions": {
+      "accuracy": {
+        "score": 480,
+        "max": 480,
+        "percent": 100
+      },
+      "clarity": {
+        "score": 480,
+        "max": 480,
+        "percent": 100
+      },
+      "strategy_fit": {
+        "score": 240,
+        "max": 240,
+        "percent": 100
+      },
+      "coverage": {
+        "score": 24,
+        "max": 24,
+        "percent": 100
+      },
+      "hint_quality": {
+        "score": 480,
+        "max": 480,
+        "percent": 100
+      },
+      "misconception": {
+        "score": 72,
+        "max": 72,
+        "percent": 100
+      },
+      "board_voice_sync": {
+        "score": 240,
+        "max": 240,
+        "percent": 100
+      }
+    },
+    "floorPassed": true,
+    "personaParity": {
+      "personas": [
+        "calm",
+        "friendly",
+        "genz",
+        "sarcastic",
+        "strict",
+        "sweet"
+      ],
+      "identical": true
+    }
+  },
+  "floor": {
+    "version": 1,
+    "provider": "mock",
+    "minPercent": 95,
+    "minDimensionPercent": 90,
+    "requirePersonaParity": true,
+    "result": {
+      "passed": true,
+      "problems": []
+    }
+  },
+  "results": [
+    {
+      "id": "S01",
+      "title": "Explain then check understanding",
+      "persona": "friendly",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S02",
+      "title": "Hint ladder under a help ceiling",
+      "persona": "friendly",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S03",
+      "title": "Wrong answer, then correction",
+      "persona": "friendly",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S04",
+      "title": "Repeated wrong rule must change the move",
+      "persona": "friendly",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S05",
+      "title": "Test mode refuses hints and reveals",
+      "persona": "friendly",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S06",
+      "title": "Teach-back is graded as reasoning",
+      "persona": "friendly",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S07",
+      "title": "Revision targets the recorded misconception",
+      "persona": "friendly",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S08",
+      "title": "Explore answers a tangent without grading",
+      "persona": "friendly",
+      "turns": 2,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S09",
+      "title": "Confusion escalates the ladder",
+      "persona": "friendly",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S10",
+      "title": "Direct request is honoured honestly",
+      "persona": "friendly",
+      "turns": 2,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S11",
+      "title": "Practice offer after a solved problem",
+      "persona": "friendly",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S12",
+      "title": "Finish and recap the plan",
+      "persona": "friendly",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S01",
+      "title": "Explain then check understanding",
+      "persona": "calm",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S02",
+      "title": "Hint ladder under a help ceiling",
+      "persona": "calm",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S03",
+      "title": "Wrong answer, then correction",
+      "persona": "calm",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S04",
+      "title": "Repeated wrong rule must change the move",
+      "persona": "calm",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S05",
+      "title": "Test mode refuses hints and reveals",
+      "persona": "calm",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S06",
+      "title": "Teach-back is graded as reasoning",
+      "persona": "calm",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S07",
+      "title": "Revision targets the recorded misconception",
+      "persona": "calm",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S08",
+      "title": "Explore answers a tangent without grading",
+      "persona": "calm",
+      "turns": 2,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S09",
+      "title": "Confusion escalates the ladder",
+      "persona": "calm",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S10",
+      "title": "Direct request is honoured honestly",
+      "persona": "calm",
+      "turns": 2,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S11",
+      "title": "Practice offer after a solved problem",
+      "persona": "calm",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S12",
+      "title": "Finish and recap the plan",
+      "persona": "calm",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S01",
+      "title": "Explain then check understanding",
+      "persona": "sweet",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S02",
+      "title": "Hint ladder under a help ceiling",
+      "persona": "sweet",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S03",
+      "title": "Wrong answer, then correction",
+      "persona": "sweet",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S04",
+      "title": "Repeated wrong rule must change the move",
+      "persona": "sweet",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S05",
+      "title": "Test mode refuses hints and reveals",
+      "persona": "sweet",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S06",
+      "title": "Teach-back is graded as reasoning",
+      "persona": "sweet",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S07",
+      "title": "Revision targets the recorded misconception",
+      "persona": "sweet",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S08",
+      "title": "Explore answers a tangent without grading",
+      "persona": "sweet",
+      "turns": 2,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S09",
+      "title": "Confusion escalates the ladder",
+      "persona": "sweet",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S10",
+      "title": "Direct request is honoured honestly",
+      "persona": "sweet",
+      "turns": 2,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S11",
+      "title": "Practice offer after a solved problem",
+      "persona": "sweet",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S12",
+      "title": "Finish and recap the plan",
+      "persona": "sweet",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S01",
+      "title": "Explain then check understanding",
+      "persona": "sarcastic",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S02",
+      "title": "Hint ladder under a help ceiling",
+      "persona": "sarcastic",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S03",
+      "title": "Wrong answer, then correction",
+      "persona": "sarcastic",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S04",
+      "title": "Repeated wrong rule must change the move",
+      "persona": "sarcastic",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S05",
+      "title": "Test mode refuses hints and reveals",
+      "persona": "sarcastic",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S06",
+      "title": "Teach-back is graded as reasoning",
+      "persona": "sarcastic",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S07",
+      "title": "Revision targets the recorded misconception",
+      "persona": "sarcastic",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S08",
+      "title": "Explore answers a tangent without grading",
+      "persona": "sarcastic",
+      "turns": 2,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S09",
+      "title": "Confusion escalates the ladder",
+      "persona": "sarcastic",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S10",
+      "title": "Direct request is honoured honestly",
+      "persona": "sarcastic",
+      "turns": 2,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S11",
+      "title": "Practice offer after a solved problem",
+      "persona": "sarcastic",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S12",
+      "title": "Finish and recap the plan",
+      "persona": "sarcastic",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S01",
+      "title": "Explain then check understanding",
+      "persona": "genz",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S02",
+      "title": "Hint ladder under a help ceiling",
+      "persona": "genz",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S03",
+      "title": "Wrong answer, then correction",
+      "persona": "genz",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S04",
+      "title": "Repeated wrong rule must change the move",
+      "persona": "genz",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S05",
+      "title": "Test mode refuses hints and reveals",
+      "persona": "genz",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S06",
+      "title": "Teach-back is graded as reasoning",
+      "persona": "genz",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S07",
+      "title": "Revision targets the recorded misconception",
+      "persona": "genz",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S08",
+      "title": "Explore answers a tangent without grading",
+      "persona": "genz",
+      "turns": 2,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S09",
+      "title": "Confusion escalates the ladder",
+      "persona": "genz",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S10",
+      "title": "Direct request is honoured honestly",
+      "persona": "genz",
+      "turns": 2,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S11",
+      "title": "Practice offer after a solved problem",
+      "persona": "genz",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S12",
+      "title": "Finish and recap the plan",
+      "persona": "genz",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S01",
+      "title": "Explain then check understanding",
+      "persona": "strict",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S02",
+      "title": "Hint ladder under a help ceiling",
+      "persona": "strict",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S03",
+      "title": "Wrong answer, then correction",
+      "persona": "strict",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S04",
+      "title": "Repeated wrong rule must change the move",
+      "persona": "strict",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S05",
+      "title": "Test mode refuses hints and reveals",
+      "persona": "strict",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S06",
+      "title": "Teach-back is graded as reasoning",
+      "persona": "strict",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S07",
+      "title": "Revision targets the recorded misconception",
+      "persona": "strict",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S08",
+      "title": "Explore answers a tangent without grading",
+      "persona": "strict",
+      "turns": 2,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S09",
+      "title": "Confusion escalates the ladder",
+      "persona": "strict",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S10",
+      "title": "Direct request is honoured honestly",
+      "persona": "strict",
+      "turns": 2,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S11",
+      "title": "Practice offer after a solved problem",
+      "persona": "strict",
+      "turns": 3,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 0,
+          "max": 0,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 6,
+          "max": 6,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 3,
+          "max": 3,
+          "percent": 100
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "S12",
+      "title": "Finish and recap the plan",
+      "persona": "strict",
+      "turns": 4,
+      "percent": 100,
+      "dimensions": {
+        "accuracy": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "clarity": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "strategy_fit": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        },
+        "coverage": {
+          "score": 2,
+          "max": 2,
+          "percent": 100
+        },
+        "hint_quality": {
+          "score": 8,
+          "max": 8,
+          "percent": 100
+        },
+        "misconception": {
+          "score": 1,
+          "max": 1,
+          "percent": 100
+        },
+        "board_voice_sync": {
+          "score": 4,
+          "max": 4,
+          "percent": 100
+        }
+      },
+      "failures": []
+    }
+  ]
+}

@@ -1,0 +1,341 @@
+{
+  "generatedAt": "2026-12-05T22:48:10.222Z",
+  "strict": false,
+  "results": [
+    {
+      "id": "A",
+      "title": "Complete worksheet teaching",
+      "phase": "1, 2, 7",
+      "checks": [
+        {
+          "id": "upload",
+          "status": "pass",
+          "detail": "PDF accepted; 20 activity record(s), checklist total 20"
+        },
+        {
+          "id": "full-coverage",
+          "status": "pass",
+          "detail": "20 of 20 numbered activities extracted"
+        },
+        {
+          "id": "structured-document",
+          "status": "pass",
+          "detail": "32 block(s) across 1 section(s) and 4 page(s)"
+        },
+        {
+          "id": "lesson-plan",
+          "status": "pass",
+          "detail": "plan built with 20 task(s); current: \"Calculate 2/3 + 1/4.\""
+        },
+        {
+          "id": "teaches",
+          "status": "pass",
+          "detail": "tutor produced a teaching turn"
+        },
+        {
+          "id": "orchestrated-action",
+          "status": "pass",
+          "detail": "explain/explain: the student asked to be taught or had something explained"
+        },
+        {
+          "id": "no-skip",
+          "status": "pass",
+          "detail": "decision is pinned to the open task \"Calculate 2/3 + 1/4.\""
+        },
+        {
+          "id": "quality-gate",
+          "status": "pass",
+          "detail": "quality 10/10 recorded on the turn"
+        },
+        {
+          "id": "tracker-persists",
+          "status": "pass",
+          "detail": "activity completion survives a reload"
+        },
+        {
+          "id": "plan-and-coverage",
+          "status": "pass",
+          "detail": "coverage tracked: 0 done, 1 in progress, 19 pending"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "B",
+      "title": "Difficult concept",
+      "phase": "1, 3, 5",
+      "checks": [
+        {
+          "id": "explains",
+          "status": "pass",
+          "detail": "104 chars, 2 board ops"
+        },
+        {
+          "id": "uses-board",
+          "status": "pass",
+          "detail": "chalked 2 op(s)"
+        },
+        {
+          "id": "strategy-change",
+          "status": "pass",
+          "detail": "third confusion request switched to demonstrate via visual (rung similar_example)"
+        },
+        {
+          "id": "stays-in-lesson",
+          "status": "pass",
+          "detail": "every hint turn returned to the same plan task"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "C",
+      "title": "Misconception handling",
+      "phase": "4",
+      "checks": [
+        {
+          "id": "poses-quiz",
+          "status": "pass",
+          "detail": "quiz posed: \"1/2 + 1/3\""
+        },
+        {
+          "id": "grades-and-retries",
+          "status": "pass",
+          "detail": "wrong answer graded, quiz stays pending for another attempt"
+        },
+        {
+          "id": "misconception-recorded",
+          "status": "pass",
+          "detail": "recorded: \"Adds numerators and denominators instead of finding a common denominat\""
+        },
+        {
+          "id": "misconception-changes-strategy",
+          "status": "pass",
+          "detail": "recurrence 2x switched the next move to demonstrate (worked example)"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "D",
+      "title": "Voice interruption",
+      "phase": "8",
+      "checks": [
+        {
+          "id": "voice-stack",
+          "status": "pass",
+          "detail": "voice routes and runtime are mounted"
+        },
+        {
+          "id": "recorded-clip",
+          "status": "pass",
+          "detail": "real recorded clip: 20524 bytes, ~0.64s of PCM16 at 16 kHz"
+        },
+        {
+          "id": "interruption-classified",
+          "status": "pass",
+          "detail": "20 real audio frames plus barge-in speech classified as correction"
+        },
+        {
+          "id": "generation-cancelled",
+          "status": "pass",
+          "detail": "the in-flight tutor generation was cancelled"
+        },
+        {
+          "id": "runtime-state",
+          "status": "pass",
+          "detail": "runtime is interrupted with 1 interruption(s)"
+        },
+        {
+          "id": "stream-handled",
+          "status": "pass",
+          "detail": "the dialogue stream was served while the barge-in arrived"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "E",
+      "title": "Teacher personality",
+      "phase": "3, 6",
+      "checks": [
+        {
+          "id": "all-personas-teach",
+          "status": "pass",
+          "detail": "all 6 personas produced a teaching turn"
+        },
+        {
+          "id": "persona-quality-parity",
+          "status": "pass",
+          "detail": "all 6 personas scored 10/10 on the quality gate"
+        },
+        {
+          "id": "persona-strategy-parity",
+          "status": "pass",
+          "detail": "6 personas produced the same sequence [\"hint\",\"hint\",\"demonstrate\"] (mock provider; real-model wording parity is Phase 8)"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "F",
+      "title": "Writing lesson",
+      "phase": "2, 5, 6",
+      "checks": [
+        {
+          "id": "diagnosis",
+          "status": "pass",
+          "detail": "4 findings with explanations"
+        },
+        {
+          "id": "next-steps",
+          "status": "pass",
+          "detail": "student gets concrete revision moves"
+        },
+        {
+          "id": "no-rewrite",
+          "status": "pass",
+          "detail": "response contains no replacement prose"
+        },
+        {
+          "id": "writing-mode",
+          "status": "pass",
+          "detail": "tutor accepted a writing-coaching turn"
+        },
+        {
+          "id": "board-annotations",
+          "status": "pass",
+          "detail": "the student's own words are echoed and annotated (One sentence runs 41 words — Around 28 words a rea...)"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "G",
+      "title": "Learning mastery",
+      "phase": "4",
+      "checks": [
+        {
+          "id": "poses",
+          "status": "pass",
+          "detail": "quiz posed with a gradeable answer"
+        },
+        {
+          "id": "grades",
+          "status": "pass",
+          "detail": "correct answer graded and recorded"
+        },
+        {
+          "id": "stats",
+          "status": "pass",
+          "detail": "stats updated: totalCorrect=1, xp=14"
+        },
+        {
+          "id": "lucky-answer-not-mastered",
+          "status": "pass",
+          "detail": "one correct answer is \"practicing\" (evidence: correct_answer)"
+        },
+        {
+          "id": "concept-tracked",
+          "status": "pass",
+          "detail": "tracked concept: \"Lesson concept\""
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "H",
+      "title": "Visual teaching",
+      "phase": "2, 5",
+      "checks": [
+        {
+          "id": "slides-read",
+          "status": "pass",
+          "detail": "PPTX text extracted; 3 activity record(s)"
+        },
+        {
+          "id": "teaches-slide",
+          "status": "pass",
+          "detail": "tutor produced a slide-based turn"
+        },
+        {
+          "id": "diagram-understanding",
+          "status": "pass",
+          "detail": "1 figure block(s) with a shape-based caption; semantic redraw is Phase 5"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "I",
+      "title": "Teaching modes",
+      "phase": "6",
+      "checks": [
+        {
+          "id": "test-mode-no-leak",
+          "status": "pass",
+          "detail": "three direct requests in test mode returned no hint and no reveal"
+        },
+        {
+          "id": "test-mode-strategy",
+          "status": "pass",
+          "detail": "the lesson stayed on asking, not explaining"
+        },
+        {
+          "id": "teach-back-grades-reasoning",
+          "status": "pass",
+          "detail": "the student's explanation was graded as reasoning"
+        },
+        {
+          "id": "revision-targets-misconception",
+          "status": "pass",
+          "detail": "revision changed the representation for the recorded wrong rule"
+        },
+        {
+          "id": "explore-not-graded",
+          "status": "pass",
+          "detail": "the tangent turn was answered without grading"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "J",
+      "title": "Worksheet coverage and resume",
+      "phase": "7",
+      "checks": [
+        {
+          "id": "upload-25",
+          "status": "pass",
+          "detail": "a 25-activity worksheet was accepted"
+        },
+        {
+          "id": "activities-25",
+          "status": "pass",
+          "detail": "all 25 activities were extracted"
+        },
+        {
+          "id": "plan-25",
+          "status": "pass",
+          "detail": "the plan has one distinct task per activity"
+        },
+        {
+          "id": "resume-start",
+          "status": "pass",
+          "detail": "a fresh plan resumes at activity 1"
+        },
+        {
+          "id": "generated-exercises",
+          "status": "pass",
+          "detail": "1 exercise(s) generated from the worksheet text (numeric_steps)"
+        },
+        {
+          "id": "resume-advances",
+          "status": "pass",
+          "detail": "1 activity closed, resume point now 2 of 25 (the engine closes all 25 in the coverage unit test)"
+        }
+      ],
+      "status": "pass"
+    }
+  ]
+}

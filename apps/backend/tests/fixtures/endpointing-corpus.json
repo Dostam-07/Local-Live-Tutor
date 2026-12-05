@@ -1,0 +1,128 @@
+[
+  {
+    "id": "ep-01",
+    "speakerId": "spk-a",
+    "category": "complete_answer",
+    "transcript": "I think the answer is twelve.",
+    "silenceEvaluatedMs": 1100,
+    "humanAnnotatedBoundaryMs": 1050,
+    "expectedShouldCommit": true
+  },
+  {
+    "id": "ep-02",
+    "speakerId": "spk-a",
+    "category": "complete_answer",
+    "transcript": "Photosynthesis uses sunlight",
+    "silenceEvaluatedMs": 950,
+    "humanAnnotatedBoundaryMs": 900,
+    "expectedShouldCommit": true
+  },
+  {
+    "id": "ep-03",
+    "speakerId": "spk-b",
+    "category": "incomplete_math",
+    "transcript": "two x plus",
+    "silenceEvaluatedMs": 950,
+    "humanAnnotatedBoundaryMs": 1700,
+    "expectedShouldCommit": false
+  },
+  {
+    "id": "ep-04",
+    "speakerId": "spk-b",
+    "category": "incomplete_math",
+    "transcript": "three fourths divided by",
+    "silenceEvaluatedMs": 1100,
+    "humanAnnotatedBoundaryMs": 1800,
+    "expectedShouldCommit": false
+  },
+  {
+    "id": "ep-05",
+    "speakerId": "spk-c",
+    "category": "incomplete_math",
+    "transcript": "open parenthesis x + 3",
+    "silenceEvaluatedMs": 1200,
+    "humanAnnotatedBoundaryMs": 1900,
+    "expectedShouldCommit": false
+  },
+  {
+    "id": "ep-06",
+    "speakerId": "spk-c",
+    "category": "filler_pause",
+    "transcript": "the capital of France is um",
+    "silenceEvaluatedMs": 1150,
+    "humanAnnotatedBoundaryMs": 1850,
+    "expectedShouldCommit": false
+  },
+  {
+    "id": "ep-07",
+    "speakerId": "spk-d",
+    "category": "filler_pause",
+    "transcript": "let me think",
+    "silenceEvaluatedMs": 1300,
+    "humanAnnotatedBoundaryMs": 2000,
+    "expectedShouldCommit": false
+  },
+  {
+    "id": "ep-08",
+    "speakerId": "spk-d",
+    "category": "incomplete_clause",
+    "transcript": "plants take in carbon dioxide because",
+    "silenceEvaluatedMs": 1000,
+    "humanAnnotatedBoundaryMs": 1600,
+    "expectedShouldCommit": false
+  },
+  {
+    "id": "ep-09",
+    "speakerId": "spk-e",
+    "category": "incomplete_clause",
+    "transcript": "if we multiply both sides by",
+    "silenceEvaluatedMs": 1050,
+    "humanAnnotatedBoundaryMs": 1600,
+    "expectedShouldCommit": false
+  },
+  {
+    "id": "ep-10",
+    "speakerId": "spk-e",
+    "category": "terminal_punctuation",
+    "transcript": "Can you give me a hint?",
+    "silenceEvaluatedMs": 1050,
+    "humanAnnotatedBoundaryMs": 1000,
+    "expectedShouldCommit": true
+  },
+  {
+    "id": "ep-11",
+    "speakerId": "spk-f",
+    "category": "multilingual_danda",
+    "transcript": "यह पानी है।",
+    "silenceEvaluatedMs": 1050,
+    "humanAnnotatedBoundaryMs": 1000,
+    "expectedShouldCommit": true
+  },
+  {
+    "id": "ep-12",
+    "speakerId": "spk-f",
+    "category": "complete_answer",
+    "transcript": "Option B",
+    "silenceEvaluatedMs": 950,
+    "humanAnnotatedBoundaryMs": 900,
+    "expectedShouldCommit": true
+  },
+  {
+    "id": "ep-13",
+    "speakerId": "spk-g",
+    "category": "max_silence_cap",
+    "transcript": "maybe three and",
+    "silenceEvaluatedMs": 2250,
+    "humanAnnotatedBoundaryMs": 2200,
+    "expectedShouldCommit": true
+  },
+  {
+    "id": "ep-14",
+    "speakerId": "spk-g",
+    "category": "incomplete_math",
+    "transcript": "y =",
+    "silenceEvaluatedMs": 850,
+    "humanAnnotatedBoundaryMs": 1700,
+    "expectedShouldCommit": false
+  }
+]

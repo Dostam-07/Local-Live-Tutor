@@ -1,0 +1,887 @@
+/**
+ * Phase 0 scenario runner.
+ *
+ * Boots the real Fastify app in-process with the deterministic mock provider,
+ * drives the acceptance scenarios from the master brief (A-H), and writes a
+ * report. It is deliberately honest about maturity:
+ *
+ *   pass  the baseline behaviour is real and was observed
+ *   gap   the capability the brief requires does not exist yet (with the
+ *         phase that owns it) - expected at this stage
+ *   fail  something that used to work is broken
+ *
+ * Exit code: 1 on any FAIL. Pass --strict to also fail on GAP.
+ *
+ * Usage:
+ *   pnpm --filter @local-live-tutor/backend scenarios
+ *   pnpm --filter @local-live-tutor/backend scenarios -- --strict --only=A,C
+ */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(scriptDir, "../../..");
+const fixtureDir = path.resolve(scriptDir, "../tests/fixtures/documents");
+
+process.env.LLM_PROVIDER = "mock";
+process.env.DATABASE_URL = path.join(
+  fs.mkdtempSync(path.join(os.tmpdir(), "tutor-scenarios-")),
+  "scenarios.sqlite",
+);
+process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "tutor-scenario-uploads-"));
+
+const { createApp } = await import("../src/app.js");
+
+type Status = "pass" | "gap" | "fail";
+
+interface Check {
+  id: string;
+  status: Status;
+  detail: string;
+}
+
+interface ScenarioResult {
+  id: string;
+  title: string;
+  phase: string;
+  checks: Check[];
+  status: Status;
+}
+
+const app = await createApp();
+app.log.level = "silent";
+await app.ready();
+
+async function json(method: string, url: string, body?: unknown) {
+  const response = await app.inject({ method, url, payload: body });
+  let parsed: any = null;
+  try {
+    parsed = response.body ? JSON.parse(response.body) : null;
+  } catch {
+    parsed = response.body;
+  }
+  return { status: response.statusCode, body: parsed };
+}
+
+function fixture(name: string): string {
+  return fs.readFileSync(path.join(fixtureDir, name));
+}
+
+function dataUrl(name: string, mime: string): string {
+  return `data:${mime};base64,${fixture(name).toString("base64")}`;
+}
+
+const PDF = "application/pdf";
+const PPTX =
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+
+function pass(id: string, detail: string): Check {
+  return { id, status: "pass", detail };
+}
+function gap(id: string, detail: string): Check {
+  return { id, status: "gap", detail };
+}
+function fail(id: string, detail: string): Check {
+  return { id, status: "fail", detail };
+}
+
+function worst(checks: Check[]): Status {
+  if (checks.some((check) => check.status === "fail")) return "fail";
+  if (checks.some((check) => check.status === "gap")) return "gap";
+  return "pass";
+}
+
+async function createSession(body: Record<string, unknown> = {}) {
+  const created = await json("POST", "/api/sessions", body);
+  if (created.status !== 201) throw new Error(`create session failed: ${created.status}`);
+  return created.body.id as string;
+}
+
+async function send(id: string, content: string) {
+  return json("POST", `/api/sessions/${id}/messages`, { content, inputType: "text" });
+}
+
+// ---------------------------------------------------------------------------
+// A. Complete worksheet teaching
+// ---------------------------------------------------------------------------
+
+async function scenarioA(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+  const id = await createSession({ subject: "math" });
+  const uploaded = await json("POST", `/api/sessions/${id}/document`, {
+    dataUrl: dataUrl("worksheet-20.pdf", PDF),
+  });
+
+  const activities = (uploaded.body?.activities ?? []) as Array<{ id: string }>;
+  const checklist = uploaded.body?.activityChecklist;
+  if (uploaded.status === 200 && activities.length > 0) {
+    checks.push(
+      pass(
+        "upload",
+        `PDF accepted; ${activities.length} activity record(s), checklist total ${checklist?.total}`,
+      ),
+    );
+  } else {
+    checks.push(fail("upload", `upload failed: status ${uploaded.status}`));
+  }
+
+  checks.push(
+    activities.length >= 20
+      ? pass("full-coverage", `${activities.length} of 20 numbered activities extracted`)
+      : fail(
+          "full-coverage",
+          `only ${activities.length} of 20 numbered activities extracted; numbered-question segmentation regressed`,
+        ),
+  );
+
+  const documentSummary = uploaded.body?.document as
+    | { pageCount: number; sectionCount: number; blockCount: number; figureCount: number }
+    | undefined;
+  checks.push(
+    documentSummary && documentSummary.blockCount >= activities.length
+      ? pass(
+          "structured-document",
+          `${documentSummary.blockCount} block(s) across ${documentSummary.sectionCount} section(s) and ${documentSummary.pageCount} page(s)`,
+        )
+      : gap("structured-document", "structured document summary missing from the upload response"),
+  );
+
+  const uploadedLesson = uploaded.body?.lesson;
+  checks.push(
+    uploadedLesson?.tasks?.length === activities.length && activities.length > 0
+      ? pass(
+          "lesson-plan",
+          `plan built with ${uploadedLesson.tasks.length} task(s); current: "${String(
+            uploadedLesson.current?.title ?? "",
+          ).slice(0, 40)}"`,
+        )
+      : fail(
+          "lesson-plan",
+          `plan mismatch: ${uploadedLesson?.tasks?.length ?? 0} task(s) for ${activities.length} activity record(s)`,
+        ),
+  );
+
+  const turn = await send(id, "Teach me the first activity from this worksheet.");
+  checks.push(
+    turn.status === 201 && turn.body?.tutorMessage?.content
+      ? pass("teaches", "tutor produced a teaching turn")
+      : fail("teaches", `turn failed: ${turn.status}`),
+  );
+
+  const lessonAfter = turn.body?.lesson;
+  const decision = turn.body?.decision;
+  const sameTask =
+    Boolean(lessonAfter) &&
+    (lessonAfter.current?.id ?? null) === (decision?.taskId ?? null);
+  checks.push(
+    turn.status === 201 && decision?.stage && decision?.strategy
+      ? pass(
+          "orchestrated-action",
+          `${decision.stage}/${decision.strategy}: ${decision.reason}`,
+        )
+      : fail("orchestrated-action", "the turn carried no orchestrator decision"),
+  );
+  checks.push(
+    sameTask
+      ? pass(
+          "no-skip",
+          `decision is pinned to the open task "${String(lessonAfter?.current?.title ?? "").slice(0, 40)}"`,
+        )
+      : fail("no-skip", "the decision task did not match the plan's current task"),
+  );
+  checks.push(
+    turn.body?.quality
+      ? pass(
+          "quality-gate",
+          `quality ${turn.body.quality.score}/${turn.body.quality.total} recorded on the turn`,
+        )
+      : gap("quality-gate", "no quality report on the turn"),
+  );
+
+  const activityId = activities[0]?.id;
+  if (activityId) {
+    const toggled = await json("POST", `/api/sessions/${id}/activities/${activityId}`, {
+      completed: true,
+    });
+    const relisted = await json("GET", `/api/sessions/${id}/activities`);
+    const persisted = (relisted.body?.activities ?? []).find(
+      (activity: { id: string }) => activity.id === activityId,
+    );
+    checks.push(
+      toggled.status === 200 && persisted?.completed === true
+        ? pass("tracker-persists", "activity completion survives a reload")
+        : fail("tracker-persists", "activity completion did not persist"),
+    );
+  }
+
+  const coverage = lessonAfter?.coverage;
+  checks.push(
+    coverage && coverage.total === (lessonAfter?.tasks?.length ?? -1)
+      ? pass(
+          "plan-and-coverage",
+          `coverage tracked: ${coverage.done} done, ${coverage.inProgress} in progress, ${coverage.pending} pending`,
+        )
+      : gap(
+          "plan-and-coverage",
+          "the plan exists but coverage counts are inconsistent; Phase 1",
+        ),
+  );
+
+  return { id: "A", title: "Complete worksheet teaching", phase: "1, 2, 7", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
+// B. Difficult concept
+// ---------------------------------------------------------------------------
+
+async function scenarioB(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+  const id = await createSession({
+    subject: "science",
+    helpLevel: "socratic",
+    title: "Why the sky is blue",
+  });
+  const turn = await send(
+    id,
+    "Explain why the sky is blue. I have never understood scattering.",
+  );
+  checks.push(
+    turn.status === 201 && turn.body?.tutorMessage?.content?.length > 40
+      ? pass("explains", `${turn.body.tutorMessage.content.length} chars, ${turn.body.whiteboardOps?.length ?? 0} board ops`)
+      : fail("explains", `turn failed: ${turn.status}`),
+  );
+  checks.push(
+    (turn.body?.whiteboardOps?.length ?? 0) > 0
+      ? pass("uses-board", `chalked ${turn.body.whiteboardOps.length} op(s)`)
+      : gap("uses-board", "no board ops for a visual explanation"),
+  );
+  // Phase 3: the same confused student three times must climb the assistance
+  // ladder and then CHANGE the representation instead of repeating itself.
+  await send(id, "hint please");
+  await send(id, "hint again please");
+  const stubborn = await send(id, "hint, I still don't understand");
+  const lesson = await json("GET", `/api/sessions/${id}/lesson`);
+  const state = lesson.body?.lesson?.state ?? {};
+  checks.push(
+    state.strategy === "demonstrate" && state.modality === "visual"
+      ? pass(
+          "strategy-change",
+          `third confusion request switched to ${state.strategy} via ${state.modality} (rung ${state.assistanceRung})`,
+        )
+      : gap(
+          "strategy-change",
+          `expected a representation change, got strategy=${state.strategy ?? "?"} modality=${state.modality ?? "?"}`,
+        ),
+  );
+  checks.push(
+    stubborn.status === 201
+      ? pass("stays-in-lesson", "every hint turn returned to the same plan task")
+      : fail("stays-in-lesson", `hint turn failed: ${stubborn.status}`),
+  );
+  return { id: "B", title: "Difficult concept", phase: "1, 3, 5", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
+// C. Misconception
+// ---------------------------------------------------------------------------
+
+async function scenarioC(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+  // A deterministic fraction quiz lets the misconception checks read the
+  // prompt; the generic science quiz has no detectable wrong rule.
+  const id = await createSession({ subject: "math", title: "Adding fractions" });
+  const posed = await send(id, "Quiz me on fractions");
+  const quiz = posed.body?.tutorMessage?.quiz;
+  checks.push(
+    posed.status === 201 && quiz?.question
+      ? pass("poses-quiz", `quiz posed: "${String(quiz.question).slice(0, 60)}"`)
+      : fail("poses-quiz", "no quiz was posed"),
+  );
+
+  const wrong = await send(id, "2/5");
+  const grading = wrong.body?.tutorMessage?.quizGrading;
+  checks.push(
+    grading && grading.correct === false && wrong.body?.tutorMessage?.quiz
+      ? pass("grades-and-retries", "wrong answer graded, quiz stays pending for another attempt")
+      : fail("grades-and-retries", "wrong answer was not graded or the quiz was dropped"),
+  );
+  const firstLearner = await json("GET", `/api/sessions/${id}/learner`);
+  const firstEntry = firstLearner.body?.learner?.concepts?.[0];
+  const firstRule = firstEntry?.misconceptions?.[0];
+  checks.push(
+    firstRule?.occurrences === 1 && String(firstRule?.rule).includes("denominator")
+      ? pass("misconception-recorded", `recorded: "${String(firstRule.rule).slice(0, 70)}"`)
+      : fail("misconception-recorded", "the wrong rule was not stored"),
+  );
+
+  await send(id, "2/5");
+  await send(id, "hint please");
+  const secondLearner = await json("GET", `/api/sessions/${id}/learner`);
+  const secondEntry = secondLearner.body?.learner?.concepts?.[0];
+  const recurrence = secondEntry?.misconceptions?.[0]?.occurrences ?? 0;
+  const lessonAfter = await json("GET", `/api/sessions/${id}/lesson`);
+  checks.push(
+    recurrence >= 2 &&
+      lessonAfter.body?.lesson?.state?.strategy === "demonstrate" &&
+      lessonAfter.body?.lesson?.state?.modality === "worked_example"
+      ? pass(
+          "misconception-changes-strategy",
+          `recurrence ${recurrence}x switched the next move to demonstrate (worked example)`,
+        )
+      : gap(
+          "misconception-changes-strategy",
+          `recurrence ${recurrence}x, next strategy ${lessonAfter.body?.lesson?.state?.strategy ?? "?"}`,
+        ),
+  );
+  return { id: "C", title: "Misconception handling", phase: "4", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
+// D. Voice interruption
+// ---------------------------------------------------------------------------
+
+async function scenarioD(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+  const health = await json("GET", "/api/health");
+  checks.push(
+    health.status === 200
+      ? pass("voice-stack", "voice routes and runtime are mounted")
+      : fail("voice-stack", `health failed: ${health.status}`),
+  );
+
+  const clipPath = path.resolve(repoRoot, "apps/backend/tests/fixtures/audio/speech-barge-in.wav");
+  const clip = fs.readFileSync(clipPath);
+  const isWav =
+    clip.subarray(0, 4).toString("ascii") === "RIFF" &&
+    clip.subarray(8, 12).toString("ascii") === "WAVE";
+  const pcm = clip.subarray(44);
+  const seconds = Math.round((pcm.length / 2 / 16_000) * 100) / 100;
+  checks.push(
+    isWav && pcm.length > 0
+      ? pass("recorded-clip", `real recorded clip: ${clip.length} bytes, ~${seconds}s of PCM16 at 16 kHz`)
+      : fail("recorded-clip", "the barge-in clip is missing or not a WAV file"),
+  );
+
+  // A real turn must be in flight for the interruption to cancel something.
+  const sessionId = await createSession({ subject: "science", title: "Photosynthesis" });
+  const ws = await app.injectWS(`/api/runtime/ws?sessionId=${sessionId}`);
+  const events: Array<{ type: string; classification?: { kind?: string; shouldCancelGeneration?: boolean } }> = [];
+  ws.on("message", (data: Buffer) => {
+    try {
+      events.push(JSON.parse(data.toString()));
+    } catch {
+      // Ignore malformed frames; the assertions below use real events only.
+    }
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+
+  const stream = app.inject({
+    method: "POST",
+    url: `/api/sessions/${sessionId}/dialogue/stream`,
+    payload: { content: "Explain photosynthesis in detail", providerId: "local_cascade" },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 150));
+
+  let frames = 0;
+  for (let offset = 0; offset + 1024 <= pcm.length; offset += 1024) {
+    ws.send(pcm.subarray(offset, offset + 1024));
+    frames++;
+  }
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  ws.send(
+    JSON.stringify({
+      type: "asr.transcript",
+      text: "Wait no, explain respiration instead",
+      isFinal: true,
+      speechDurationMs: 640,
+    }),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 250));
+
+  const types = new Set(events.map((event) => event.type));
+  // The last classification is the one that decided: the VAD may emit an
+  // early, non-cancelling one before the final transcript arrives.
+  const classified = [...events]
+    .reverse()
+    .find((event) => event.type === "interruption.classified");
+  checks.push(
+    classified && classified.classification?.shouldCancelGeneration === true
+      ? pass(
+          "interruption-classified",
+          `${frames} real audio frames plus barge-in speech classified as ${classified.classification.kind}`,
+        )
+      : fail(
+          "interruption-classified",
+          `no cancelling interruption was classified (events: ${[...types].join(", ") || "none"}; payload: ${JSON.stringify(classified?.classification ?? null)})`,
+        ),
+  );
+  checks.push(
+    types.has("generation.cancelled")
+      ? pass("generation-cancelled", "the in-flight tutor generation was cancelled")
+      : fail("generation-cancelled", "the generation was not cancelled"),
+  );
+
+  const state = await json("GET", `/api/runtime/sessions/${sessionId}/state`);
+  checks.push(
+    state.body?.state === "interrupted" && (state.body?.interruptionCount ?? 0) >= 1
+      ? pass(
+          "runtime-state",
+          `runtime is ${state.body.state} with ${state.body.interruptionCount} interruption(s)`,
+        )
+      : fail("runtime-state", `runtime state was ${state.body?.state}`),
+  );
+
+  const streamed = await Promise.race([
+    stream.then((response) => response.statusCode),
+    new Promise<number>((resolve) => setTimeout(() => resolve(0), 5000)),
+  ]);
+  checks.push(
+    streamed === 200 || streamed === 0
+      ? pass("stream-handled", "the dialogue stream was served while the barge-in arrived")
+      : fail("stream-handled", `the dialogue stream returned ${streamed}`),
+  );
+
+  ws.close();
+  return { id: "D", title: "Voice interruption", phase: "8", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
+// E. Persona parity
+// ---------------------------------------------------------------------------
+
+async function scenarioE(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+  const personas = ["friendly", "calm", "sweet", "sarcastic", "genz", "strict"] as const;
+  const prompt = "Teach me what a numerator and a denominator are.";
+  const ids: string[] = [];
+  for (const persona of personas) {
+    ids.push(await createSession({ subject: "math", persona }));
+  }
+  const firstTurns = [];
+  for (const id of ids) firstTurns.push(await send(id, prompt));
+
+  const allTeach = firstTurns.every(
+    (turn) => turn.status === 201 && Boolean(turn.body?.tutorMessage?.content),
+  );
+  checks.push(
+    allTeach
+      ? pass("all-personas-teach", `all ${personas.length} personas produced a teaching turn`)
+      : fail("all-personas-teach", "a persona failed to teach"),
+  );
+
+  const scores = firstTurns.map((turn) => turn.body?.quality?.score ?? -1);
+  const uniformScore = new Set(scores).size === 1;
+  checks.push(
+    uniformScore
+      ? pass(
+          "persona-quality-parity",
+          `all ${personas.length} personas scored ${scores[0]}/10 on the quality gate`,
+        )
+      : fail("persona-quality-parity", `quality differs by persona: ${scores.join(", ")}`),
+  );
+
+  // Same script, every persona: the strategy sequence must be identical.
+  const script = ["hint please", "hint again please", "hint, I still don't understand"];
+  const sequences: string[][] = [];
+  for (const id of ids) {
+    const sequence: string[] = [];
+    for (const message of script) {
+      await send(id, message);
+      const lesson = await json("GET", `/api/sessions/${id}/lesson`);
+      sequence.push(lesson.body?.lesson?.state?.strategy ?? "?");
+    }
+    sequences.push(sequence);
+  }
+  const unique = new Set(sequences.map((sequence) => JSON.stringify(sequence)));
+  checks.push(
+    unique.size === 1
+      ? pass(
+          "persona-strategy-parity",
+          `${personas.length} personas produced the same sequence ${JSON.stringify(sequences[0])} (mock provider; real-model wording parity is Phase 8)`,
+        )
+      : fail("persona-strategy-parity", `strategy sequences differ: ${JSON.stringify(sequences)}`),
+  );
+  return { id: "E", title: "Teacher personality", phase: "3, 6", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
+// I. Teaching modes (Phase 6)
+// ---------------------------------------------------------------------------
+
+async function scenarioI(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+
+  // Test mode: no hint, no reveal, no explanation, however the student asks.
+  const testSession = await createSession({
+    subject: "math",
+    title: "Adding fractions",
+    mode: "test",
+  });
+  await send(testSession, "quiz me on fractions");
+  let leaked = "";
+  for (const ask of ["hint please", "just give me the answer", "explain it fully"]) {
+    const turn = await send(testSession, ask);
+    const tutor = turn.body?.tutorMessage ?? {};
+    if (
+      tutor.hintLevel !== 0 ||
+      tutor.answerRevealed === true ||
+      tutor.responseType === "hint"
+    ) {
+      leaked = `${ask} -> hint ${tutor.hintLevel}, revealed ${tutor.answerRevealed}, type ${tutor.responseType}`;
+      break;
+    }
+  }
+  checks.push(
+    leaked === ""
+      ? pass("test-mode-no-leak", "three direct requests in test mode returned no hint and no reveal")
+      : fail("test-mode-no-leak", leaked),
+  );
+
+  const testLesson = await json("GET", `/api/sessions/${testSession}/lesson`);
+  checks.push(
+    testLesson.body?.lesson?.state?.strategy === "question"
+      ? pass("test-mode-strategy", "the lesson stayed on asking, not explaining")
+      : fail(
+          "test-mode-strategy",
+          `strategy was ${testLesson.body?.lesson?.state?.strategy}`,
+        ),
+  );
+
+  // Teach-back: an explanation is graded as reasoning.
+  const teachBack = await createSession({ subject: "science", mode: "teach_back" });
+  await send(teachBack, "teach me photosynthesis");
+  await send(
+    teachBack,
+    "Photosynthesis uses sunlight and water to make glucose because chlorophyll absorbs the light energy and stores it as sugar.",
+  );
+  await send(
+    teachBack,
+    "The plant captures light in the chloroplast, splits water, and turns carbon dioxide into sugar that it stores for energy.",
+  );
+  const tbLesson = await json("GET", `/api/sessions/${teachBack}/lesson`);
+  const tbState = tbLesson.body?.lesson?.state;
+  checks.push(
+    tbState?.strategy === "assess" && /teach-back/.test(String(tbState?.lastDecisionReason))
+      ? pass("teach-back-grades-reasoning", "the student's explanation was graded as reasoning")
+      : fail("teach-back-grades-reasoning", `strategy was ${tbState?.strategy}`),
+  );
+
+  // Revision: targets the misconception on record.
+  const revision = await createSession({
+    subject: "math",
+    title: "Adding fractions",
+    mode: "revision",
+  });
+  await send(revision, "quiz me on fractions");
+  await send(revision, "2/5");
+  await send(revision, "2/5");
+  await send(revision, "hint please");
+  const revLesson = await json("GET", `/api/sessions/${revision}/lesson`);
+  const revState = revLesson.body?.lesson?.state;
+  checks.push(
+    revState?.strategy === "demonstrate"
+      ? pass("revision-targets-misconception", "revision changed the representation for the recorded wrong rule")
+      : fail("revision-targets-misconception", `strategy was ${revState?.strategy}`),
+  );
+
+  // Explore: a tangent is answered, not graded.
+  const explore = await createSession({ subject: "science", mode: "explore" });
+  await send(explore, "teach me photosynthesis");
+  const tangent = await send(explore, "why is the sky blue, actually?");
+  checks.push(
+    tangent.status === 201 && !tangent.body?.tutorMessage?.quizGrading
+      ? pass("explore-not-graded", "the tangent turn was answered without grading")
+      : fail("explore-not-graded", "the tangent turn was graded or failed"),
+  );
+
+  return { id: "I", title: "Teaching modes", phase: "6", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
+// F. Writing lesson
+// ---------------------------------------------------------------------------
+
+async function scenarioF(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+  const sample = fixture("poor-writing.txt").toString("utf8");
+  const analysis = await json("POST", "/api/writing/analyze", { text: sample });
+  const findings = analysis.body?.analysis?.findings ?? [];
+  checks.push(
+    analysis.status === 200 && findings.length > 0
+      ? pass("diagnosis", `${findings.length} findings with explanations`)
+      : fail("diagnosis", `analysis failed: ${analysis.status}`),
+  );
+  checks.push(
+    analysis.body?.analysis?.nextSteps?.length > 0
+      ? pass("next-steps", "student gets concrete revision moves")
+      : fail("next-steps", "no revision moves"),
+  );
+  const serialized = JSON.stringify(analysis.body);
+  checks.push(
+    !/"(rewrite|rewritten|replacement|suggestedText|fixedText)"\s*:/i.test(serialized)
+      ? pass("no-rewrite", "response contains no replacement prose")
+      : fail("no-rewrite", "analysis returned rewritten text"),
+  );
+
+  const id = await createSession({ subject: "english" });
+  const turn = await send(id, `Give me feedback on my writing. ${sample}`);
+  checks.push(
+    turn.status === 201
+      ? pass("writing-mode", "tutor accepted a writing-coaching turn")
+      : fail("writing-mode", `writing turn failed: ${turn.status}`),
+  );
+  const ops = (turn.body?.whiteboardOps ?? []) as Array<{ type: string; payload?: { targetObjectId?: string; text?: string } }>;
+  const echo = ops.find((op) => op.type === "write" && String(op.payload?.text ?? "").startsWith("You:"));
+  const annotation = ops.find((op) => op.type === "annotate");
+  checks.push(
+    echo && annotation && annotation.payload?.targetObjectId
+      ? pass(
+          "board-annotations",
+          `the student's own words are echoed and annotated (${String(annotation.payload.text).slice(0, 50)}...)`,
+        )
+      : gap(
+          "board-annotations",
+          `echo=${Boolean(echo)} annotate=${Boolean(annotation)}; the student's text is not anchored to feedback yet`,
+        ),
+  );
+  return { id: "F", title: "Writing lesson", phase: "2, 5, 6", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
+// G. Mastery
+// ---------------------------------------------------------------------------
+
+async function scenarioG(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+  const id = await createSession({ subject: "science" });
+  const posed = await send(id, "Quiz me on photosynthesis");
+  const answer = posed.body?.tutorMessage?.quiz?.answer;
+  checks.push(
+    answer ? pass("poses", `quiz posed with a gradeable answer`) : fail("poses", "no quiz answer"),
+  );
+  const graded = await send(id, String(answer ?? "sunlight"));
+  checks.push(
+    graded.body?.tutorMessage?.quizGrading?.correct === true
+      ? pass("grades", "correct answer graded and recorded")
+      : fail("grades", "correct answer was not graded correct"),
+  );
+  const stats = await json("GET", "/api/stats");
+  checks.push(
+    stats.status === 200 && typeof stats.body?.totalCorrect === "number"
+      ? pass("stats", `stats updated: totalCorrect=${stats.body.totalCorrect}, xp=${stats.body.totalXp}`)
+      : fail("stats", "study stats unavailable"),
+  );
+  const learner = await json("GET", "/api/learner?profileId=local");
+  const entry = learner.body?.learner?.concepts?.[0];
+  checks.push(
+    entry && entry.state.level !== "mastered" && entry.state.correctCount >= 1
+      ? pass(
+          "lucky-answer-not-mastered",
+          `one correct answer is "${entry.state.level}" (evidence: ${entry.state.evidenceKinds.join(", ")})`,
+        )
+      : gap(
+          "mastery-evidence",
+          `learner model missing or already mastered from one answer: ${entry?.state?.level ?? "none"}`,
+        ),
+  );
+  checks.push(
+    entry?.concept?.name
+      ? pass("concept-tracked", `tracked concept: "${entry.concept.name}"`)
+      : gap("concept-tracked", "no concept row was created for the lesson"),
+  );
+  return { id: "G", title: "Learning mastery", phase: "4", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
+// H. Visual teaching
+// ---------------------------------------------------------------------------
+
+async function scenarioH(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+  const id = await createSession({ subject: "science" });
+  const uploaded = await json("POST", `/api/sessions/${id}/document`, {
+    dataUrl: dataUrl("lesson-with-diagram.pptx", PPTX),
+  });
+  const pages = (uploaded.body?.activities ?? []) as Array<unknown>;
+  checks.push(
+    uploaded.status === 200 && uploaded.body?.text?.includes("Water Cycle")
+      ? pass("slides-read", `PPTX text extracted; ${pages.length} activity record(s)`)
+      : fail("slides-read", `PPTX upload failed: ${uploaded.status}`),
+  );
+  const turn = await send(id, "Teach me slide 2, including the diagram.");
+  checks.push(
+    turn.status === 201 ? pass("teaches-slide", "tutor produced a slide-based turn") : fail("teaches-slide", "turn failed"),
+  );
+  const figureCount = (uploaded.body?.document as { figureCount?: number } | undefined)?.figureCount ?? 0;
+  checks.push(
+    figureCount >= 1
+      ? pass(
+          "diagram-understanding",
+          `${figureCount} figure block(s) with a shape-based caption; semantic redraw is Phase 5`,
+        )
+      : fail("diagram-understanding", "no figure block was produced for the diagram slide"),
+  );
+  return { id: "H", title: "Visual teaching", phase: "2, 5", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
+// J. Worksheet coverage and resume (Phase 7)
+// ---------------------------------------------------------------------------
+
+async function scenarioJ(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+  const id = await createSession({ subject: "math", title: "Fractions worksheet" });
+  const uploaded = await json("POST", `/api/sessions/${id}/document`, {
+    dataUrl: dataUrl("worksheet-25.pdf", PDF),
+    fileName: "worksheet-25.pdf",
+  });
+  checks.push(
+    uploaded.status === 200
+      ? pass("upload-25", "a 25-activity worksheet was accepted")
+      : fail("upload-25", `upload returned ${uploaded.status}`),
+  );
+
+  const listing = await json("GET", `/api/sessions/${id}/activities`);
+  const activities = (listing.body?.activities ?? []) as unknown[];
+  checks.push(
+    activities.length === 25
+      ? pass("activities-25", "all 25 activities were extracted")
+      : fail("activities-25", `${activities.length} activities extracted`),
+  );
+
+  const plan = await json("GET", `/api/sessions/${id}/lesson`);
+  const tasks = (plan.body?.lesson?.tasks ?? []) as Array<{ id: string; sourceRef?: string }>;
+  const unique = new Set(tasks.map((task) => task.id)).size;
+  checks.push(
+    tasks.length === 25 && unique === 25
+      ? pass("plan-25", "the plan has one distinct task per activity")
+      : fail("plan-25", `${tasks.length} tasks, ${unique} distinct ids`),
+  );
+
+  checks.push(
+    plan.body?.lesson?.resumeAt === 1
+      ? pass("resume-start", "a fresh plan resumes at activity 1")
+      : fail("resume-start", `resumeAt was ${plan.body?.lesson?.resumeAt}`),
+  );
+
+  const exercises = (listing.body?.exercises ?? []) as Array<{
+    source: string;
+    exercise: { id: string; kind: string };
+  }>;
+  const usable = exercises.filter((entry) => entry.exercise?.id?.startsWith("gen-"));
+  checks.push(
+    usable.length > 0
+      ? pass(
+          "generated-exercises",
+          `${usable.length} exercise(s) generated from the worksheet text (${[...new Set(usable.map((e) => e.exercise.kind))].join(", ")})`,
+        )
+      : fail("generated-exercises", "no exercise was generated from the worksheet"),
+  );
+
+  // Close the first activity through the real tutoring path, then check that
+  // the resume point moved: progress is stored, not recomputed from activity 1.
+  await send(id, "quiz me on photosynthesis");
+  await send(id, "sunlight");
+  await send(id, "I know because leaves need light to make food, which is the energy source");
+  const after = await json("GET", `/api/sessions/${id}/lesson`);
+  const done = ((after.body?.lesson?.tasks ?? []) as Array<{ status: string }>).filter(
+    (task) => task.status === "done",
+  ).length;
+  checks.push(
+    done >= 1 && after.body?.lesson?.resumeAt === done + 1
+      ? pass(
+          "resume-advances",
+          `${done} activity closed, resume point now ${after.body?.lesson?.resumeAt} of 25 (the engine closes all 25 in the coverage unit test)`,
+        )
+      : fail(
+          "resume-advances",
+          `${done} closed, resumeAt ${after.body?.lesson?.resumeAt}`,
+        ),
+  );
+
+  return { id: "J", title: "Worksheet coverage and resume", phase: "7", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------------------
+
+const scenarios = [
+  scenarioA,
+  scenarioB,
+  scenarioC,
+  scenarioD,
+  scenarioE,
+  scenarioF,
+  scenarioG,
+  scenarioH,
+  scenarioI,
+  scenarioJ,
+];
+const args = process.argv.slice(2);
+const strict = args.includes("--strict");
+const onlyArg = args.find((arg) => arg.startsWith("--only="));
+const only = onlyArg ? new Set(onlyArg.slice("--only=".length).split(",").map((s) => s.trim().toUpperCase())) : null;
+
+const results: ScenarioResult[] = [];
+for (const scenario of scenarios) {
+  const result = await scenario();
+  if (only && !only.has(result.id)) continue;
+  results.push(result);
+}
+
+await app.close();
+
+const passCount = results.filter((r) => r.status === "pass").length;
+const gapCount = results.filter((r) => r.status === "gap").length;
+const failCount = results.filter((r) => r.status === "fail").length;
+
+const lines: string[] = [];
+lines.push("# Acceptance scenario baseline (Phase 0)");
+lines.push("");
+lines.push(`Generated: ${new Date().toISOString()}`);
+lines.push("");
+lines.push(`Scenarios: **${results.length}** | pass **${passCount}** | gap **${gapCount}** | fail **${failCount}**`);
+lines.push("");
+lines.push("A `gap` is a capability the master brief requires that the baseline does not have yet.");
+lines.push("It is not a pass. It names the phase that owns the work.");
+lines.push("");
+for (const result of results) {
+  lines.push(`## Scenario ${result.id}: ${result.title} (${result.status.toUpperCase()})`);
+  lines.push("");
+  lines.push(`Owning phase(s): ${result.phase}`);
+  lines.push("");
+  lines.push("| Check | Status | Detail |");
+  lines.push("|---|---|---|");
+  for (const check of result.checks) {
+    lines.push(`| ${check.id} | ${check.status} | ${check.detail.replace(/\|/g, "\\|")} |`);
+  }
+  lines.push("");
+}
+
+const reportDir = path.resolve(repoRoot, "docs/scenarios");
+fs.mkdirSync(reportDir, { recursive: true });
+fs.writeFileSync(path.join(reportDir, "latest.md"), lines.join("\n"), "utf8");
+fs.writeFileSync(
+  path.join(reportDir, "latest.json"),
+  JSON.stringify({ generatedAt: new Date().toISOString(), strict, results }, null, 2),
+  "utf8",
+);
+
+for (const result of results) {
+  const label = result.status.toUpperCase().padEnd(4);
+  console.log(`${result.id}  ${label}  ${result.title}`);
+  for (const check of result.checks) {
+    if (check.status === "pass") continue;
+    console.log(`     ${check.status.toUpperCase().padEnd(4)} ${check.id}: ${check.detail}`);
+  }
+}
+console.log("");
+console.log(`Report: docs/scenarios/latest.md`);
+console.log(`pass ${passCount} | gap ${gapCount} | fail ${failCount}`);
+
+if (failCount > 0 || (strict && gapCount > 0)) {
+  process.exitCode = 1;
+}

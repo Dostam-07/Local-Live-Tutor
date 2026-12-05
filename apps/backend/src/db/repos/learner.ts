@@ -1,0 +1,372 @@
+/**
+ * Learner model repository (Phase 4).
+ *
+ * Writes are append-only for evidence: every graded outcome is a row, and the
+ * per-concept state is recomputed from that ledger. That means a bug in one
+ * write cannot silently rewrite a student's history.
+ *
+ * Misconceptions are one row per (profile, concept, rule); recurrence bumps the
+ * counter and adds the session, so "seen 3 times across 2 sessions" is a fact,
+ * not an estimate.
+ */
+import { and, desc, eq } from "drizzle-orm";
+
+import {
+  buildLearnerBrief,
+  computeMastery,
+  conceptIdFor,
+  evidenceWeight,
+  type Concept,
+  type ConceptState,
+  type EvidenceKind,
+  type LearnerConceptEntry,
+  type LearnerSnapshot,
+  type MasteryLevel,
+  type Misconception,
+  type MisconceptionSource,
+  type MisconceptionStatus,
+} from "@local-live-tutor/shared";
+
+import type { Db } from "../client.js";
+import {
+  concepts as conceptsTable,
+  conceptState as stateTable,
+  evidence as evidenceTable,
+  misconceptions as misconceptionTable,
+} from "../schema.js";
+
+type ConceptRow = typeof conceptsTable.$inferSelect;
+type StateRow = typeof stateTable.$inferSelect;
+type MisconceptionRow = typeof misconceptionTable.$inferSelect;
+
+function parseArray<T extends string>(raw: string | null | undefined): T[] {
+  try {
+    const value = JSON.parse(raw ?? "[]");
+    return Array.isArray(value) ? (value as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function toConcept(row: ConceptRow): Concept {
+  return {
+    id: row.id,
+    name: row.name,
+    subject: row.subject ?? undefined,
+    createdAt: row.createdAt,
+  };
+}
+
+function toState(row: StateRow): ConceptState {
+  return {
+    profileId: row.profileId,
+    conceptId: row.conceptId,
+    level: row.level as MasteryLevel,
+    evidenceKinds: parseArray<EvidenceKind>(row.evidenceKinds),
+    correctCount: row.correctCount,
+    attemptCount: row.attemptCount,
+    sessionCount: parseArray<string>(row.sessionIds).length,
+    lastPracticedAt: row.lastPracticedAt ?? undefined,
+    lastRecalledAt: row.lastRecalledAt ?? undefined,
+    downgradedAt: row.downgradedAt ?? undefined,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function toMisconception(row: MisconceptionRow): Misconception {
+  return {
+    id: row.id,
+    profileId: row.profileId,
+    conceptId: row.conceptId,
+    rule: row.rule,
+    source: row.source as MisconceptionSource,
+    status: row.status as MisconceptionStatus,
+    occurrences: row.occurrences,
+    sessionIds: parseArray<string>(row.sessionIds),
+    firstSeenAt: row.firstSeenAt,
+    lastSeenAt: row.lastSeenAt,
+    evidence: row.evidence ?? undefined,
+  };
+}
+
+export interface EvidenceInput {
+  profileId: string;
+  conceptId: string;
+  sessionId?: string;
+  kind: EvidenceKind;
+  correct?: boolean;
+  detail?: string;
+}
+
+export interface MisconceptionInput {
+  rule: string;
+  concept: string;
+  source: MisconceptionSource;
+  detail?: string;
+}
+
+/** A concept untouched for this long is due a delayed-recall check. */
+export const DELAYED_RECALL_DAYS = 7;
+
+export function isDelayedRecall(lastPracticedAt: string | undefined, now = new Date()): boolean {
+  if (!lastPracticedAt) return false;
+  const last = new Date(lastPracticedAt).getTime();
+  if (Number.isNaN(last)) return false;
+  return now.getTime() - last >= DELAYED_RECALL_DAYS * 24 * 60 * 60 * 1000;
+}
+
+export class LearnerRepo {
+  constructor(private readonly db: Db) {}
+
+  /** Create the concept row if needed; the id is a stable slug. */
+  ensureConcept(name: string, subject?: string): Concept {
+    const id = conceptIdFor(name, subject);
+    const existing = this.db.select().from(conceptsTable).where(eq(conceptsTable.id, id)).get();
+    if (existing) return toConcept(existing);
+    const row = {
+      id,
+      name: name.trim().slice(0, 200) || "Concept",
+      subject: subject ?? null,
+      createdAt: new Date().toISOString(),
+    };
+    this.db.insert(conceptsTable).values(row).onConflictDoNothing().run();
+    return toConcept(row as ConceptRow);
+  }
+
+  stateFor(profileId: string, conceptId: string): ConceptState | undefined {
+    const row = this.db
+      .select()
+      .from(stateTable)
+      .where(and(eq(stateTable.profileId, profileId), eq(stateTable.conceptId, conceptId)))
+      .get();
+    return row ? toState(row) : undefined;
+  }
+
+  /** Append one evidence row and recompute the concept state from the ledger. */
+  recordEvidence(input: EvidenceInput): ConceptState {
+    const now = new Date().toISOString();
+    const correct = input.correct ?? true;
+    this.db
+      .insert(evidenceTable)
+      .values({
+        id: crypto.randomUUID(),
+        profileId: input.profileId,
+        conceptId: input.conceptId,
+        sessionId: input.sessionId ?? null,
+        kind: input.kind,
+        weight: evidenceWeight(input.kind),
+        correct,
+        detail: input.detail ?? null,
+        createdAt: now,
+      })
+      .run();
+
+    const existing = this.stateFor(input.profileId, input.conceptId);
+    const kinds = new Set<EvidenceKind>(existing?.evidenceKinds ?? []);
+    kinds.add(input.kind);
+    const sessionIds = new Set<string>(
+      this.sessionIdsFor(input.profileId, input.conceptId),
+    );
+    if (input.sessionId) sessionIds.add(input.sessionId);
+
+    const correctCount = (existing?.correctCount ?? 0) + (correct ? 1 : 0);
+    const attemptCount = (existing?.attemptCount ?? 0) + 1;
+    const downgradedAt =
+      input.kind === "delayed_recall" && !correct
+        ? now
+        : existing?.downgradedAt;
+
+    const level = computeMastery({
+      evidenceKinds: [...kinds],
+      correctCount,
+      attemptCount,
+      sessionCount: sessionIds.size,
+      downgradedAt,
+    });
+
+    return this.saveState({
+      profileId: input.profileId,
+      conceptId: input.conceptId,
+      level,
+      evidenceKinds: [...kinds],
+      correctCount,
+      attemptCount,
+      sessionCount: sessionIds.size,
+      lastPracticedAt: input.kind === "delayed_recall" ? existing?.lastPracticedAt : now,
+      lastRecalledAt: input.kind === "delayed_recall" ? now : existing?.lastRecalledAt,
+      downgradedAt,
+      updatedAt: now,
+    }, [...sessionIds]);
+  }
+
+  private sessionIdsFor(profileId: string, conceptId: string): string[] {
+    const row = this.db
+      .select()
+      .from(stateTable)
+      .where(and(eq(stateTable.profileId, profileId), eq(stateTable.conceptId, conceptId)))
+      .get();
+    return row ? parseArray<string>(row.sessionIds) : [];
+  }
+
+  private saveState(state: ConceptState, sessionIds: string[]): ConceptState {
+    const row = {
+      profileId: state.profileId,
+      conceptId: state.conceptId,
+      level: state.level,
+      evidenceKinds: JSON.stringify(state.evidenceKinds),
+      correctCount: state.correctCount,
+      attemptCount: state.attemptCount,
+      sessionIds: JSON.stringify(sessionIds),
+      lastPracticedAt: state.lastPracticedAt ?? null,
+      lastRecalledAt: state.lastRecalledAt ?? null,
+      downgradedAt: state.downgradedAt ?? null,
+      updatedAt: state.updatedAt,
+    };
+    this.db
+      .insert(stateTable)
+      .values(row)
+      .onConflictDoUpdate({
+        target: [stateTable.profileId, stateTable.conceptId],
+        set: row,
+      })
+      .run();
+    return toState(row as StateRow);
+  }
+
+  /** Insert or bump a misconception; returns the stored record. */
+  recordMisconception(
+    profileId: string,
+    conceptId: string,
+    input: MisconceptionInput,
+    sessionId?: string,
+  ): Misconception {
+    const now = new Date().toISOString();
+    const rule = input.rule.trim().slice(0, 400);
+    const existing = this.db
+      .select()
+      .from(misconceptionTable)
+      .where(
+        and(
+          eq(misconceptionTable.profileId, profileId),
+          eq(misconceptionTable.conceptId, conceptId),
+          eq(misconceptionTable.rule, rule),
+        ),
+      )
+      .get();
+
+    if (existing) {
+      const sessions = new Set(parseArray<string>(existing.sessionIds));
+      if (sessionId) sessions.add(sessionId);
+      this.db
+        .update(misconceptionTable)
+        .set({
+          occurrences: existing.occurrences + 1,
+          sessionIds: JSON.stringify([...sessions]),
+          lastSeenAt: now,
+          status: "active",
+          source: input.source,
+          evidence: input.detail ?? existing.evidence ?? null,
+        })
+        .where(eq(misconceptionTable.id, existing.id))
+        .run();
+      return toMisconception({
+        ...existing,
+        occurrences: existing.occurrences + 1,
+        sessionIds: JSON.stringify([...sessions]),
+        lastSeenAt: now,
+        status: "active",
+        source: input.source,
+        evidence: input.detail ?? existing.evidence,
+      });
+    }
+
+    const row = {
+      id: crypto.randomUUID(),
+      profileId,
+      conceptId,
+      rule,
+      source: input.source,
+      status: "active",
+      occurrences: 1,
+      sessionIds: JSON.stringify(sessionId ? [sessionId] : []),
+      firstSeenAt: now,
+      lastSeenAt: now,
+      evidence: input.detail ?? null,
+    };
+    this.db.insert(misconceptionTable).values(row).run();
+    return toMisconception(row as MisconceptionRow);
+  }
+
+  /** A correct, justified answer retires the active rules for that concept. */
+  correctMisconceptions(profileId: string, conceptId: string): number {
+    const result = this.db
+      .update(misconceptionTable)
+      .set({ status: "corrected" })
+      .where(
+        and(
+          eq(misconceptionTable.profileId, profileId),
+          eq(misconceptionTable.conceptId, conceptId),
+          eq(misconceptionTable.status, "active"),
+        ),
+      )
+      .run();
+    return result.changes;
+  }
+
+  misconceptionList(profileId: string, conceptId: string): Misconception[] {
+    return this.db
+      .select()
+      .from(misconceptionTable)
+      .where(
+        and(
+          eq(misconceptionTable.profileId, profileId),
+          eq(misconceptionTable.conceptId, conceptId),
+        ),
+      )
+      .orderBy(desc(misconceptionTable.lastSeenAt))
+      .all()
+      .map(toMisconception);
+  }
+
+  entry(profileId: string, conceptId: string): LearnerConceptEntry | undefined {
+    const concept = this.db.select().from(conceptsTable).where(eq(conceptsTable.id, conceptId)).get();
+    const state = this.stateFor(profileId, conceptId);
+    if (!concept || !state) return undefined;
+    return {
+      concept: toConcept(concept),
+      state,
+      misconceptions: this.misconceptionList(profileId, conceptId),
+    };
+  }
+
+  snapshot(profileId: string): LearnerSnapshot {
+    const rows = this.db
+      .select()
+      .from(stateTable)
+      .where(eq(stateTable.profileId, profileId))
+      .all();
+    const concepts = rows
+      .map((row) => this.entry(profileId, row.conceptId))
+      .filter((entry): entry is LearnerConceptEntry => Boolean(entry))
+      .sort((a, b) => (b.state.lastPracticedAt ?? "").localeCompare(a.state.lastPracticedAt ?? ""));
+    return {
+      profileId,
+      concepts,
+      summary: {
+        tracked: concepts.length,
+        mastered: concepts.filter((entry) => entry.state.level === "mastered").length,
+        proficient: concepts.filter((entry) => entry.state.level === "proficient").length,
+        practicing: concepts.filter((entry) => entry.state.level === "practicing").length,
+        activeMisconceptions: concepts.reduce(
+          (total, entry) =>
+            total + entry.misconceptions.filter((m) => m.status === "active").length,
+          0,
+        ),
+      },
+    };
+  }
+
+  brief(profileId: string, maxChars = 900): string {
+    return buildLearnerBrief(this.snapshot(profileId), maxChars);
+  }
+}

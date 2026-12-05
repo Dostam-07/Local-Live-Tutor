@@ -1,0 +1,272 @@
+# Requirements traceability: Socratic teaching agent brief
+
+Every requirement in the master brief, mapped to what exists, how it is
+verified, and which phase owns the remaining work.
+
+Status legend:
+
+- **W** works and is covered by tests
+- **P** partially works, or works only for a subset
+- **X** absent
+
+Evidence points at the file or test a reviewer can open. `docs/scenarios/latest.md`
+is the generated acceptance baseline; it is regenerated, never hand-edited.
+
+---
+
+## 1. Mission
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 1.1 | Voice-first teaching environment, not a chatbot | W | `features/session/WorkspacePage.tsx`, `useVoiceConversation.ts` | - |
+| 1.2 | Agent plans and conducts lessons | X | no lesson plan; see 6.1 | 1 |
+| 1.3 | Takes a learner from not understanding to independent mastery | P | evidence-backed mastery (`learner.ts`, `LearnerRepo`); transfer task still Phase 7 | 7 |
+
+## 2. Audit before change
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 2.1 | Architecture assessment produced | W | `docs/IMPLEMENTATION_PLAN.md`, this file | 0 |
+| 2.2 | Preserve working functionality | W | same route surface, ADRs kept, no rewrite | ongoing |
+| 2.3 | Identify broken pieces | W | PPTX adapter bug found and fixed; placeholder guard added | 0 |
+
+## 3. Core architecture
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 3A.1 | Orchestrator coordinates the session | W | `services/tutoring/orchestrator.ts`, briefing per turn; Gemini Live adapter not yet wired (Phase 3) | - |
+| 3A.2 | Structured state, not just conversation history | W | `lesson_state` + `lesson_tasks`, `LessonRepo` | - |
+| 3A.3 | Choose explain / ask / demonstrate / challenge / assess | P | `pedagogy.ts` engine; confusion, probe and rephrase policies in code; `challenge` has no signal yet (Phase 4) | 4 |
+| 3A.4 | Coordinate voice, board, activities, assessment | P | plan/coverage in context; voice and board already per turn; assessment scheduling in 7 | 7 |
+| 3B.1 | Understand PDF, PPTX, DOCX, images | P | page-aware PDF (`pdfText.ts`), PPTX slides, DOCX; scanned pages via vision (`documents.ts`) | - |
+| 3B.2 | Understand headings, tables, diagrams, notation | P | `structuredDocument.ts`: heading/list/table blocks, PPTX shape figures with captions; diagram semantics and equations still text | 5 |
+| 3B.3 | Structured document representation | W | `StructuredDocument` (sections, blocks, figures, activities) in `packages/shared`; rule-based builder, no LLM refinement | 3 |
+| 3B.4 | Source references (page, slide, activity id) | P | real PDF/PPTX page refs per activity and block; `buildDocumentBrief` gives the tutor page ranges | - |
+| 3B.5 | Never invent content; distinguish supplements | P | prompt rule 16; no document-grounded verifier | 2, 3 |
+| 3C.1 | Adaptive pedagogical engine | P | `decidePedagogy` + `applyGradedOutcome`, persisted rung/rephrase/probe; persona-blind | - |
+| 3C.2 | Socratic, constructivist, retrieval, scaffolding | P | assistance ladder enforced in code with a help-level ceiling; strategy prose removed from the prompt | - |
+| 3C.3 | Distinguish teaching actions | P | `decision.strategy` is authoritative and overwrites the model's `response_type` choice | - |
+
+## 4. Socratic engine
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 4.1 | Escalating assistance (think → hint → steps → example → explain) | P | `hint_level` 0-5, `MAX_HINT_LEVELS`; advice only | 3 |
+| 4.2 | Never frustrate; explain on request | W | `helpLevel`, `forceDirectAnswer`, direct-explain path | - |
+| 4.3 | One meaningful question at a time | P | prompt rule 3; quality gate `one_beat` | 3 |
+| 4.4 | Recognise partially correct answers | X | only correct/incorrect grading exists | 3 |
+| 4.5 | Evaluate reasoning, not just final answers | X | no reasoning evaluation | 3, 4 |
+| 4.6 | Distinguish understanding from guessing | X | no probe before evidence | 3, 4 |
+| 4.7 | Avoid repetitive questions | P | quality gate catches some defects; no repetition memory | 3 |
+
+## 5. Autonomous blackboard
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 5.1 | Write text, equations, headings | W | `whiteboardOpSchema` write/draw_equation | - |
+| 5.2 | Draw diagrams, arrows, shapes, highlights | W | circle, underline, arrow, line, rectangle, highlight | - |
+| 5.3 | Tables and graphs | P | `create_table` + `create_graph` (safe expression sampling, data-driven geometry) | - |
+| 5.4 | Progressive reveal and highlighting | P | `reveal`/`hide` ops + `payload.step` reveal schedule; per-word speech sync remains approximate | 8 |
+| 5.5 | Update or erase individual elements | W | `update_object`, `delete_object` | - |
+| 5.6 | Rearrange content | P | `reorder` within a section; append-only log stays intact | - |
+| 5.7 | Student writes and draws on the board | P | handwriting grading + verdict annotations anchored to the student's chalk; activity-structure grading still Phase 7 | 7 |
+| 5.8 | Subject-aware representations | P | graphs with axes, flow/diagram/timeline/map figure layouts, tables | - |
+| 5.9 | Structured action protocol, validated | W | discriminated zod union + `extractValidOps` | - |
+| 5.10 | Stable element ids and structured board state | W | `objectId`, snapshots, revision log | - |
+| 5.11 | Refer to and modify earlier content | P | `update_object`; no semantic lookup by role | 5 |
+| 5.12 | Voice and board synchronised | P | append-only plan emission; no reveal timing | 5 |
+| 5.13 | No arbitrary executable code | W | op whitelist, no code eval | - |
+
+## 6. Document to lesson
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 6.1 | Build a teaching plan before the lesson | W | plan from worksheet activities or from the topic; `GET /lesson` | - |
+| 6.2 | Extract objectives, concepts, exercises, prerequisites | P | heuristics in `documentProcessor.ts`; exercises now generated from the structured document (`activityEngine.ts`) | - |
+| 6.3 | Concept relationships and complexity | X | none | 2, 4 |
+| 6.4 | Every activity accounted for (5, 15, 25, 50) | X | 20-activity fixture yields 1 record; see scenario A | 2, 7 |
+| 6.5 | Track total, completed, current, remaining, revision | P | plan coverage drives the tutor; revision scheduling is Phase 7 | 7 |
+| 6.6 | Do not auto-reveal every solution | W | hint caps + direct-answer request | - |
+| 6.7 | Long documents taught in sections | P | sections exist in `StructuredDocument`; the plan still orders by activity | 7 |
+
+## 7. Learner intelligence
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 7.1 | Evolving learner model | P | `concepts` / `concept_state` / `evidence` tables, append-only ledger, per-profile | - |
+| 7.2 | Concept-level learning graph | X | none | 4 |
+| 7.3 | Track gaps, misconceptions, confidence, retention | P | misconception records with recurrence; delayed-recall downgrade; confidence/calibration still Phase 7 | 7 |
+| 7.4 | Personalise from the model | P | per-profile defaults, preferences | 4 |
+| 7.5 | Privacy and history controls | W | local SQLite, `DELETE /api/sessions`, delete-all | - |
+
+## 8. Misconception detection
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 8.1 | Recognise conceptual and procedural errors | P | deterministic checks + model diagnosis reconciled; five math rules covered, science rules still model-only | 7 |
+| 8.2 | Distinguish one-off from recurring | X | none | 4 |
+| 8.3 | Explain and reteach differently | P | prompt instruction only | 3, 4 |
+| 8.4 | Demonstrate and re-test | P | tutor can, but no record or requirement | 4 |
+| 8.5 | Never merely mark right/wrong | P | feedback text; quality gate checks feedback length | 4 |
+
+## 9. Persona and voice
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 9.1 | Male/female/multiple voices | P | `tutorVoice` 3 options, browser/Piper | - |
+| 9.2 | Accents, rate, style | W | `speakingRate` (0.5-1.6) and `voiceAccent` settings feed `SpeechQueue`; accent falls back to the lesson language when the OS has no matching voice | 6 |
+| 9.3 | Personality list + combinations + custom text | W | 6 fixed personas plus `customPersonaText` (style notes, 400 chars) injected as presentation-only instructions | 6 |
+| 9.4 | Persona separate from pedagogy | W | `decidePedagogy` has no persona input; persona is one prompt block rendered below the decision block | 6 |
+| 9.5 | Persona cannot change accuracy/coverage/assessment | P | six-persona parity suite (`packages/shared/tests/persona-parity.test.ts`): identical strategy sequence, stages, rungs and rendered moves; prompts differ only in the persona block. Real-model wording parity is Phase 8 | 8 |
+
+## 10. Voice
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 10.1 | Barge-in and contextual interruption | W | `interruption-audio.test.ts`, `useVoiceConversation` | - |
+| 10.2 | Natural turn-taking | W | `endpointing.ts`, local VAD | - |
+| 10.3 | Pauses after questions, patient nudge | W | `inactivityNudge.ts`, nudge settings | - |
+| 10.4 | Live caption and text/voice switching | W | caption dock, transcript | - |
+| 10.5 | Multilingual conversation | W | 13 languages, RTL, language detection | - |
+| 10.6 | Resume without losing state | W | auto-save/reopen, per-session style memory | - |
+| 10.7 | Clarify uncertain recognition | P | tutor can ask; no dedicated confidence gate | 3 |
+
+## 11. Interactive activities
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 11.1 | Quizzes | W | quiz + server fallback grading | - |
+| 11.2 | Drag-drop, matching, fill-blank, puzzles | W | `matching`, `ordering`, `fill_blank` kinds with deterministic scoring and UI; puzzles are ordering | - |
+| 11.3 | Simulations and role-play | P | scenario branches only | 8 |
+| 11.4 | Activities generated from objectives | W | `activityEngine.ts` generates from table/list/definition/arithmetic/objective shapes; deterministic ids, no invention | - |
+| 11.5 | No meaningless gamification | W | XP tied to real marks; quality gate | - |
+
+## 12. Teaching modes
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 12.1 | Learn / practice / review / homework | W | `SessionMode`, help levels | - |
+| 12.2 | Test mode (no hints) | W | engine returns `question` with `hintLevel 0`; tenth blocking gate check `mode_compliance`; final clamp after repair | 6 |
+| 12.3 | Revision mode from mistakes | P | `revision` uses the recorded misconceptions; a recurring wrong rule still forces `demonstrate`. No spaced-repetition scheduler yet | 7 |
+| 12.4 | Teach-me-back mode | W | `teach_back` grades an explanation as reasoning and records `teach_back` evidence | 6 |
+| 12.5 | Explore mode | P | `explore` answers a tangent and never grades it; boundedness is prompt guidance, not measured | 7 |
+| 12.6 | Shared learner state across modes | W | all eight modes share `lesson_state` and the evidence ledger | 6 |
+
+## 13. Writing teacher
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 13.1 | Diagnose, do not rewrite | W | `packages/shared/src/writing.ts`, `WritingCoachPanel` | - |
+| 13.2 | Explain rules and ask for revision | W | findings with question + practice | - |
+| 13.3 | Inline blackboard annotations | P | `annotate` op anchors verdicts and writing feedback to the student's own object id | - |
+| 13.4 | Preserve intent and voice | W | no replacement prose by construction | - |
+
+## 14. Advanced capabilities
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 14.1 | 3D, labs, simulations, maps, timelines | X | none | post-8 |
+| 14.2 | Flashcards and spaced repetition | W | `srs` repo, flashcards modal | - |
+| 14.3 | Oral assessment | X | none | 7 |
+| 14.4 | Cross-subject connections | P | subject classifier, no concept links | 4, 6 |
+
+## 15. Assessment and mastery
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 15.1 | Mastery states with evidence thresholds | P | five levels; mastery needs 3 evidence kinds across 2 sessions including reasoning/teach-back | - |
+| 15.2 | Measure reasoning, transfer, retention, calibration | P | reasoning, teach-back and delayed recall recorded; transfer and calibration still Phase 7 | 7 |
+| 15.3 | Meaningful progress view, not points alone | P | Progress page lists concepts with level, evidence and the active wrong rule | - |
+| 15.4 | One correct answer cannot mean mastery | P | enforced in `computeMastery`; a correct answer is at most `practicing` | - |
+
+## 16. Teaching quality evaluation
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 16.1 | Automated pedagogy benchmark | W | `pnpm bench`: 12 scripts x 6 personas, seven dimensions, report in `docs/eval/`; mock 100% | - |
+| 16.2 | Personality parity | W | identical totals for six personas in the benchmark; real-model wording parity is unverified (`docs/eval/REAL_MODEL_ATTEMPT.md`) | - |
+| 16.3 | Regression floor | W | `pnpm eval:floor` against `docs/eval/baseline.json`, run in CI after `bench:fast`; parity break fails the build | - |
+| 16.4 | Realistic scenario suite A-J | W | `docs/scenarios/latest.md`, HTTP level: pass 10, gap 0, fail 0 | - |
+
+## 17. UX
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 17.1 | Board-centric lesson, not chat | W | workspace layout, rail, transcript as support | - |
+| 17.2 | Visible activity progress | W | `ActivityProgressTracker` | - |
+| 17.3 | Accessible, responsive, keyboard | P | WCAG audit doc + focus states; no automated axe gate in CI | 5, 8 |
+| 17.4 | Pause, resume, revisit | W | auto-save, history, per-lesson downloads | - |
+
+## 18. Engineering
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 18.1 | Provider-independent LLM layer | W | `llm/registry.ts`, 4 providers | - |
+| 18.2 | Structured tool calling and validation | W | zod schemas, repair, quality gate | - |
+| 18.3 | Persistent state and recovery | W | SQLite, board revisions | - |
+| 18.4 | Error handling and retries | W | repair, provider fallback, safe turns | - |
+| 18.5 | Security and key redaction | W | env-only keys, `*Configured` booleans | - |
+| 18.6 | No placeholder interfaces | P | guard added; remaining stubs must be reported | ongoing |
+| 18.7 | Performance instrumentation | W | latency metrics per stage | - |
+
+## 19. Implementation discipline
+
+| ID | Requirement | Status | Evidence | Phase |
+|---|---|---|---|---|
+| 19.1 | Traceability checklist | W | this document | 0 |
+| 19.2 | No mock data pretending to be a feature | P | real fixtures and runner; mock provider is labelled | 0 |
+| 19.3 | Tests and edge cases per subsystem | P | 400+ tests; document/PPTX paths were untested until Phase 0 | ongoing |
+| 19.4 | Report dependencies that cannot be verified | W | scenario gaps name the owning phase | 0 |
+
+## 20. Acceptance scenarios
+
+Generated by `apps/backend/scripts/scenario-runner.mts`; see
+`docs/scenarios/latest.md` for the current table.
+
+| Scenario | Result | Passing checks | Remaining gap | Phase |
+|---|---|---|---|---|
+| A complete worksheet | PASS | 25 activities planned 1:1, no-skip coverage, resume point, generated exercises | section-grained teaching (one task per activity) | - |
+| B difficult concept | PASS | explanation with board ops, ladder escalation, modality change | - |
+| C misconception | PASS | deterministic rule, stored recurrence, next move changes to `demonstrate` | - |
+| D voice interruption | PASS | real recorded WAV frames over the runtime WebSocket cancel an in-flight turn | live microphone not verified | - |
+| E personality | PASS | six personas teach, equal gate score, identical strategy sequence | real-model wording parity unverified | - |
+| F writing lesson | PASS | analysis + no rewrite + annotated board echo of the student's words | - |
+| G mastery | PASS | evidence ledger; one correct answer is `practicing`, never `mastered` | - |
+| H visual teaching | PASS | slides read in order, figures rendered from data | semantic figure captions | - |
+| I teaching modes | PASS | test mode never hints or reveals; teach-back grades reasoning; revision targets the recorded rule; explore does not grade | revision scheduler | - |
+| J worksheet coverage | PASS | 25 activities, 25 distinct tasks, resume point moves, exercises generated from the worksheet text | engine closure of all 25 is unit-tested, not driven over HTTP | - |
+
+---
+
+## Fixtures
+
+`apps/backend/tests/fixtures/documents/` (regenerate with
+`python scripts/make-fixtures.py`):
+
+| File | Purpose |
+|---|---|
+| `worksheet-5.pdf` | small text PDF, 2 pages, 5 numbered tasks |
+| `worksheet-20.pdf` | 4 pages, 20 numbered tasks (coverage target) |
+| `worksheet-3.docx` | DOCX worksheet, 3 tasks |
+| `lesson-with-diagram.pptx` | 3 slides, one with ellipse + arrow shapes |
+| `scanned-no-text.pdf` | image-only page, no text layer |
+| `poor-writing.txt` | writing coach sample |
+| `multilingual-hindi.txt` | multilingual sample |
+
+---
+
+## Verification commands
+
+```bash
+pnpm --filter @local-live-tutor/shared build
+pnpm typecheck
+pnpm test
+pnpm --filter @local-live-tutor/backend scenarios
+node scripts/check-no-placeholder-success.mjs
+pnpm --filter @local-live-tutor/backend exec vitest run tests/integration/documents.test.ts
+```
+
+Last verified baseline (after Phase 1): shared 131 tests, backend 211 tests,
+frontend 102 tests, all passing; scenario runner `fail 0`; placeholder guard
+clean; `vite build` succeeds. Phase 1 added 6 shared lesson tests, 21 orchestrator
+tests and 3 lesson-plan integration tests.

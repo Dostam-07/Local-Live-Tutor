@@ -1,0 +1,38 @@
+node_modules/
+dist/
+build/
+coverage/
+data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+uploads/
+.env
+.env.local
+playwright-report/
+test-results/
+.DS_Store
+.giff-frames/
+
+# Local agent scratch (logs, previews, DB dumps)
+.freebuff/
+artifacts/
+
+# One-off maintenance scripts kept out of history
+tmp-*.json
+settings.local.json
+copy_dist*.py
+delete_dist*.py
+force_*.py
+force_*.js
+force_*.cjs
+overwrite*.py
+rebuild_shared.py
+simple_delete.py
+unlock_dist*
+*.bat
+
+# E2E run artifacts
+*.log
+e2e-turn.txt

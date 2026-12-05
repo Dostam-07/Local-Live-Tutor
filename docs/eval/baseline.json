@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "provider": "mock",
+  "minPercent": 95,
+  "minDimensionPercent": 90,
+  "requirePersonaParity": true
+}
