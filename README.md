@@ -298,7 +298,7 @@ pnpm --filter @local-live-tutor/frontend hero-gif   # re-capture the animated he
 
 ## 🤝 Contributing
 
-PRs are very welcome! The bar: `pnpm typecheck && pnpm test && pnpm e2e` green, no runtime mock data, free models only, and the key stays server-side. **Start with [CONTRIBUTING.md](CONTRIBUTING.md)** — it covers setup, the hard product rules, the test gates, and where tests live. Licensed under [MIT](LICENSE).
+PRs are very welcome! The bar: `pnpm typecheck && pnpm test && pnpm e2e` green, no runtime mock data, free models only, and the key stays server-side. **Start with [CONTRIBUTING.md](CONTRIBUTING.md)** .
 
 CI (`.github/workflows/ci.yml`) runs the same gates on every push and PR — **typecheck**, **unit tests**, and **E2E** (Playwright boots its own mock-provider servers, so no secrets live in CI) — with the Playwright report uploaded as an artifact when E2E fails.
 
