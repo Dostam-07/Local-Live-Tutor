@@ -28,4 +28,6 @@ export * from "./interactive.js";
 export * from "./simulation.js";
 export * from "./director.js";
 export * from "./museum.js";
+export * from "./environment.js";
+export * from "./connections.js";
 export * from "./figures.js";

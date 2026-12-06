@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T14:45:03.614Z",
+  "generatedAt": "2026-12-06T15:09:11.055Z",
   "strict": false,
   "results": [
     {
@@ -647,6 +647,39 @@
           "id": "accuracy-not-faked",
           "status": "pass",
           "detail": "accuracy is \"unverified\" when nothing graded it"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "S",
+      "title": "Living environments and cross-subject connections",
+      "phase": "17",
+      "checks": [
+        {
+          "id": "environment-grows",
+          "status": "pass",
+          "detail": "the cell grew to 3 organelles without a redraw"
+        },
+        {
+          "id": "timeline-ordered",
+          "status": "pass",
+          "detail": "a timeline written out of order is stored in date order"
+        },
+        {
+          "id": "environment-validated",
+          "status": "pass",
+          "detail": "an unknown environment kind is refused"
+        },
+        {
+          "id": "connections-seeded",
+          "status": "pass",
+          "detail": "18 links, none invented"
+        },
+        {
+          "id": "connection-in-lesson",
+          "status": "pass",
+          "detail": "photosynthesis connects to history: \"the agricultural revolution\""
         }
       ],
       "status": "pass"

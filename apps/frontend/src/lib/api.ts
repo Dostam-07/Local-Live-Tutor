@@ -50,6 +50,7 @@ import type {
   MuseumRecord,
   Forecast,
   TeachBackAssessment,
+  ConceptConnection,
 } from "@local-live-tutor/shared";
 
 /** Weekly per-student learning summary (roadmap: parent view). */
@@ -327,6 +328,12 @@ export const api = {
       };
       control?: LessonControlState;
       teachBack?: TeachBackAssessment;
+      connection?: {
+        from: string;
+        to: string;
+        subject: string;
+        why: string;
+      };
     }>("GET", `/api/sessions/${sessionId}/lesson`),
   /** Phase 10: answer a style suggestion. The server decides what it was. */
   respondToStyleSuggestion: (sessionId: string, action: "accept" | "dismiss") =>
@@ -407,6 +414,13 @@ export const api = {
       `/api/sessions/${sessionId}/board/interaction`,
       body,
     ),
+  /** Phase 17: the seeded cross-subject connections. */
+  getConnections: (query = "") =>
+    request<{ query: string; connections: ConceptConnection[] }>(
+      "GET",
+      `/api/connections${query ? `?q=${encodeURIComponent(query)}` : ""}`,
+    ),
+
   /** Phase 16: the mistake museum, its resurfacing schedule and retiring a rule. */
   getMuseum: () =>
     request<{

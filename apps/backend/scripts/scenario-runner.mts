@@ -1541,6 +1541,140 @@ async function scenarioR(): Promise<ScenarioResult> {
 }
 
 // ---------------------------------------------------------------------------
+// S - Living environments and cross-subject connections (Phase 17)
+// ---------------------------------------------------------------------------
+async function scenarioS(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+
+  const id = await createSession({ subject: "science", title: "The plant cell" });
+  const created = await json("POST", `/api/sessions/${id}/whiteboard/transactions`, {
+    actor: "tutor",
+    strictVersion: false,
+    baseRevision: 0,
+    operations: [
+      {
+        objectId: "env-cell",
+        type: "create_environment",
+        payload: {
+          objectId: "env-cell",
+          kind: "cell",
+          title: "Plant cell",
+          entries: [
+            { label: "nucleus", detail: "holds the DNA", x: 0.5, y: 0.4 },
+            { label: "chloroplast", detail: "captures light", x: 0.2, y: 0.7 },
+          ],
+        },
+      },
+    ],
+  });
+  const grown = await json("POST", `/api/sessions/${id}/whiteboard/transactions`, {
+    actor: "tutor",
+    strictVersion: false,
+    baseRevision: created.body?.ack?.newRevision ?? 0,
+    operations: [
+      {
+        objectId: "env-cell",
+        type: "environment_entry",
+        payload: { targetObjectId: "env-cell", label: "vacuole", x: 0.7, y: 0.7 },
+      },
+    ],
+  });
+  const board = await json("GET", `/api/sessions/${id}/whiteboard`);
+  const environment = (board.body?.snapshot?.objects ?? []).find(
+    (object: { objectId: string }) => object.objectId === "env-cell",
+  );
+  const labels = (environment?.data?.environment?.entries ?? []).map(
+    (entry: { label: string }) => entry.label,
+  );
+  checks.push(
+    grown.status === 201 && labels.length === 3
+      ? pass("environment-grows", `the cell grew to ${labels.length} organelles without a redraw`)
+      : fail("environment-grows", `status ${grown.status}, ${labels.length} entries`),
+  );
+
+  // A timeline is ordered in code, not left to the order it was written.
+  const timelineSession = await createSession({ subject: "history", title: "Flight" });
+  await json("POST", `/api/sessions/${timelineSession}/whiteboard/transactions`, {
+    actor: "tutor",
+    strictVersion: false,
+    baseRevision: 0,
+    operations: [
+      {
+        objectId: "env-time",
+        type: "create_environment",
+        payload: {
+          objectId: "env-time",
+          kind: "timeline",
+          title: "Flight",
+          entries: [
+            { at: "1903", label: "Wright brothers" },
+            { at: "1783", label: "Montgolfier balloon" },
+          ],
+        },
+      },
+    ],
+  });
+  const timelineBoard = await json("GET", `/api/sessions/${timelineSession}/whiteboard`);
+  const timeline = (timelineBoard.body?.snapshot?.objects ?? []).find(
+    (object: { objectId: string }) => object.objectId === "env-time",
+  );
+  const dates = (timeline?.data?.environment?.entries ?? []).map(
+    (entry: { at: string }) => entry.at,
+  );
+  checks.push(
+    dates[0] === "1783" && dates[1] === "1903"
+      ? pass("timeline-ordered", "a timeline written out of order is stored in date order")
+      : fail("timeline-ordered", `dates ${JSON.stringify(dates)}`),
+  );
+
+  const refused = await json("POST", `/api/sessions/${id}/whiteboard/transactions`, {
+    actor: "tutor",
+    strictVersion: false,
+    baseRevision: 0,
+    operations: [
+      {
+        objectId: "env-bad",
+        type: "create_environment",
+        payload: { objectId: "env-bad", kind: "volcano", title: "Nope" },
+      },
+    ],
+  });
+  checks.push(
+    refused.status === 400
+      ? pass("environment-validated", "an unknown environment kind is refused")
+      : fail("environment-validated", `status ${refused.status}`),
+  );
+
+  // The seeded cross-subject map: served, matched, and honest about nothing.
+  const all = await json("GET", "/api/connections");
+  const music = await json("GET", "/api/connections?q=music");
+  const none = await json("GET", "/api/connections?q=quantum%20chromodynamics");
+  checks.push(
+    (all.body?.connections ?? []).length >= 15 &&
+      (music.body?.connections ?? []).every((c: { subject: string }) => c.subject === "music") &&
+      (none.body?.connections ?? []).length === 0
+      ? pass("connections-seeded", `${(all.body.connections as unknown[]).length} links, none invented`)
+      : fail("connections-seeded", "the map did not behave"),
+  );
+
+  const lesson = await createSession({ subject: "science", title: "Photosynthesis" });
+  await send(lesson, "Teach me photosynthesis.");
+  const lessonState = await json("GET", `/api/sessions/${lesson}/lesson`);
+  checks.push(
+    Boolean(lessonState.body?.connection?.why) && lessonState.body?.connection?.subject
+      ? pass(
+          "connection-in-lesson",
+          `photosynthesis connects to ${lessonState.body.connection.subject}: "${String(
+            lessonState.body.connection.to,
+          )}"`,
+        )
+      : gap("connection-in-lesson", "no seeded connection for this concept"),
+  );
+
+  return { id: "S", title: "Living environments and cross-subject connections", phase: "17", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -1563,6 +1697,7 @@ const scenarios = [
   scenarioP,
   scenarioQ,
   scenarioR,
+  scenarioS,
 ];
 const args = process.argv.slice(2);
 const strict = args.includes("--strict");

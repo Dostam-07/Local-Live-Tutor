@@ -299,17 +299,29 @@ not built.
 | A10 | Understanding verification levels (recognition to mastery) | Fully implemented | `verification.ts`: six levels, a verifier per level, claim detection, deterministic judging into the Phase 4 evidence ledger; mastery stays a cross-session rule | 11 |
 | A11 | Temporary teaching styles separate from persona, rejectable by the learner | Fully implemented | six styles as approach preferences (`teachingStyle.ts`), learner-selectable per lesson, suggested only after two failures and disabled on refusal; parity proven across all seven settings | 10 |
 | A12 | Explanation levels (ELI5 to advanced), inferred when needed | Fully implemented | `levels.ts`: five depths plus three modifiers, a fact-invariance rule in every directive, and a deterministic step-down that never overrides a learner choice | 10 |
-| A13 | Cross-subject connections | Not implemented | - | 17 |
+| A13 | Cross-subject connections | Fully implemented (curated map) | `connections.ts`: 18 seeded links across six subjects, matched after normalization, briefed once per lesson (`lesson_state.connection_seen`), browsable at `GET /api/connections`, shown in the lesson popover. A concept with no seeded link gets none | 17 |
 | A14 | Mistake museum with resurfacing | Fully implemented | `museum.ts`: spaced resurfacing (1/3/7/14 days), due selection, a guarded retire path (correct + reasoned answer only), persistence (`next_due_at`, `resurfaced_count`, `overcome_*`) and a progress card. The resurfacing fires on the next turn of a lesson on the same concept | 16 |
 | A15 | Reverse teaching with 6-axis assessment | Fully implemented (assessment and feedback card; no curious-student persona) | `assessTeachBack`: six axes with per-axis verdicts, accuracy `unverified` unless graded, one next step; stored on the lesson and rendered as a card. The tutor still does not act as a student asking naive questions | 16 |
 | A16 | Autonomous lesson director over an expanded action space | Fully implemented (14 actions, deterministic director) | `director.ts`: six new actions (`diagnose`, `worked_example`, `compare`, `summarize`, `transfer`, `pause`) added to the Phase 3 eight, each reachable from lesson evidence and each with a purpose and an instruction; the director refines the engine's choice and refuses to override test mode, a pending check or a prerequisite redirect. The brief's own fourteen are not identical to ours; `docs/PHASE15_DIRECTOR.md` section 1 states the mapping | 15 |
 | A17 | Learner control (interrupt, pause, skip, change mode, return) | Fully implemented except explicit skip | pause, detour and return are persisted lesson state (`lesson_state.control`), drive the next decision, never move the plan, and are shown in the workspace; interrupt, mode switch, help level and plan resume already existed. Skipping a task outright is still not offered (a task parks after three honest attempts) | 15 |
-| A18 | Living lesson environments (map, cell, timeline) | Not implemented | figure data model only | 17 |
+| A18 | Living lesson environments (map, cell, timeline) | Fully implemented (schematic) | `environment.ts` + ops `create_environment` / `environment_entry`: a cell with real organelles, a schematic map with placed markers and a date-ordered timeline that grow one entry at a time on an append-only board, rendered by `EnvironmentPanel`. Not a projection or a simulation, and both captions say so | 17 |
 | A19 | Curiosity trails | Fully implemented for a flat trail | detours are recorded on the lesson (`concept`, start turn, open/closed) and shown as "Explored: ..." beside the plan; nothing proposes a detour and the trail has no tree structure | 15 |
 | A20 | Predictive learning from the prerequisite graph | Fully implemented as a rule-based forecast | `predictNextConcepts`: ready / practise / needs-prerequisite per seeded concept, blockers named with their evidence, exposed at `GET /api/learner/forecast` and shown as "What to work on next". It is deterministic rules, not a trained model, and covers only the seeded curriculum | 16 |
 | A21 | Layers stay independent; orchestrator coordinates; persona never changes pedagogy | Fully implemented | `decidePedagogy` has no persona input; `persona-parity.test.ts` + benchmark parity; reflection is persona-blind | - |
 | A22 | No arbitrary LLM code, validated actions, deterministic maths | Fully implemented | zod board ops, deterministic graders, composed decisions | - |
-| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to R, 802 tests, benchmark floor | ongoing |
+| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to S, 818 tests, benchmark floor | ongoing |
+
+### Phase 17 verification (this phase's exit)
+
+| Claim | How it is proven |
+|---|---|
+| Environments build, grow and order; unknown kinds refused | `packages/shared/tests/environment.test.ts` (11) |
+| Connections seeded, matched and never invented | same file |
+| Growth is append-only and readable from the board | `phase17-environment.test.ts`, scenario S |
+| Timelines are ordered in code | `phase17-environment.test.ts`, scenario S |
+| A lesson mentions a seeded connection once | `phase17-environment.test.ts` |
+| Phase 12's prerequisite redirect still holds | scenario N (the regression this phase introduced was caught here) |
+| Limits: schematic map, no simulation, curated links | `docs/PHASE17_ENVIRONMENTS_AND_CONNECTIONS.md` section 5 |
 
 ### Phase 16 verification (this phase's exit)
 

@@ -361,6 +361,8 @@ export const lessonState = sqliteTable("lesson_state", {
   control: text("control"),
   /** Phase 16: the last six-axis assessment of the student's own explanation. */
   teachback: text("teachback"),
+  /** Phase 17: a cross-subject connection already mentioned, so it is not repeated. */
+  connectionSeen: text("connection_seen"),
   updatedAt: text("updated_at").notNull(),
 });
 

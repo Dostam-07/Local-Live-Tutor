@@ -8,6 +8,7 @@
 import type { FastifyInstance } from "fastify";
 
 import {
+  searchConnections,
   museumSummary,
   confidenceCalibration,
   diagnoseRootCause,
@@ -27,6 +28,19 @@ export async function registerLearnerRoutes(app: FastifyInstance, deps: AppDeps)
     const profileId =
       query.profileId ?? session?.profileId ?? deps.profiles.getCurrent() ?? "local";
     return { profileId, learner: deps.learner.snapshot(profileId) };
+  });
+
+  /**
+   * Phase 17: the seeded cross-subject map. A browse/search surface, so a
+   * learner can see the connections exist without waiting for a lesson to
+   * mention one.
+   */
+  app.get("/api/connections", async (request) => {
+    const query = request.query as { q?: string };
+    return {
+      query: query.q ?? "",
+      connections: searchConnections(query.q ?? "", 40),
+    };
   });
 
   /**

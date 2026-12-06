@@ -45,7 +45,8 @@ export type BoardObject = {
     | "create_table"
     | "create_graph"
     | "create_figure"
-    | "create_interactive";
+    | "create_interactive"
+    | "create_environment";
   actor: "student" | "tutor";
   kind?: ChalkKind;
   text?: string;

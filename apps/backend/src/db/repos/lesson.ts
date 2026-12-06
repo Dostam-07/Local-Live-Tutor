@@ -97,6 +97,7 @@ function toState(row: StateRow): LessonState {
     verificationFailures: row.verificationFailures ?? 0,
     control: parseControl(row.control),
     teachBack: parseJson<LessonState["teachBack"]>(row.teachback),
+    connectionSeen: row.connectionSeen ?? undefined,
     updatedAt: row.updatedAt,
   };
 }
@@ -165,6 +166,7 @@ export class LessonRepo {
       verificationFailures: state.verificationFailures ?? 0,
       control: state.control ? JSON.stringify(state.control) : null,
       teachback: state.teachBack ? JSON.stringify(state.teachBack) : null,
+      connectionSeen: state.connectionSeen ?? null,
       updatedAt: state.updatedAt,
     };
     this.db

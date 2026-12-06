@@ -339,6 +339,7 @@ function migrate(sqlite: Database.Database): void {
       ["verification_failures", "INTEGER NOT NULL DEFAULT 0"],
       ["control", "TEXT"],
       ["teachback", "TEXT"],
+      ["connection_seen", "TEXT"],
     ],
     lesson_tasks: [["section", "TEXT"]],
     whiteboard_ops: [

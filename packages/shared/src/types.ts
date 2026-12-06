@@ -233,6 +233,9 @@ export const WHITEBOARD_OP_TYPES = [
   // Phase 13: interactive objects the student can change.
   "create_interactive",
   "interact",
+  // Phase 17: living environments and their entries.
+  "create_environment",
+  "environment_entry",
 ] as const;
 export type WhiteboardOpType = (typeof WHITEBOARD_OP_TYPES)[number];
 

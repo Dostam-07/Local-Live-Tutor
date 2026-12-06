@@ -20,6 +20,7 @@ import {
 import { useWhiteboardStore } from "../../stores/whiteboardStore";
 import { applyOpToEditor, scheduleChalkRelayout } from "./opsBridge";
 import { InteractiveBoardPanel } from "./InteractiveBoardPanel";
+import { EnvironmentPanel } from "./EnvironmentPanel";
 
 /** Chalkboard canvas background (ADR-0005) — dark slate-green, chalk-friendly. */
 const BOARD_BACKGROUND = "#243B35";
@@ -230,6 +231,7 @@ export function WhiteboardPanel({
           </ToolbarButton>
         </div>
         <InteractiveBoardPanel sessionId={sessionId} ops={ops} />
+        <EnvironmentPanel ops={ops} />
       </div>
       {!ready && (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-board text-sm text-chalk-dim">

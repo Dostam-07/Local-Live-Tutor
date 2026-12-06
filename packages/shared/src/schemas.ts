@@ -286,6 +286,36 @@ export const interactPayloadSchema = z.object({
   value: z.number().finite(),
 });
 
+/** Phase 17: a living environment (map, cell, timeline) the lesson grows. */
+export const environmentPayloadSchema = z.object({
+  objectId: objId,
+  sectionId: objId,
+  kind: z.enum(["map", "cell", "timeline"]),
+  title: z.string().max(80),
+  caption: z.string().max(160).optional(),
+  entries: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(80),
+        detail: z.string().max(120).optional(),
+        x: finiteNumber.optional(),
+        y: finiteNumber.optional(),
+        at: z.string().max(40).optional(),
+      }),
+    )
+    .max(14)
+    .optional(),
+});
+
+export const environmentEntryPayloadSchema = z.object({
+  targetObjectId: z.string().min(1).max(64),
+  label: z.string().min(1).max(80),
+  detail: z.string().max(120).optional(),
+  x: finiteNumber.optional(),
+  y: finiteNumber.optional(),
+  at: z.string().max(40).optional(),
+});
+
 export const reorderPayloadSchema = z.object({
   sectionId: z.string().min(1).max(64),
   targetObjectId: z.string().min(1).max(64),
@@ -458,6 +488,8 @@ export const whiteboardOpSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("reorder"), payload: reorderPayloadSchema }),
   z.object({ type: z.literal("create_interactive"), payload: interactivePayloadSchema }),
   z.object({ type: z.literal("interact"), payload: interactPayloadSchema }),
+  z.object({ type: z.literal("create_environment"), payload: environmentPayloadSchema }),
+  z.object({ type: z.literal("environment_entry"), payload: environmentEntryPayloadSchema }),
 ]);
 export type WhiteboardOp = z.infer<typeof whiteboardOpSchema>;
 

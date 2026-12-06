@@ -545,6 +545,26 @@ seeded curriculum only.
 
 ---
 
+## Phase 17: Living environments and cross-subject connections (shipped)
+
+**Goal.** Finish the brief: a lesson object that grows, and honest links between
+subjects.
+
+- `environment.ts`: map / cell / timeline builders, date ordering in code, an
+  append-only entry model and a validation guard.
+- Ops `create_environment` and `environment_entry`; the whiteboard repo stores
+  the environment as data and refuses an unknown kind or a bad target.
+- `connections.ts`: 18 seeded cross-subject links with reasons; matched after
+  normalization, briefed once per lesson, browsable at `GET /api/connections`.
+- UI: `EnvironmentPanel` (SVG for cell and map, an ordered list for a timeline,
+  with a caption saying it is schematic) and a connection line in the lesson
+  popover.
+- Proof: scenario S, 11 shared tests, 5 HTTP tests.
+
+**Deliberate limits.** No map projection, no cell simulation, curated links only.
+
+---
+
 ## Non-goals until Phase 8
 
 3D models, virtual labs, maps, timelines and story lessons are deliberately

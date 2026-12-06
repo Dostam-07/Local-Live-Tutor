@@ -126,6 +126,7 @@ export function LessonControlPopover({
   onStyleSuggestion,
   pendingCheck,
   prerequisiteFocus,
+  connection,
   control,
   onControl,
   updateSettings,
@@ -156,6 +157,8 @@ export function LessonControlPopover({
   pendingCheck?: { level: string; ask: string };
   /** Phase 12: the earlier concept being taught first. */
   prerequisiteFocus?: string;
+  /** Phase 17: a seeded cross-subject connection for this concept. */
+  connection?: { from: string; to: string; subject: string; why: string };
   /** Phase 15: pause / detour / return, and the curiosity trail. */
   control?: LessonControlState;
   onControl?: (action: "pause" | "resume" | "explore" | "return", topic?: string) => void;
@@ -429,6 +432,11 @@ export function LessonControlPopover({
               {prerequisiteFocus ? (
                 <p className="mt-1 text-[10px] leading-snug text-[#cfc6b8]">
                   Working on the prerequisite first: {prerequisiteFocus}.
+                </p>
+              ) : null}
+              {connection ? (
+                <p className="mt-1 text-[10px] leading-snug text-[#8fd6b4]">
+                  Also in {connection.subject}: {connection.to}. {connection.why}
                 </p>
               ) : null}
               {pendingCheck ? (

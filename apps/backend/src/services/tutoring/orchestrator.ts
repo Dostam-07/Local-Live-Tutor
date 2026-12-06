@@ -20,6 +20,9 @@ import {
   pauseLesson,
   renderControlBriefing,
   renderMuseumBriefing,
+  connectionsFor,
+  renderConnectionBriefing,
+  type ConnectionHit,
   resumeLesson,
   rungCeiling,
   rungIndex,
@@ -230,6 +233,8 @@ export interface PrepareTurnResult {
   control?: LessonControlState;
   /** Phase 16: a wrong rule being raised again, and the question that raises it. */
   museum?: MuseumRecord;
+  /** Phase 17: a seeded cross-subject link worth mentioning once. */
+  connection?: ConnectionHit;
 }
 
 export interface TurnOutcome {
@@ -508,6 +513,21 @@ export class LessonOrchestrator {
 
     // The approach is remembered only when this turn teaches something; a hint
     // or a question leaves the pending explanation where it is.
+    // ---- Phase 17: at most one cross-subject connection, said once ----
+    // The map is seeded content, so an unmatched concept gets nothing rather
+    // than a plausible-sounding link. `connectionSeen` stops a lesson from
+    // repeating the same connection every turn, and it is saved WITH the turn
+    // rather than in a second write that would overwrite it.
+    const profileId = session.profileId ?? "local";
+    const conceptName =
+      before.current?.concept ?? before.current?.title ?? state.currentConcept ?? undefined;
+    const connection =
+      conceptName && controlAction(control) === "teach"
+        ? connectionsFor(conceptName).find(
+            (hit) => hit.from.toLowerCase() !== state.connectionSeen,
+          )
+        : undefined;
+
     const nextApproach =
       decision.strategy === "explain" || decision.strategy === "demonstrate"
         ? (decision.approach ?? "direct")
@@ -530,6 +550,7 @@ export class LessonOrchestrator {
       verificationLevel: decision.verification?.level ?? state.verificationLevel,
       rephraseCount: decision.rephraseCount ?? state.rephraseCount,
       probeCount: decision.probeCount ?? state.probeCount,
+      connectionSeen: connection ? connection.from.toLowerCase() : state.connectionSeen,
       updatedAt: new Date().toISOString(),
     });
 
@@ -537,9 +558,6 @@ export class LessonOrchestrator {
     // Only evidence schedules this (the misconception ledger), and only a
     // correct reasoned answer retires it. A paused or detouring lesson is not
     // the moment for it.
-    const profileId = session.profileId ?? "local";
-    const conceptName =
-      before.current?.concept ?? before.current?.title ?? state.currentConcept ?? undefined;
     const museum =
       this.learner && conceptName && controlAction(control) === "teach" && !decision.verification
         ? this.learner.dueMuseum(profileId, conceptName)
@@ -553,6 +571,7 @@ export class LessonOrchestrator {
       reflectionBrief,
       renderControlBriefing(control),
       renderMuseumBriefing(museum),
+      connection ? renderConnectionBriefing([connection]) : "",
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -570,6 +589,7 @@ export class LessonOrchestrator {
       verification: decision.verification,
       control,
       museum,
+      connection,
     };
   }
 

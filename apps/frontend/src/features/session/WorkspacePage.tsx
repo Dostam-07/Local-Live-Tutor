@@ -154,6 +154,10 @@ export default function WorkspacePage() {
   const [lessonControl, setLessonControl] = useState<LessonControlState | undefined>(undefined);
   /** Phase 16: the six-axis assessment of the student's own explanation. */
   const [teachBack, setTeachBack] = useState<TeachBackAssessment | undefined>(undefined);
+  /** Phase 17: a seeded cross-subject connection for the open concept. */
+  const [connection, setConnection] = useState<
+    { from: string; to: string; subject: string; why: string } | undefined
+  >(undefined);
   /**
    * Student-inactivity nudge (user spec: patient human tutor, not a timeout).
    * `nudgeFired` marks that the CURRENT nudge was delivered (re-set by any
@@ -353,11 +357,12 @@ export default function WorkspacePage() {
         // verdict, so a reopened lesson still shows what was already tried.
         void api
           .getLesson(sessionId)
-          .then(({ lesson, reflection, explanationLevel, styleSuggestion: suggestion, verification, prerequisite, control, teachBack: assessment }) => {
+          .then(({ lesson, reflection, explanationLevel, styleSuggestion: suggestion, verification, prerequisite, control, teachBack: assessment, connection: link }) => {
             if (cancelled) return;
             setPrerequisiteFocus(prerequisite?.concept);
             setLessonControl(control);
             if (assessment) setTeachBack(assessment);
+            setConnection(link ?? undefined);
             setResumeAt(lesson.resumeAt);
             setPendingCheck(
               verification ? { level: verification.level, ask: verification.ask } : undefined,
@@ -1406,6 +1411,7 @@ export default function WorkspacePage() {
               styleSuggestion={styleSuggestion}
               pendingCheck={pendingCheck}
               prerequisiteFocus={prerequisiteFocus}
+              connection={connection}
               control={lessonControl}
               onControl={(action, topic) => {
                 void api

@@ -1,8 +1,8 @@
 # Acceptance scenario baseline (Phase 0)
 
-Generated: 2026-12-06T14:45:03.608Z
+Generated: 2026-12-06T15:09:11.053Z
 
-Scenarios: **18** | pass **18** | gap **0** | fail **0**
+Scenarios: **19** | pass **19** | gap **0** | fail **0**
 
 A `gap` is a capability the master brief requires that the baseline does not have yet.
 It is not a pass. It names the phase that owns the work.
@@ -233,3 +233,15 @@ Owning phase(s): 16
 | forecast-ranked | pass | 8 concepts ranked, next readiness "ready" |
 | teach-back-axes | pass | 6 axes scored and kept on the lesson |
 | accuracy-not-faked | pass | accuracy is "unverified" when nothing graded it |
+
+## Scenario S: Living environments and cross-subject connections (PASS)
+
+Owning phase(s): 17
+
+| Check | Status | Detail |
+|---|---|---|
+| environment-grows | pass | the cell grew to 3 organelles without a redraw |
+| timeline-ordered | pass | a timeline written out of order is stored in date order |
+| environment-validated | pass | an unknown environment kind is refused |
+| connections-seeded | pass | 18 links, none invented |
+| connection-in-lesson | pass | photosynthesis connects to history: "the agricultural revolution" |

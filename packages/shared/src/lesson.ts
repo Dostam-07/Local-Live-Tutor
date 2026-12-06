@@ -110,6 +110,8 @@ export interface LessonState {
   control?: LessonControlState;
   /** Phase 16: the last six-axis assessment of the student's explanation. */
   teachBack?: TeachBackAssessment;
+  /** Phase 17: the cross-subject connection already mentioned in this lesson. */
+  connectionSeen?: string;
   updatedAt: string;
 }
 

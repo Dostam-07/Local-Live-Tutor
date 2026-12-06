@@ -19,7 +19,14 @@ import {
   type WhiteboardOpType,
 } from "@local-live-tutor/shared";
 
-import { applyInteraction, createInteractive, type InteractiveSpec } from "@local-live-tutor/shared";
+import {
+  addEnvironmentEntry,
+  applyInteraction,
+  createInteractive,
+  normalizeEnvironment,
+  type Environment,
+  type InteractiveSpec,
+} from "@local-live-tutor/shared";
 
 import type { Db } from "../client.js";
 import { boardRevisions as revTable, whiteboardOps as opsTable } from "../schema.js";
@@ -300,6 +307,90 @@ function applySingleOpToObjects(
       };
       const copy = [...objects];
       copy[idx] = next;
+      return copy;
+    }
+
+    case "create_environment": {
+      // Phase 17: a map, a cell or a timeline is data the lesson grows. Entries
+      // are validated here; the board never stores an environment it could not
+      // render.
+      const environment = normalizeEnvironment({
+        kind: p.kind,
+        title: p.title,
+        caption: typeof p.caption === "string" ? p.caption : undefined,
+        entries: (Array.isArray(p.entries) ? p.entries : []).map(
+          (entry: Record<string, unknown>, index: number) => ({
+            id: `entry-${index}`,
+            label: String(entry.label ?? ""),
+            detail: typeof entry.detail === "string" ? entry.detail : undefined,
+            x: typeof entry.x === "number" ? entry.x : undefined,
+            y: typeof entry.y === "number" ? entry.y : undefined,
+            at: typeof entry.at === "string" ? entry.at : undefined,
+          }),
+        ),
+      });
+      if (!environment) {
+        throw new TxRollbackError(
+          "validation_error",
+          revision - 1,
+          revision - 1,
+          `Unknown environment kind "${String(p.kind)}".`,
+          "I could not build that environment.",
+        );
+      }
+      const obj: BoardObject = {
+        objectId: op.objectId,
+        type: op.type,
+        actor: op.actor,
+        sectionId: typeof p.sectionId === "string" ? p.sectionId : undefined,
+        text: environment.title,
+        role: environment.kind,
+        data: { environment } as unknown as Record<string, unknown>,
+        createdRevision: revision,
+        updatedRevision: revision,
+      };
+      return [...objects, obj];
+    }
+
+    case "environment_entry": {
+      const targetId = String(p.targetObjectId ?? "");
+      const idx = objects.findIndex((o) => o.objectId === targetId);
+      if (idx === -1) {
+        throw new TxRollbackError(
+          "unknown_object_id",
+          revision - 1,
+          revision - 1,
+          `Cannot add to unknown environment "${targetId}".`,
+          "I could not find that environment on the board.",
+        );
+      }
+      const existing = objects[idx]!;
+      const current = normalizeEnvironment(
+        (existing.data as { environment?: unknown } | undefined)?.environment,
+      );
+      if (!current) {
+        throw new TxRollbackError(
+          "validation_error",
+          revision - 1,
+          revision - 1,
+          `Board object "${targetId}" is not an environment.`,
+          "That is not an environment you can add to.",
+        );
+      }
+      const next: Environment = addEnvironmentEntry(current, {
+        label: String(p.label ?? ""),
+        detail: typeof p.detail === "string" ? p.detail : undefined,
+        x: typeof p.x === "number" ? p.x : undefined,
+        y: typeof p.y === "number" ? p.y : undefined,
+        at: typeof p.at === "string" ? p.at : undefined,
+      });
+      const copy = [...objects];
+      copy[idx] = {
+        ...existing,
+        data: { environment: next } as unknown as Record<string, unknown>,
+        text: next.title,
+        updatedRevision: revision,
+      };
       return copy;
     }
 

@@ -550,6 +550,14 @@ export function describeBoard(
       case "create_interactive":
         entry = `placed an interactive ${String(op.payload.kind ?? "object")} the student can change`;
         break;
+      case "create_environment":
+        entry = `drew a ${String(op.payload.kind ?? "living")} environment: ${String(
+          op.payload.title ?? "",
+        )}`;
+        break;
+      case "environment_entry":
+        entry = `added "${String(op.payload.label ?? "an entry")}" to the environment`;
+        break;
       case "interact":
         entry = `the STUDENT changed ${String(op.payload.property ?? "a control")} to ${String(op.payload.value ?? "?")} on the interactive object`;
         break;

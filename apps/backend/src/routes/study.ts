@@ -8,6 +8,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
 import {
+  connectionsFor,
   engagementEventSchema,
   effectiveExplanationLevel,
   generateExercisesForDocument,
@@ -290,6 +291,10 @@ export async function registerStudyRoutes(
       },
       // Phase 16: the last six-axis assessment of the student's explanation.
       teachBack: lesson.state.teachBack,
+      // Phase 17: a seeded cross-subject link for the open concept, if any.
+      connection: connectionsFor(
+        lesson.current?.concept ?? lesson.current?.title ?? session.title,
+      )[0],
       reflection,
       // Phase 12: when the tutor is working on an earlier concept first, say so.
       prerequisite: lesson.state.prerequisiteFocus
