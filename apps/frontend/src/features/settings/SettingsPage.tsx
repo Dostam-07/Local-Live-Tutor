@@ -436,7 +436,6 @@ export default function SettingsPage() {
               <option value="300">After 5 minutes of quiet</option>
             </select>
           </TextField>
-<<<<<<< HEAD
           <TextField label="Your own style notes (optional)">
             <textarea
               aria-label="Your own style notes"
@@ -477,8 +476,6 @@ export default function SettingsPage() {
               <option value="es-ES">Spanish</option>
             </select>
           </TextField>
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
           <div className="pb-1 text-xs text-ink-soft sm:col-span-2">
             Shapes how the tutor talks — humor, warmth, and pace. The teaching
             method (Socratic steps, honesty, safety) stays the same in every

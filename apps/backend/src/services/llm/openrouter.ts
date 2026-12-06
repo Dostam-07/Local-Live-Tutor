@@ -259,11 +259,7 @@ export class OpenRouterProvider implements LLMProvider {
       ...(request.maxTokens ? { max_tokens: request.maxTokens } : {}),
     };
     let response: Response;
-<<<<<<< HEAD
     const timeout = AbortSignal.timeout(300_000); // 5 minutes for slow free models
-=======
-    const timeout = AbortSignal.timeout(180_000);
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     const signal = request.signal ? AbortSignal.any([timeout, request.signal]) : timeout;
     try {
       response = await fetch(`${this.baseUrl}/chat/completions`, {

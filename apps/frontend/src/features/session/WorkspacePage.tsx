@@ -10,7 +10,6 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-<<<<<<< HEAD
 import type {
   DocumentSummary,
   LessonLanguage,
@@ -29,16 +28,6 @@ import {
   DownloadIcon,
   EraserIcon,
   FileTextIcon,
-=======
-import type { LessonLanguage, Message, Session, StudyStats, WhiteboardOperation } from "@local-live-tutor/shared";
-import { BADGES, detectLessonLanguage } from "@local-live-tutor/shared";
-
-import { Banner, Spinner } from "../../components/ui";
-import {
-  CheckCircleIcon,
-  DownloadIcon,
-  EraserIcon,
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   KeyboardIcon,
   LayersIcon,
   LightbulbIcon,
@@ -75,12 +64,9 @@ import { FeedbackPrompt } from "./FeedbackPrompt";
 import { PushToTalkButton } from "./PushToTalkButton";
 import { FlashcardsModal } from "./FlashcardsModal";
 import { HandwritingModal } from "./HandwritingModal";
-<<<<<<< HEAD
 import { WritingCoachPanel } from "../writing/WritingCoachPanel";
 import { ExercisePanel } from "../exercises/ExercisePanel";
 import { ActivityProgressTracker, type DocumentActivity, type ActivityChecklist } from "./ActivityProgressTracker";
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 import { useVoiceConversation } from "./useVoiceConversation";
 
 export default function WorkspacePage() {
@@ -121,7 +107,6 @@ export default function WorkspacePage() {
   } | null>(null);
   /** Handwriting practice (roadmap): prompt + modal visibility. */
   const [handwriting, setHandwriting] = useState<string | null>(null);
-<<<<<<< HEAD
   /** Document activities from uploaded worksheet/document. */
   const [activities, setActivities] = useState<DocumentActivity[]>([]);
   const [activityChecklist, setActivityChecklist] = useState<ActivityChecklist | null>(null);
@@ -142,8 +127,6 @@ export default function WorkspacePage() {
   } | null>(null);
   /** Phase 7: the activity a reload resumes at (1-based), from the plan. */
   const [resumeAt, setResumeAt] = useState<number | undefined>(undefined);
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   /**
    * Student-inactivity nudge (user spec: patient human tutor, not a timeout).
    * `nudgeFired` marks that the CURRENT nudge was delivered (re-set by any
@@ -174,7 +157,6 @@ export default function WorkspacePage() {
   const voiceMode = useSettingsStore((s) => s.settings?.voiceMode ?? false);
   const sttProvider = useSettingsStore((s) => s.settings?.sttProvider ?? "browser");
   const dialogueMode = useSettingsStore((s) => s.settings?.dialogueMode ?? "local_cascade");
-<<<<<<< HEAD
   const speakingRate = useSettingsStore((s) => s.settings?.speakingRate ?? 0.94);
   const voiceAccent = useSettingsStore((s) => s.settings?.voiceAccent ?? "");
   // Refs, so speech callbacks stay stable while the setting still applies.
@@ -182,8 +164,6 @@ export default function WorkspacePage() {
   const voiceAccentRef = useRef(voiceAccent);
   speakingRateRef.current = speakingRate;
   voiceAccentRef.current = voiceAccent;
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   const geminiKeyConfigured = useSettingsStore((s) => s.settings?.geminiLiveApiKeyConfigured ?? true);
   const voiceInteractionMode = useUiPromptStore((s) => s.voiceInteractionMode);
   const setVoiceInteractionMode = useUiPromptStore((s) => s.setVoiceInteractionMode);
@@ -340,7 +320,6 @@ export default function WorkspacePage() {
         const loaded = await api.getSession(sessionId);
         if (cancelled) return;
         setSession(loaded);
-<<<<<<< HEAD
         // Phase 7: read the plan once on load so the worksheet tracker can
         // mark the resume point before the student sends anything.
         void api
@@ -349,8 +328,6 @@ export default function WorkspacePage() {
             if (!cancelled) setResumeAt(lesson.resumeAt);
           })
           .catch(() => undefined);
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
         setMaterial(loaded.extractedProblem ?? null);
         await loadSessionBoard(sessionId);
         knownOpIdsRef.current = new Set(
@@ -413,11 +390,8 @@ export default function WorkspacePage() {
       const queue = new SpeechQueue({
         language: speechLanguageRef.current,
         voicePref: tutorVoicePref,
-<<<<<<< HEAD
         rate: speakingRateRef.current,
         accent: voiceAccentRef.current,
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
         onSpeakingChange: setTutorSpeaking,
       });
       liveSpeechRef.current = queue;
@@ -473,11 +447,8 @@ export default function WorkspacePage() {
     liveSpeechRef.current = new SpeechQueue({
       language: speechLanguageRef.current,
       voicePref: tutorVoicePref,
-<<<<<<< HEAD
       rate: speakingRateRef.current,
       accent: voiceAccentRef.current,
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
       onSpeakingChange: (speaking) => {
         setTutorSpeaking(speaking);
         if (speaking) activeLatencyRef.current?.markFirstAudio();
@@ -579,7 +550,6 @@ export default function WorkspacePage() {
       xpAwarded?: number;
       stats?: StudyStats;
       newBadges?: string[];
-<<<<<<< HEAD
       /** Ten-point pre-response quality report from the backend. */
       quality?: QualityReport;
       /** Live speech already spoke this turn mid-stream (pengi mode). */
@@ -612,11 +582,6 @@ export default function WorkspacePage() {
           })
           .catch(() => undefined);
       }
-=======
-      /** Live speech already spoke this turn mid-stream (pengi mode). */
-      spokenLive?: boolean;
-    }) => {
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
       // Quiz lifecycle: a posed question lights up the interactive answer
       // card (buttons for choices, mic-ready for open questions); a grading
       // clears it. Spoken quizzes are read aloud: the question AND, when
@@ -1163,7 +1128,6 @@ export default function WorkspacePage() {
             : "Photo read — material added. Ask me anything about it!",
         );
         window.setTimeout(() => setUploadNote(null), 6000);
-<<<<<<< HEAD
 
         // Load activities if document was processed with activities
         if (result.activities && result.activityChecklist) {
@@ -1173,8 +1137,6 @@ export default function WorkspacePage() {
           setActivityTrackerOpen(true);
         }
 
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
         // Let the tutor acknowledge the new material conversationally.
         void sendTurn(
           isPdf
@@ -1356,10 +1318,7 @@ export default function WorkspacePage() {
               persona={tutorPersona}
               voice={tutorVoicePref}
               language={lessonLanguage}
-<<<<<<< HEAD
               mode={session.mode}
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
               updateSettings={(patch) => {
                 applySession({ ...session, ...patch });
                 void api
@@ -1436,7 +1395,6 @@ export default function WorkspacePage() {
           onClick={() => void sendTurn("Please make me flashcards from this lesson.")}
         />
         <RailButton
-<<<<<<< HEAD
           label="Coach"
           icon={<FileTextIcon size={18} />}
           active={writingOpen}
@@ -1449,8 +1407,6 @@ export default function WorkspacePage() {
           onClick={() => setPracticeOpen(true)}
         />
         <RailButton
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
           label="Write"
           icon={<PenToolIcon size={18} />}
           disabled={thinking}
@@ -1467,15 +1423,12 @@ export default function WorkspacePage() {
             uploadInputRef.current?.click();
           }}
         />
-<<<<<<< HEAD
         <RailButton
           label="Activities"
           icon={<BookOpenIcon size={18} />}
           active={activityTrackerOpen}
           onClick={() => setActivityTrackerOpen(!activityTrackerOpen)}
         />
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
         <RailDivider />
         <RailButton label="Save" icon={<DownloadIcon size={18} />} onClick={downloadLesson} />
         <RailButton
@@ -1515,7 +1468,6 @@ export default function WorkspacePage() {
           >
             Full transcript
           </button>
-<<<<<<< HEAD
           {qualityReport ? (
             <button
               type="button"
@@ -1565,10 +1517,6 @@ export default function WorkspacePage() {
           </ul>
         ) : null}
 
-=======
-        </div>
-
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
         <div
           className="mb-2 line-clamp-3 overflow-hidden pr-1 text-sm leading-relaxed text-[#f1f5f9]"
           data-testid="speech-bubble"
@@ -1774,7 +1722,6 @@ export default function WorkspacePage() {
       />
 
       <FlashcardsModal cards={flashcards} onClose={() => setFlashcards(null)} />
-<<<<<<< HEAD
       {activityTrackerOpen ? (
         <div
           className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 p-4 pt-16"
@@ -1885,8 +1832,6 @@ export default function WorkspacePage() {
           />
         </div>
       ) : null}
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
       {exitFeedbackOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"

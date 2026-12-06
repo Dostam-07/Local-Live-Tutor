@@ -334,7 +334,6 @@ export function TrashIcon(props: IconProps) {
     </IconBase>
   );
 }
-<<<<<<< HEAD
 
 export function ChevronDownIcon(props: IconProps) {
   return (
@@ -386,5 +385,3 @@ export function ArrowRightIcon(props: IconProps) {
     </IconBase>
   );
 }
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d

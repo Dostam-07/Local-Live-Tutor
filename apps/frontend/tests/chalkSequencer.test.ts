@@ -29,7 +29,6 @@ describe("chalkSequencer", () => {
     expect(timed.map((t) => t.delay)).toEqual([0, CHALK_STEP_MS, 2 * CHALK_STEP_MS]);
   });
 
-<<<<<<< HEAD
   it("reveals a five-step example on its spoken step boundaries", () => {
     const steps = [0, 1, 2, 3, 4].map((step) => ({
       ...op(step + 1),
@@ -58,8 +57,6 @@ describe("chalkSequencer", () => {
     ]);
   });
 
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   it("reveals each op after its delay", () => {
     const revealed: string[] = [];
     const cancel = runChalkSequence(scheduleChalkOps([op(1), op(2)]), (op) =>

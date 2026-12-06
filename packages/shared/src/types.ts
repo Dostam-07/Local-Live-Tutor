@@ -41,14 +41,11 @@ export const SESSION_MODES = [
   "homework",
   "practice",
   "review",
-<<<<<<< HEAD
   // Phase 6: modes with their own rules, sharing the same plan and learner model.
   "test",
   "revision",
   "teach_back",
   "explore",
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 ] as const;
 export type SessionMode = (typeof SESSION_MODES)[number];
 
@@ -213,7 +210,6 @@ export const WHITEBOARD_OP_TYPES = [
   "draw",
   "update_object",
   "delete_object",
-<<<<<<< HEAD
   // Phase 5: semantic blackboard protocol v2.
   "create_section",
   "create_table",
@@ -223,8 +219,6 @@ export const WHITEBOARD_OP_TYPES = [
   "hide",
   "annotate",
   "reorder",
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 ] as const;
 export type WhiteboardOpType = (typeof WHITEBOARD_OP_TYPES)[number];
 
@@ -240,10 +234,7 @@ export const CHALK_KIND_COLORS = {
   fact: "#F4F7F2",
   answer: "#8CE99A",
   explanation: "#FBD870",
-<<<<<<< HEAD
   key_idea: "#FFD700", // gold for boxed key concepts
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 } as const;
 export type ChalkKindColor = (typeof CHALK_KIND_COLORS)[ChalkKind];
 
@@ -288,7 +279,6 @@ export type AppSettings = {
   voiceMode: boolean;
   /** Tutor teaching persona (user spec) — shapes the prompt's tone. */
   tutorPersona: TutorPersona;
-<<<<<<< HEAD
   /** The student's own style instructions: presentation only. */
   customPersonaText?: string;
   /** Speaking rate for TTS (0.5 slow .. 1.6 fast). */
@@ -300,8 +290,6 @@ export type AppSettings = {
     string,
     { persona?: TutorPersona; helpLevel?: HelpLevel; mode?: SessionMode }
   >;
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   /** Tutor TTS voice gender preference (user spec: female option). */
   tutorVoice: TutorVoice;
   /** Lesson language (roadmap: multilingual lessons). "auto" mirrors the student. */

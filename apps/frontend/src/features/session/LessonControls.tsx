@@ -6,27 +6,18 @@
  * tutor's very next turn (prompt context reads the session fresh per turn).
  */
 import { useEffect, useRef, useState } from "react";
-<<<<<<< HEAD
 import { createPortal } from "react-dom";
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 import { BookOpenIcon } from "../../components/Icons";
 import {
   GRADE_LEVELS,
   HELP_LEVELS,
   LANGUAGE_LABELS,
-<<<<<<< HEAD
   SESSION_MODES,
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   SUBJECTS,
   type GradeLevel,
   type HelpLevel,
   type LessonLanguage,
-<<<<<<< HEAD
   type SessionMode,
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   type Subject,
   type TutorPersona,
   type TutorVoice,
@@ -61,11 +52,8 @@ export type LessonControlsPatch = {
   subject?: Subject;
   gradeLevel?: GradeLevel;
   helpLevel?: HelpLevel;
-<<<<<<< HEAD
   /** Phase 6: the lesson mode (learn/practice/test/revision/teach_back/...). */
   mode?: SessionMode;
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   /** Style/voice/language knobs (per-session memory, roadmap): on the welcome
    *  board these are stashed as prefs and sent with the session create; in a
    *  live lesson they PATCH the session row. */
@@ -83,7 +71,6 @@ export const PERSONA_LABELS: Record<TutorPersona, string> = {
   strict: "Strict",
 };
 
-<<<<<<< HEAD
 export const MODE_LABELS: Record<SessionMode, string> = {
   learn: "Learn",
   homework: "Homework help",
@@ -95,8 +82,6 @@ export const MODE_LABELS: Record<SessionMode, string> = {
   explore: "Explore",
 };
 
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 export const VOICE_LABELS: Record<TutorVoice, string> = {
   auto: "Auto",
   female: "Female",
@@ -115,10 +100,7 @@ export function LessonControlPopover({
   persona,
   voice,
   language,
-<<<<<<< HEAD
   mode,
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   updateSettings,
 }: {
   subject: Subject;
@@ -126,11 +108,8 @@ export function LessonControlPopover({
   helpLevel: HelpLevel;
   onChange: (patch: LessonControlsPatch) => void;
   disabled?: boolean;
-<<<<<<< HEAD
   /** Current lesson mode (Phase 6). */
   mode?: SessionMode;
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   /** Current tutor persona (per-session memory, roadmap). */
   persona: TutorPersona;
   /** Current tutor voice preference (per-session memory, roadmap). */
@@ -147,24 +126,17 @@ export function LessonControlPopover({
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-<<<<<<< HEAD
   const panelRef = useRef<HTMLDivElement>(null);
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 
   // Close on outside click or Escape — standard popover behavior.
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: PointerEvent) => {
-<<<<<<< HEAD
       const target = e.target as Node;
       if (rootRef.current?.contains(target)) return;
       // The panel is portalled to <body>, so it is not inside rootRef.
       if (panelRef.current?.contains(target)) return;
       setOpen(false);
-=======
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
@@ -225,7 +197,6 @@ export function LessonControlPopover({
         </span>
       </button>
 
-<<<<<<< HEAD
       {open &&
         pos &&
         // Portalled to <body>: an ancestor with a backdrop filter made the
@@ -234,21 +205,11 @@ export function LessonControlPopover({
         createPortal(
         <div
           ref={panelRef}
-=======
-      {open && pos && (
-        // position:fixed at measured coords — never clipped by the board,
-        // never under the answer bar (user fix).
-        <div
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
           role="dialog"
           aria-label="Lesson settings"
           aria-modal="true"
           style={{ position: "fixed", top: pos.top, left: pos.left, width: 248 }}
-<<<<<<< HEAD
           className="z-50 max-h-[min(70vh,560px)] overflow-y-auto rounded-xl border border-white/15 bg-[#2b2924] p-3 shadow-xl"
-=======
-          className="z-50 max-h-[356px] overflow-y-auto rounded-xl border border-white/15 bg-[#2b2924] p-3 shadow-xl"
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
         >
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#cfc6b8]">
               Lesson settings
@@ -299,7 +260,6 @@ export function LessonControlPopover({
                   ))}
                 </select>
               </label>
-<<<<<<< HEAD
               <label className="flex flex-col gap-1 text-xs text-[#f0ead9]">
                 Mode
                 <select
@@ -315,8 +275,6 @@ export function LessonControlPopover({
                   ))}
                 </select>
               </label>
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
             </div>
             <p className="mt-2 text-[10px] leading-snug text-[#cfc6b8]/80">
               Applies from your very next message — the tutor adapts immediately.
@@ -376,12 +334,8 @@ export function LessonControlPopover({
               reopen it anytime and the tutor picks up exactly where you left
               off.
             </p>
-<<<<<<< HEAD
           </div>,
           document.body,
-=======
-          </div>
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
         )}
     </div>
   );

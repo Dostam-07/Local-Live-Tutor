@@ -28,13 +28,10 @@ export class SpeechQueue {
       language: LessonLanguage;
       voicePref: TutorVoicePref;
       onSpeakingChange: (speaking: boolean) => void;
-<<<<<<< HEAD
       /** Phase 6: the student's speaking-rate setting (0.5 .. 1.6). */
       rate?: number;
       /** Phase 6: preferred accent tag ("en-GB"); ignored when no match. */
       accent?: string;
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     },
   ) {
     this.streamPlayer = new StreamingAudioPlayer((playing) => {
@@ -137,11 +134,7 @@ export class SpeechQueue {
   /** Builds a calm, tutor-paced browser utterance (user spec §4–§6). */
   private makeBrowserUtterance(text: string): SpeechSynthesisUtterance {
     const utterance = new SpeechSynthesisUtterance(text);
-<<<<<<< HEAD
     utterance.rate = Math.min(1.6, Math.max(0.5, this.opts.rate ?? 0.94));
-=======
-    utterance.rate = 0.94;
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     utterance.pitch = 1.02;
     // Language-first voice resolution (user bug: a pinned Hindi lesson spoke
     // with an English voice). No native voice installed → null → the utterance's
@@ -150,13 +143,10 @@ export class SpeechQueue {
     if (voice) {
       utterance.voice = voice;
       utterance.lang = voice.lang;
-<<<<<<< HEAD
     } else if (this.opts.accent) {
       // Accent preference where the OS supports it (e.g. "en-GB"): the browser
       // picks its best installed voice for that tag.
       utterance.lang = this.opts.accent;
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     } else {
       utterance.lang = sttLangTag(this.opts.language);
     }

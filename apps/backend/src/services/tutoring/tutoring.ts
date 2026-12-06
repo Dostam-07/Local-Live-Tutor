@@ -20,7 +20,6 @@ import {
   studentMessageSchema,
   tutorRepairSchema,
   tutorResponseSchema,
-<<<<<<< HEAD
   isWritingAssistanceRequest,
   analyzeWriting,
   WRITING_COACH_PROMPT,
@@ -40,14 +39,6 @@ import {
   type Message,
   type PersonaAdaptation,
   type QualityReport,
-=======
-  whiteboardOpSchema,
-  type BadgeId,
-  type ExtractionResult,
-  type LessonLanguage,
-  type Message,
-  type PersonaAdaptation,
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   type StudyStats,
   type TurnLatencyMetrics,
   type UpdateSessionInput,
@@ -58,7 +49,6 @@ import {
   type TutorVoice,
   type WhiteboardOpType,
   type WhiteboardOperation,
-<<<<<<< HEAD
   type Subject,
   type GradeLevel,
   type HelpLevel,
@@ -67,9 +57,6 @@ import {
 } from "@local-live-tutor/shared";
 import { getSubjectAdapter, type SubjectContext } from "./subjectAdapters.js";
 import { isDelayedRecall } from "../../db/repos/learner.js";
-=======
-} from "@local-live-tutor/shared";
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 
 import { Errors } from "../../errors.js";
 import type { MessageRepo, SessionRepo } from "../../db/repos/session.js";
@@ -81,7 +68,6 @@ import type { WhiteboardRepo } from "../../db/repos/whiteboard.js";
 import type { ProviderRegistry } from "../llm/registry.js";
 import type { ChatMessage, LLMProvider } from "../llm/types.js";
 import { tryParseJsonObject } from "./json.js";
-<<<<<<< HEAD
 import {
   parseTutorResponseCandidate,
   runQualityGate,
@@ -90,8 +76,6 @@ import {
 import type { LessonOrchestrator } from "./orchestrator.js";
 import type { DocumentCache } from "../documents/documentCache.js";
 import type { LearnerRepo } from "../../db/repos/learner.js";
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 import { computeAdaptation } from "./adaptive.js";
 import { LatencyRecorder, TurnLatencyTimer } from "../metrics/latency.js";
 import {
@@ -280,7 +264,6 @@ export type TutorTurnResult = {
   newBadges?: BadgeId[];
   /** Stage-level server latency measurements (Phase 0). */
   latency?: TurnLatencyMetrics;
-<<<<<<< HEAD
   /** Ten-point pre-response quality report for this turn. */
   quality?: QualityReport;
   /** Lesson plan position after this turn (Phase 1 orchestration). */
@@ -289,8 +272,6 @@ export type TutorTurnResult = {
   decision?: LessonDecision;
   /** Phase 7: how the student's answer scored on the oral reasoning rubric. */
   reasoning?: ReasoningAssessment;
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 };
 
 export class TutoringService {
@@ -320,15 +301,12 @@ export class TutoringService {
       preferences?: import("../../db/repos/preferences.js").PreferencesRepo;
       /** Stage-level latency recorder (Phase 0). */
       latency?: LatencyRecorder;
-<<<<<<< HEAD
       /** Teaching orchestrator + plan (Phase 1). */
       lesson: LessonOrchestrator;
       /** Structured-document cache for the prompt brief (Phase 2). */
       documentCache?: DocumentCache;
       /** Learner model: evidence, misconceptions, mastery (Phase 4). */
       learner?: LearnerRepo;
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     },
   ) {}
 
@@ -442,7 +420,6 @@ export class TutoringService {
       boardSnapshot,
       recentOps,
       currentGoal: session.currentGoal,
-<<<<<<< HEAD
       // Phase 2: what the uploaded document contains and where.
       documentBrief: this.deps.documentCache?.brief(session),
       // Phase 4: what this student already understands and keeps getting wrong.
@@ -451,8 +428,6 @@ export class TutoringService {
         this.deps.learner.brief(
           session.profileId ?? this.deps.profiles?.getCurrent() ?? "local",
         ),
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
       // Warm re-entry (user spec): after an absence the tutor's FIRST
       // sentence recaps the last board step so the student re-enters oriented.
       returnedAfterAbsence,
@@ -473,27 +448,8 @@ export class TutoringService {
     raw: string,
     previousHintLevel: number,
   ): Promise<{ structured: TutorResponse; raw: string; fellBackToText: boolean }> {
-<<<<<<< HEAD
     const attempt = (candidate: Record<string, unknown>) =>
       parseTutorResponseCandidate(candidate, previousHintLevel);
-=======
-    const attempt = (candidate: Record<string, unknown>) => {
-      const strict = tutorResponseSchema.safeParse(candidate);
-      if (strict.success) return strict.data;
-      const lenient = tutorRepairSchema.safeParse(candidate);
-      if (lenient.success) {
-        return tutorResponseSchema.parse({
-          response_type: "question",
-          hint_level: previousHintLevel,
-          should_draw: false,
-          whiteboard_operations: [],
-          answer_revealed: false,
-          ...lenient.data,
-        });
-      }
-      return undefined;
-    };
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 
     const parsed = attempt(tryParseJsonObject(raw) ?? {});
     if (parsed) return { structured: parsed, raw, fellBackToText: false };
@@ -638,10 +594,7 @@ export class TutoringService {
       style.language = detectedLanguage;
     }
 
-<<<<<<< HEAD
     let writingMode = false;
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     const { systemPrompt, contextPack, history } = timer.measureSync("contextBuildMs", () => {
       const sp = buildSystemPrompt({
         subject: session.subject,
@@ -654,10 +607,7 @@ export class TutoringService {
         adaptation: this.currentAdaptation(sessionId),
         adaptive: this.deps.settings.get().adaptivePersona,
         studentPreferences: this.studentPreferences(session),
-<<<<<<< HEAD
         customPersonaText: this.deps.settings.get().customPersonaText,
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
       });
       const rOps = this.deps.ops
         .listBySession(sessionId)
@@ -669,7 +619,6 @@ export class TutoringService {
         parsedInput.returnedAfterAbsence === true,
       );
       const h = this.historyTurns(sessionId, studentMessage.id);
-<<<<<<< HEAD
 
       // Enhance with subject-specific teaching guidance
       const subjectContext: SubjectContext = {
@@ -701,9 +650,6 @@ export class TutoringService {
         contextPack: enhancedContextPack,
         history: h,
       };
-=======
-      return { systemPrompt: sp, contextPack: cp, history: h };
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     });
 
     // Explain intent (user spec: "when it is explain, you don't have to ask me
@@ -742,7 +688,6 @@ export class TutoringService {
       ? "\n\n(A NEW TOPIC JUST STARTED: the problem/request has already been chalked on the board for you — do NOT re-chalk it yourself. Begin teaching THIS, one small beat at a time, plain everyday language.)"
       : "";
 
-<<<<<<< HEAD
     // ---- Phase 1: the orchestrator decides this turn ---------------------
     // Read the conversation state needed for the decision BEFORE generation:
     // pending quiz, whether this message is an answer, and whether the student
@@ -800,11 +745,6 @@ export class TutoringService {
       { role: "system", content: systemPrompt },
       { role: "system", content: contextPack },
       { role: "system", content: lessonTurn.briefing },
-=======
-    const baseMessages: ChatMessage[] = [
-      { role: "system", content: systemPrompt },
-      { role: "system", content: contextPack },
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
       ...history,
       {
         role: "user",
@@ -827,7 +767,6 @@ export class TutoringService {
       const lastUser = [...baseMessages].reverse().find((m) => m.role === "user");
       if (lastUser) lastUser.content += langDirective;
     }
-<<<<<<< HEAD
     if (writingMode) {
       const lastUser = [...baseMessages].reverse().find((m) => m.role === "user");
       if (lastUser) {
@@ -835,8 +774,6 @@ export class TutoringService {
           "\n\n(WRITING MODE: diagnose the student's writing. Explain what weakens it and ask guiding questions. Never output a rewritten version of their text.)";
       }
     }
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 
     // Stream, forwarding deltas and accumulating the raw output. If the
     // stream aborts mid-generation (timeout, hiccup), retry once without
@@ -894,7 +831,6 @@ export class TutoringService {
     }
     llmTiming.finish();
 
-<<<<<<< HEAD
     let { structured, raw: finalRaw, fellBackToText } = await timer.measureAsync(
       "validationRepairMs",
       () => this.validateOrRepair(provider, baseMessages, raw, previousHintLevel),
@@ -974,27 +910,6 @@ export class TutoringService {
           : structured.message,
       };
     }
-=======
-    const previousHintLevel =
-      this.deps.messages.lastTutorMessage(sessionId)?.hintLevel ?? 0;
-    const { structured, raw: finalRaw, fellBackToText } =
-      await timer.measureAsync("validationRepairMs", () =>
-        this.validateOrRepair(provider, baseMessages, raw, previousHintLevel),
-      );
-    structured.message = stripBoardRefusal(structured.message);
-
-    // Gamification (ADR-0006): if the previous tutor turn posed a quiz, this
-    // student message IS the answer — grade it, award XP, persist the result.
-    const previousTurn = this.deps.messages.lastTutorMessage(sessionId);
-    const pendingQuiz = previousTurn?.quiz;
-    // Retry loop (user spec: after an incorrect attempt the student gets to
-    // try again, and BOTH attempts stay on the board). A wrong answer keeps
-    // the same quiz pending; the student only escapes it by answering
-    // correctly or explicitly starting a new problem.
-    const movedOn = newProblem && strongReset;
-    const answeringQuiz =
-      pendingQuiz != null && !movedOn && !answerIsNewRequest(pendingQuiz, parsedInput.content);
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     // Free models sometimes attach a STALE grading — one from an earlier
     // question — to the answer of the CURRENT one (user-reported bug: the
     // Bastille answer got graded against an old tax-system question). Any
@@ -1053,7 +968,6 @@ export class TutoringService {
       }
     }
 
-<<<<<<< HEAD
     // ---- Phase 4: record what this turn says about the student -----------
     // Evidence is appended before the plan moves on, so a page reload or a
     // crash after this point cannot lose the attempt.
@@ -1184,8 +1098,6 @@ export class TutoringService {
       helpLevel: session.helpLevel,
     });
 
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     const tutorMessage = this.deps.messages.create({
       id: crypto.randomUUID(),
       sessionId,
@@ -1319,10 +1231,7 @@ export class TutoringService {
     const modelEchoed = validOps.some(
       (op) => op.type === "write" && /^you\s*:/i.test(String(op.payload.text ?? "")),
     );
-<<<<<<< HEAD
     const echoObjectId = `student-${tutorMessage.id}`;
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     const echoOp =
       modelEchoed || tutorEcho
         ? []
@@ -1335,10 +1244,7 @@ export class TutoringService {
                 text: `You: ${parsedInput.content.slice(0, 200)}`,
                 color: "student",
                 kind: "answer",
-<<<<<<< HEAD
                 objectId: echoObjectId,
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
               },
             },
           ];
@@ -1347,7 +1253,6 @@ export class TutoringService {
     // graded attempt gets one; the model is never trusted to mark it.
     const verdictOp =
       structured.quiz_grading ? [buildVerdictOp(structured.quiz_grading)] : [];
-<<<<<<< HEAD
     // Phase 5: attach the verdict / writing feedback to the student's OWN chalk
     // as an annotation, so the note stays anchored to their words even after
     // the board grows. The verdict line stays as well (both attempts visible).
@@ -1385,12 +1290,6 @@ export class TutoringService {
       type: WhiteboardOpType;
       payload: Record<string, unknown>;
     }> = [...echoOp, ...verdictOp, ...annotateOp, ...finalOps];
-=======
-    const assembledOps: Array<{
-      type: WhiteboardOpType;
-      payload: Record<string, unknown>;
-    }> = [...echoOp, ...verdictOp, ...finalOps];
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     const ops = timer.measureSync("dbPersistMs", () =>
       this.deps.ops.appendMany(
         assembledOps.map((op) => ({
@@ -1417,7 +1316,6 @@ export class TutoringService {
       patch.extractedProblem = topic;
       patch.title = topic.slice(0, 120);
       patch.currentGoal = structured.student_action ?? `Learning: ${topic}`;
-<<<<<<< HEAD
       // A lesson that begins without a worksheet gets a one-task concept plan
       // so the orchestrator has a position from the very next turn.
       lessonSnapshot = this.deps.lesson.ensurePlan({
@@ -1425,8 +1323,6 @@ export class TutoringService {
         extractedProblem: topic,
         title: topic,
       });
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     }
     // Subject pill (user spec): the tutor classifies what is actually being
     // studied; persist it so the board pill reflects the real material.
@@ -1459,7 +1355,6 @@ export class TutoringService {
     });
     this.deps.latency?.record(latency);
 
-<<<<<<< HEAD
     // Apply subject-specific post-processing to the tutor response
     const subjectContext: SubjectContext = {
       subject: session.subject,
@@ -1499,8 +1394,6 @@ export class TutoringService {
       (tutorMessage as any).image_request = enhancedResponse.image_request;
     }
 
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     return {
       studentMessage,
       tutorMessage,
@@ -1513,13 +1406,10 @@ export class TutoringService {
       stats: statsAfter,
       newBadges,
       latency,
-<<<<<<< HEAD
       quality: qualityReport,
       lesson: lessonSnapshot,
       decision: lessonTurn.decision,
       reasoning: reasoningReport,
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     };
   }
 
@@ -1573,7 +1463,6 @@ export class TutoringService {
         const dueCards = this.deps.srs?.due(session.profileId) ?? [];
         const wu = dueCards.length > 0 ? warmupRequest(dueCards) : null;
         const cp = this.sessionContextPack(session, rOps);
-<<<<<<< HEAD
 
         // Enhance with subject-specific teaching guidance
         const subjectContext: SubjectContext = {
@@ -1593,9 +1482,6 @@ export class TutoringService {
         const enhancedContextPack = adapter.enhanceContextPack(cp, subjectContext);
 
         return { systemPrompt: enhancedSystemPrompt, warmup: wu, contextPack: enhancedContextPack };
-=======
-        return { systemPrompt: sp, warmup: wu, contextPack: cp };
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
       },
     );
 
@@ -1720,7 +1606,6 @@ export class TutoringService {
     });
     this.deps.latency?.record(latency);
 
-<<<<<<< HEAD
     // Apply subject-specific post-processing to the tutor response
     const subjectContext: SubjectContext = {
       subject: session.subject,
@@ -1760,8 +1645,6 @@ export class TutoringService {
       (tutorMessage as any).image_request = enhancedResponse.image_request;
     }
 
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     return {
       studentMessage: null as unknown as Message,
       tutorMessage,
@@ -1899,7 +1782,6 @@ export class TutoringService {
         .slice(-12)
         .map((op) => ({ type: op.type, payload: op.payload }));
       const cp = this.sessionContextPack(session, rOps);
-<<<<<<< HEAD
 
       // Enhance with subject-specific teaching guidance
       const subjectContext: SubjectContext = {
@@ -1919,9 +1801,6 @@ export class TutoringService {
       const enhancedContextPack = adapter.enhanceContextPack(cp, subjectContext);
 
       return { systemPrompt: enhancedSystemPrompt, chatTurns: ct, contextPack: enhancedContextPack };
-=======
-      return { systemPrompt: sp, chatTurns: ct, contextPack: cp };
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     });
 
     const messages: ChatMessage[] = [

@@ -1,6 +1,6 @@
 # Acceptance scenario baseline (Phase 0)
 
-Generated: 2026-12-05T22:48:10.219Z
+Generated: 2026-12-06T07:00:41.901Z
 
 Scenarios: **10** | pass **10** | gap **0** | fail **0**
 

@@ -9,10 +9,7 @@ import { z } from "zod";
 
 import {
   engagementEventSchema,
-<<<<<<< HEAD
   generateExercisesForDocument,
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   handwritingGradeSchema,
   importLinkSchema,
   srsGradeSchema,
@@ -20,10 +17,7 @@ import {
 
 import { Errors } from "../errors.js";
 import { extractDocument } from "../services/documents/documents.js";
-<<<<<<< HEAD
 import { buildChecklist } from "../services/documents/documentProcessor.js";
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 import { buildLessonExport } from "../services/documents/export.js";
 import { renderLessonPdf } from "../services/documents/pdf.js";
 import { buildStudyNotes, renderNotesHtml } from "../services/documents/notes.js";
@@ -37,11 +31,8 @@ const IMAGE_MIMES: Record<string, string> = {
   jpeg: "image/jpeg",
   webp: "image/webp",
   pdf: "application/pdf",
-<<<<<<< HEAD
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 };
 
 const documentSchema = z.object({
@@ -58,7 +49,6 @@ function parseDataUrl(dataUrl: string): { base64: string; mime: string; ext: str
   if (!match?.[1] || !match[2]) throw Errors.validation("Expected a base64 data URL.");
   const mime = match[1];
   const base64 = match[2];
-<<<<<<< HEAD
 
   let ext: string;
   if (mime === "application/pdf") ext = "pdf";
@@ -68,16 +58,10 @@ function parseDataUrl(dataUrl: string): { base64: string; mime: string; ext: str
 
   if (!IMAGE_MIMES[ext]) {
     throw Errors.validation("Only PNG, JPEG, WebP images, PDF, DOCX, and PPTX documents are supported.");
-=======
-  const ext = mime === "application/pdf" ? "pdf" : (mime.split("/")[1] || "bin");
-  if (!IMAGE_MIMES[ext]) {
-    throw Errors.validation("Only PNG, JPEG, WebP images and PDF documents are supported.");
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   }
   return { base64, mime, ext };
 }
 
-<<<<<<< HEAD
 const activityProgressSchema = z.object({
   completed: z.boolean(),
   response: z.string().max(20000).optional(),
@@ -85,8 +69,6 @@ const activityProgressSchema = z.object({
   score: z.number().min(0).max(100).optional(),
 });
 
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 export async function registerStudyRoutes(
   app: FastifyInstance,
   deps: AppDeps,
@@ -108,7 +90,6 @@ export async function registerStudyRoutes(
       extractedProblem: result.text,
       originalImagePath: result.storagePath,
     });
-<<<<<<< HEAD
     // Include activity checklist if document was processed
     const response: any = { session, text: result.text, kind: result.kind };
     if (result.processedDocument) {
@@ -303,9 +284,6 @@ export async function registerStudyRoutes(
     });
 
     return { success: true, activityId, progress, timestamp: new Date().toISOString() };
-=======
-    return { session, text: result.text, kind: result.kind };
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   });
 
   /**

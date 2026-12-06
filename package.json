@@ -13,15 +13,11 @@
     "dev": "pnpm --filter @local-live-tutor/shared build && pnpm -r --parallel dev",
     "test": "pnpm --filter @local-live-tutor/shared build && pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-<<<<<<< HEAD
     "e2e": "pnpm --filter @local-live-tutor/frontend e2e",
     "scenarios": "pnpm --filter @local-live-tutor/backend scenarios",
     "check:placeholders": "node scripts/check-no-placeholder-success.mjs",
     "bench": "pnpm --filter @local-live-tutor/backend bench",
     "bench:fast": "pnpm --filter @local-live-tutor/backend bench -- --personas=1",
     "eval:floor": "node scripts/check-eval-floor.mjs"
-=======
-    "e2e": "pnpm --filter @local-live-tutor/frontend e2e"
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   }
 }

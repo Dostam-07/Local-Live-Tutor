@@ -14,7 +14,6 @@ playwright-report/
 test-results/
 .DS_Store
 .giff-frames/
-<<<<<<< HEAD
 
 # Local agent scratch (logs, previews, DB dumps)
 .freebuff/
@@ -37,5 +36,6 @@ unlock_dist*
 # E2E run artifacts
 *.log
 e2e-turn.txt
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
+
+archive/
+.claude/

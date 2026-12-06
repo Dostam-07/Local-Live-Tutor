@@ -12,10 +12,7 @@ import {
   type TLDefaultColorStyle,
 } from "tldraw";
 import { isRtlLanguage, type LessonLanguage, type WhiteboardOperation } from "@local-live-tutor/shared";
-<<<<<<< HEAD
 import { figureGeometry, graphGeometry, tableGeometry } from "@local-live-tutor/shared";
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 
 /**
  * The lesson language for board rendering (roadmap: RTL board layout). The
@@ -43,20 +40,13 @@ export const COLORS = {
 };
 
 /** Content-kind → tldraw color (user spec: color-coded chalk).
-<<<<<<< HEAD
  *  question=blue · fact=white · answer=green · explanation=violet · key_idea=gold (boxed). */
-=======
- *  question=blue · fact=white · answer=green · explanation=violet. */
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 const KIND_TL_COLORS: Record<string, TLDefaultColorStyle> = {
   question: "light-blue",
   fact: "white",
   answer: "light-green",
   explanation: "light-violet",
-<<<<<<< HEAD
   key_idea: "yellow",
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 };
 
 const TL_COLORS: Record<"tutor" | "student" | "highlight", TLDefaultColorStyle> = {
@@ -204,7 +194,6 @@ function flowY(
   return y;
 }
 
-<<<<<<< HEAD
 /**
  * Placement for structural panels (tables, graphs, figures). Their position is
  * derived from the bottom of the last structural panel, not from the chalk
@@ -224,8 +213,6 @@ function commitPanel(editor: Editor, bottomY: number): void {
   panelCursors.set(editor, bottomY);
 }
 
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 function advanceCursor(editor: Editor, y: number): void {
   layoutCursors.set(editor, y);
 }
@@ -353,13 +340,10 @@ function relayoutChalk(
   if (movedBy.size > 0) {
     for (const sid of editor.getCurrentPageShapeIds()) {
       if (targets.has(sid)) continue;
-<<<<<<< HEAD
       // Graph axes, figure boxes and table rules are STRUCTURAL: they are
       // positioned from data and must not be dragged along when chalk
       // re-stacks (that is what put a y-axis under the plot).
       if ((editor.getShape(sid)?.meta as { structural?: boolean } | undefined)?.structural) continue;
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
       const b = editor.getShapePageBounds(sid);
       if (!b) continue;
       for (const [tid, t] of oldBounds) {
@@ -546,7 +530,6 @@ export function applyOpToEditor(
       const y = flowY(editor, size, canvasSize);
       const placeY = placeAtCursor(y);
       const id = newId();
-<<<<<<< HEAD
       const isKeyIdea = typeof props.kind === "string" && props.kind === "key_idea";
 
       // For key_idea, we add a box/frame around it
@@ -640,32 +623,6 @@ export function applyOpToEditor(
           enqueueChalk(editor, id);
           push(editor.getShape(id) ?? shape);
         }
-=======
-      editor.createShapes([
-        {
-          id,
-          type: "text",
-          x,
-          y: placeY,
-          props: {
-            richText: toRichText(text),
-            color,
-            autoSize: false,
-            w,
-            scale: CHALK_SCALE,
-            ...(rtl ? { horizontalAlign: "end" as const } : {}),
-          },
-        },
-      ]);
-      const shape = editor.getShape(id);
-      if (shape) {
-        // Advance by the REAL wrapped height (not the estimate) — this is what
-        // actually guarantees no overlap between rows.
-        const b = editor.getShapePageBounds(id);
-        if (b) advanceCursor(editor, b.y + b.h + 10);
-        enqueueChalk(editor, id);
-        push(editor.getShape(id) ?? shape);
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
       }
       break;
     }
@@ -1120,13 +1077,8 @@ export function applyOpToEditor(
           props: {
             segments: [
               {
-<<<<<<< HEAD
                 type: "free",
                 points: scaled.map((p) => ({
-=======
-                points: scaled.map((p, i) => ({
-                  index: String(i).padStart(4, "0") as never,
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
                   x: p.x - minX,
                   y: p.y - minY,
                   z: 0.5,
@@ -1146,7 +1098,6 @@ export function applyOpToEditor(
       }
       break;
     }
-<<<<<<< HEAD
     // ---- Phase 5: semantic protocol v2 ----
     case "create_section": {
       const { x, w } = chalkColumn(canvasSize, size);
@@ -1583,8 +1534,6 @@ export function applyOpToEditor(
       break;
     }
 
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     default:
       // Unknown op types are dropped, never crash (PRD §9, §15).
       break;
@@ -1595,21 +1544,17 @@ export function applyOpToEditor(
   // the question disappeared while explanations kept coming — questions are
   // erased LAST, only when nothing else can make room).
   const kind = typeof props.kind === "string" ? props.kind : undefined;
-<<<<<<< HEAD
   const sectionId =
     op.type === "create_section"
       ? (op.objectId ?? (typeof props.objectId === "string" ? props.objectId : undefined))
       : typeof props.sectionId === "string"
         ? props.sectionId
         : undefined;
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   for (const shape of created) {
     editor.updateShapes([
       {
         id: shape.id,
         type: shape.type,
-<<<<<<< HEAD
         meta: {
           ...shape.meta,
           actor: op.actor,
@@ -1617,9 +1562,6 @@ export function applyOpToEditor(
           ...(sectionId ? { sectionId } : {}),
           ...(typeof props.role === "string" ? { role: props.role } : {}),
         },
-=======
-        meta: { ...shape.meta, actor: op.actor, ...(kind ? { kind } : {}) },
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
       },
     ]);
   }

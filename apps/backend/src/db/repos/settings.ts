@@ -37,13 +37,10 @@ const DEFAULTS: AppSettings = {
   autoSpeak: true,
   voiceMode: true,
   tutorPersona: "friendly",
-<<<<<<< HEAD
   customPersonaText: "",
   speakingRate: 0.94,
   voiceAccent: "",
   subjectDefaults: {},
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   tutorVoice: "auto",
   lessonLanguage: "auto",
   adaptivePersona: true,
@@ -84,7 +81,6 @@ export class SettingsRepo {
       autoSpeak: stored.autoSpeak ?? true,
       voiceMode: stored.voiceMode ?? true,
       tutorPersona: stored.tutorPersona ?? "friendly",
-<<<<<<< HEAD
       customPersonaText: stored.customPersonaText ?? "",
       speakingRate:
         typeof stored.speakingRate === "number"
@@ -92,8 +88,6 @@ export class SettingsRepo {
           : 0.94,
       voiceAccent: stored.voiceAccent ?? "",
       subjectDefaults: stored.subjectDefaults ?? {},
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
       tutorVoice: stored.tutorVoice ?? "auto",
       lessonLanguage: stored.lessonLanguage ?? "auto",
       adaptivePersona: stored.adaptivePersona ?? true,

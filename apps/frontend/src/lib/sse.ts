@@ -51,13 +51,10 @@ async function consumeSse(
     let event = "message";
     let data = "";
     for (const line of block.split("\n")) {
-<<<<<<< HEAD
       if (line.startsWith(":")) {
         // Ignore SSE comments/keep-alive lines
         continue;
       }
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
       if (line.startsWith("event:")) event = line.slice(6).trim();
       else if (line.startsWith("data:")) data += line.slice(5).trim();
     }

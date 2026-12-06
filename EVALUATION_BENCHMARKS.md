@@ -2,7 +2,7 @@
 
 > **Phase 0 Truthful Baseline Notice**
 >
-> Earlier revisions of this repository contained synthetic benchmark scripts (`benchmark-*.mts`) that used `sleep()`, sine waves, and hardcoded placeholder assertions rather than real runtime measurements or human-annotated corpora. Those scripts have been quarantined to `archive/disconnected-prototypes/` and removed from `package.json`.
+> Earlier revisions of this repository contained synthetic benchmark scripts (`benchmark-*.mts`) that used `sleep()`, sine waves, and hardcoded placeholder assertions rather than real runtime measurements or human-annotated corpora. Those scripts were removed from the repository and from `package.json`; the numbers below come from the real runtime instead.
 >
 > **Do not treat target numbers below as measured results.** Real measurements come from:
 > 1. Stage-level latency instrumentation in the live backend (`GET /api/metrics/latency`) and frontend (`latencyMetrics.ts`),
@@ -11,7 +11,6 @@
 
 ---
 
-<<<<<<< HEAD
 ## Measured pedagogy results (Phase 8)
 
 `pnpm bench` runs 12 scripted lessons for all six personas (72 runs, 240 turns)
@@ -35,8 +34,6 @@ real-model attempt is recorded, with timings, in `docs/eval/REAL_MODEL_ATTEMPT.m
 `pnpm eval:floor` enforces a minimum (overall 95%, each dimension 90%, parity
 required) and fails CI on a regression.
 
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 ## Design Latency Targets (Unverified until measured per release)
 
 | Stage / Metric | Target (p95) | Target (p99) | How It Is Measured |

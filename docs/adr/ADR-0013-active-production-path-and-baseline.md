@@ -17,7 +17,7 @@ Prior to Phase 0, the repository contained both the working tutoring application
    - **Whiteboard rendering**: `useWhiteboardStore` (`stores/whiteboardStore.ts`) owns the persisted operation log; `WhiteboardPanel.tsx` renders operations into tldraw via `opsBridge.ts` and `chalkSequencer.ts`.
 
 2. **Prototype quarantine:**
-   - Unwired prototype modules and synthetic benchmark scripts were moved to `archive/disconnected-prototypes/` so they cannot break builds or be mistaken for active code or empirical quality evidence.
+   - Unwired prototype modules and synthetic benchmark scripts were removed from the repository so they cannot break builds or be mistaken for active code or empirical quality evidence.
 
 3. **Real stage-level latency instrumentation:**
    - Every server turn (`message`, `open`, `recap`) is timed with `performance.now()` via `TurnLatencyTimer` (`apps/backend/src/services/metrics/latency.ts`) across `contextBuildMs`, `providerResolveMs`, `llmFirstTokenMs`, `llmTotalMs`, `validationRepairMs`, `imageResolveMs`, `dbPersistMs`, and `totalServerMs`.

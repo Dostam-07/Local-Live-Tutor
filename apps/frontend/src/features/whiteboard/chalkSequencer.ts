@@ -16,7 +16,6 @@ export type TimedOp = {
   delay: number;
 };
 
-<<<<<<< HEAD
 /**
  * Staggers ops so they chalk in one after another (first one immediately).
  *
@@ -25,21 +24,14 @@ export type TimedOp = {
  * spoken instead of on an arbitrary index. Ops without a step keep the
  * one-after-another stagger.
  */
-=======
-/** Staggers ops so they chalk in one after another (first one immediately). */
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 export function scheduleChalkOps(
   ops: WhiteboardOperation[],
   stepMs: number = CHALK_STEP_MS,
 ): TimedOp[] {
-<<<<<<< HEAD
   return ops.map((op, index) => {
     const step = typeof op.payload?.step === "number" ? op.payload.step : index;
     return { op, delay: Math.max(0, step) * stepMs };
   });
-=======
-  return ops.map((op, index) => ({ op, delay: index * stepMs }));
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 }
 
 /**

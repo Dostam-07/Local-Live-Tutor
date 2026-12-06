@@ -16,7 +16,7 @@ mkdirSync(OUT, { recursive: true });
 const BASE = process.env.SHOT_BASE ?? "http://localhost:5174";
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
 
 // ---------- 1. Welcome board ----------
 await page.goto(BASE);
@@ -47,15 +47,39 @@ await notes.screenshot({ path: `${OUT}/03-notes.png` });
 await notes.close();
 console.log("shot: 03-notes");
 
-// ---------- 4. Settings: persona + voice ----------
+// ---------- 4. A live quiz with its answer card ----------
+await page.goto(`${BASE}/sessions/${sessionId}`);
+await page.waitForTimeout(2500);
+const answer = page.locator("#answer-input");
+if (await answer.isVisible().catch(() => false)) {
+  await answer.fill("quiz me on photosynthesis");
+  await answer.press("Enter");
+  // The card only exists once the tutor has actually posed a quiz.
+  await page
+    .locator('[data-testid="quiz-card"]')
+    .waitFor({ state: "visible", timeout: 60_000 })
+    .catch(() => undefined);
+  await page.waitForTimeout(1200);
+}
+await page.screenshot({ path: `${OUT}/03-quiz.png` });
+console.log("shot: 03-quiz");
+
+// ---------- 5. Settings: the delivery controls ----------
 await page.goto(`${BASE}/settings`);
 await page.waitForTimeout(1500);
+const personaPanel = page.locator("section", { hasText: "Tutor persona" }).first();
+if ((await personaPanel.count()) > 0) {
+  await personaPanel.scrollIntoViewIfNeeded();
+} else {
+  await page.getByText("Tutor persona").first().scrollIntoViewIfNeeded();
+}
+await page.waitForTimeout(600);
 await page.screenshot({ path: `${OUT}/04-settings.png` });
 console.log("shot: 04-settings");
 
-// ---------- 5. My learning ----------
-await page.goto(`${BASE}/history`);
-await page.waitForTimeout(1500);
+// ---------- 6. My learning ----------
+await page.goto(`${BASE}/learning`);
+await page.waitForTimeout(1600);
 await page.screenshot({ path: `${OUT}/05-history.png` });
 console.log("shot: 05-history");
 

@@ -7,10 +7,7 @@
  */
 import {
   buildContextPack,
-<<<<<<< HEAD
   renderLessonBriefing,
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   describeBoard,
   detectLessonLanguage,
   languageDirective,
@@ -259,13 +256,10 @@ export class GeminiLiveAdapter implements DialogueAdapter {
       settings: { get: () => import("@local-live-tutor/shared").AppSettings };
       latency?: LatencyRecorder;
       tutoring?: TutoringService;
-<<<<<<< HEAD
       /** Phase 3: the chat path's plan briefing must reach live voice too. */
       lesson?: import("../tutoring/orchestrator.js").LessonOrchestrator;
       documents?: import("../documents/documentCache.js").DocumentCache;
       learner?: import("../../db/repos/learner.js").LearnerRepo;
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
       wsFactory?: GeminiWsFactory;
       apiKey?: string;
       model?: string;
@@ -337,7 +331,6 @@ export class GeminiLiveAdapter implements DialogueAdapter {
       .map((op) => ({ type: op.type, payload: op.payload }));
     const boardSnapshot = this.deps.ops.getSnapshot(sessionId);
     const boardState = describeBoard(recentOps);
-<<<<<<< HEAD
     const lessonSnapshot = this.deps.lesson?.snapshot(sessionId);
     const lessonBriefing = lessonSnapshot
       ? renderLessonBriefing(lessonSnapshot, {
@@ -355,8 +348,6 @@ export class GeminiLiveAdapter implements DialogueAdapter {
       session.profileId ?? this.deps.profiles?.getCurrent() ?? "local",
     );
 
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     const contextPack = buildContextPack({
       subject: session.subject,
       gradeLevel: session.gradeLevel,
@@ -369,11 +360,8 @@ export class GeminiLiveAdapter implements DialogueAdapter {
       recentOps,
       currentGoal: session.currentGoal,
       returnedAfterAbsence: opts.returnedAfterAbsence,
-<<<<<<< HEAD
       documentBrief,
       learnerBrief,
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     });
 
     const historyRows = this.deps.messages
@@ -391,11 +379,7 @@ export class GeminiLiveAdapter implements DialogueAdapter {
         ? `\n\nRecent conversation:\n${turns.map((t) => `${t.role === "tutor" ? "Tutor" : "Student"}: ${t.content}`).join("\n")}`
         : "";
 
-<<<<<<< HEAD
     return `${boardRules}\n\n${contextPack}${lessonBriefing ? `\n\n${lessonBriefing}` : ""}${historySnippet}`;
-=======
-    return `${boardRules}\n\n${contextPack}${historySnippet}`;
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   }
 
   private getOrCreateConnection(

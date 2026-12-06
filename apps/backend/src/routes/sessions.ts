@@ -18,11 +18,8 @@ export async function registerSessionRoutes(
     const parsed = createSessionSchema.safeParse(request.body);
     if (!parsed.success) throw Errors.validation(parsed.error.flatten());
     const settings = deps.settings.get();
-<<<<<<< HEAD
     const raw = (request.body ?? {}) as Record<string, unknown>;
     const subjectDefaults = settings.subjectDefaults?.[parsed.data.subject] ?? {};
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     // Multi-student profiles (roadmap): the session belongs to the active
     // profile, and the profile's defaults (persona, voice, language, grade)
     // prefill anything the student didn't explicitly set.
@@ -35,7 +32,6 @@ export async function registerSessionRoutes(
       // spreading `undefined` over parsed.data silently discarded the
       // language/persona/voice picked on the welcome board (user bug: Hindi
       // and other languages never applied). `??` keeps the explicit choice.
-<<<<<<< HEAD
       persona: parsed.data.persona ?? profile?.defaultPersona ?? subjectDefaults.persona,
       // Per-subject defaults fill only what the request did not name: the
       // schema defaults would otherwise look "explicit" and win silently.
@@ -47,9 +43,6 @@ export async function registerSessionRoutes(
         raw.mode === undefined && subjectDefaults.mode
           ? subjectDefaults.mode
           : parsed.data.mode,
-=======
-      persona: parsed.data.persona ?? profile?.defaultPersona,
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
       voice: parsed.data.voice ?? profile?.defaultVoice,
       language: parsed.data.language ?? profile?.defaultLanguage,
       profileId: profile?.id,

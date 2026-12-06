@@ -6,10 +6,7 @@
  * the renderer scales them to the actual canvas.
  */
 import { z } from "zod";
-<<<<<<< HEAD
 import { SESSION_MODES } from "./types.js";
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 
 // ---------- Tutor persona, adaptation & language (referenced throughout) ----------
 
@@ -116,11 +113,7 @@ export const createSessionSchema = z.object({
   gradeLevel: z
     .enum(["elementary", "middle_school", "high_school", "college"])
     .optional(),
-<<<<<<< HEAD
   mode: z.enum(SESSION_MODES).default("homework"),
-=======
-  mode: z.enum(["learn", "homework", "practice", "review"]).default("homework"),
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   helpLevel: z
     .enum(["socratic", "hints", "step_by_step", "direct"])
     .default("socratic"),
@@ -149,11 +142,7 @@ export const updateSessionSchema = z.object({
     .enum(["elementary", "middle_school", "high_school", "college"])
     .optional(),
   helpLevel: z.enum(["socratic", "hints", "step_by_step", "direct"]).optional(),
-<<<<<<< HEAD
   mode: z.enum(SESSION_MODES).optional(),
-=======
-  mode: z.enum(["learn", "homework", "practice", "review"]).optional(),
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   /** Per-session persona & voice memory (roadmap): board pill edits the lesson. */
   persona: tutorPersonaSchema.optional(),
   voice: tutorVoiceSchema.optional(),
@@ -197,7 +186,6 @@ const objId = z.string().min(1).max(64).optional();
 
 /**
  * Chalk content kind (user spec): every line of chalk declares what it IS —
-<<<<<<< HEAD
  * a question, a fact, an answer/verdict, an explanation, or a key_idea (boxed
  * important concept) — and the board renders each kind in its own chalk color
  * (also used by the PDF export).
@@ -275,14 +263,6 @@ export const reorderPayloadSchema = z.object({
   position: z.number().int().min(0).max(50),
 });
 
-=======
- * a question, a fact, an answer/verdict, or an explanation — and the board
- * renders each kind in its own chalk color (also used by the PDF export).
- */
-export const chalkKindSchema = z.enum(["question", "fact", "answer", "explanation"]);
-export type ChalkKind = z.infer<typeof chalkKindSchema>;
-
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 export const whiteboardOpSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("write"),
@@ -438,7 +418,6 @@ export const whiteboardOpSchema = z.discriminatedUnion("type", [
         .optional(),
     }),
   }),
-<<<<<<< HEAD
   // ---- Phase 5: semantic protocol v2 ----
   z.object({ type: z.literal("create_section"), payload: sectionPayloadSchema }),
   z.object({ type: z.literal("create_table"), payload: tablePayloadSchema }),
@@ -448,8 +427,6 @@ export const whiteboardOpSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("hide"), payload: revealPayloadSchema }),
   z.object({ type: z.literal("annotate"), payload: annotatePayloadSchema }),
   z.object({ type: z.literal("reorder"), payload: reorderPayloadSchema }),
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 ]);
 export type WhiteboardOp = z.infer<typeof whiteboardOpSchema>;
 
@@ -533,7 +510,6 @@ export const tutorResponseSchema = z.object({
   /** A short factual search phrase for one real educational image, or a
    *  teacher-style diagram, to show while explaining this beat. */
   image_request: z.string().max(200).optional(),
-<<<<<<< HEAD
   /** Phase 1 lesson orchestration: the action this turn actually took. */
   strategy: z
     .enum([
@@ -549,8 +525,6 @@ export const tutorResponseSchema = z.object({
     .optional(),
   /** The plan task this turn serves. Must match the orchestrator's current task. */
   plan_step_id: z.string().max(160).optional(),
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 });
 export type TutorResponse = z.infer<typeof tutorResponseSchema>;
 
@@ -686,7 +660,6 @@ export const appSettingsSchema = z.object({
   voiceMode: z.boolean().default(false),
   /** Tutor teaching persona — shapes the prompt's tone guidance. */
   tutorPersona: tutorPersonaSchema.default("friendly"),
-<<<<<<< HEAD
   /**
    * Phase 6: the student's own style instructions ("be blunt", "use cooking
    * examples"). Presentation only: it changes wording, never pedagogy or safety.
@@ -709,8 +682,6 @@ export const appSettingsSchema = z.object({
       }),
     )
     .default({}),
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   /** Tutor TTS voice gender preference (user spec: female option). */
   tutorVoice: tutorVoiceSchema.default("auto"),
   /**

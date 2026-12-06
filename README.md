@@ -42,17 +42,16 @@ You *say* it, *type* it, or *upload a photo/PDF* of your homework — and the tu
 
 ---
 
-## What's new in the interface
+## The interface at a glance
 
 - **Full-screen chalkboard.** No stacked toolbars eating the lesson. The board fills the viewport on both the welcome page and every lesson, and the camera frames the whole session between the floating header and chat dock.
 - **One action rail.** Voice, Hint, Explain, Quiz, Cards, Write, Upload, Save and Clear live in a vertical glass dock on the right (a scrollable strip on phones).
 - **Floating conversation.** The tutor's live caption, full transcript link and the ask-anything input sit in a translucent dock, so the board stays visible while you talk.
-- **Four ways in.** The welcome board offers four starter topics, a *More ideas* set of twelve, plus voice, typing, photo/PDF upload and study-link import.
+- **Five ways in.** The welcome board opens with four starter topics (eight more under *More ideas*), plus voice, typing, photo/PDF upload and study-link import.
 - **Color-coded chalk.** Questions in blue, facts in white, answers in green, AI explanations in violet, your own words in pink — so you can scan a lesson at a glance.
 
 ---
 
-<<<<<<< HEAD
 ## Document intelligence
 
 A worksheet is not a blob of text. Upload a 4-page PDF and the tutor reads it page by page, splits it into the actual questions, keeps tables and diagrams as their own blocks, and remembers where every question lives.
@@ -238,8 +237,6 @@ Details: [`docs/PHASE8_EVALUATION.md`](docs/PHASE8_EVALUATION.md).
 
 ---
 
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 ## 🎬 See it in action
 
 <div align="center">
@@ -265,22 +262,14 @@ Download a compact but complete printable page of everything explained, with the
 <tr>
 <td width="50%">
 
-<<<<<<< HEAD
 **A quiz you answer out loud.**
 The tutor asks, chalks the question, and the answer card appears with its choices — speak, type or tap. Hints, explanations and the final answer stay locked until you have had a real attempt.
 
 <img src="docs/screenshots/03-quiz.png" alt="A live quiz on the chalkboard with the answer card showing four choices and the engine move chip" width="100%"/>
-=======
-**A tutor with personality.**
-Friendly, calm, sweet, sarcastic, Gen-Z, or strict-teacher — same great teaching, the tone you learn best with. And pick the voice: **female, male, or auto**.
-
-<img src="docs/screenshots/04-settings.png" alt="Settings page with tutor persona and voice selection" width="100%"/>
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 
 </td>
 <td width="50%">
 
-<<<<<<< HEAD
 **A tutor with personality.**
 Friendly, calm, sweet, sarcastic, Gen-Z, or strict-teacher — same teaching decisions, the tone you learn best with. Add your own style notes, set the speaking rate and the accent, and pick the voice: **female, male, or auto**.
 
@@ -295,12 +284,6 @@ Friendly, calm, sweet, sarcastic, Gen-Z, or strict-teacher — same teaching dec
 Pick up where you left off, see the topics where questions were missed, revisit uploaded worksheets, and open any finished lesson or its transcript. Progress, not a chat log.
 
 <img src="docs/screenshots/05-history.png" alt="My learning page: continue where you left off, topics with missed questions, uploaded study materials and completed sessions" width="100%"/>
-=======
-**My learning — everything you've studied.**
-XP, level, day streak, quiz accuracy, badges, search, subject filters, and a one-click PDF of every lesson.
-
-<img src="docs/screenshots/05-history.png" alt="My learning page with stats strip and lesson cards" width="100%"/>
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 
 </td>
 </tr>
@@ -332,6 +315,10 @@ And the core principle, always: **it guides you to the answer — it doesn't han
 - 🗣️ **Talk it out** — continuous voice conversation with automatic turn detection (~1.2s of silence sends your turn), live captions, echo control (the mic pauses while the tutor speaks), and barge-in (interrupt anytime). Interject with questions mid-explanation — it's a conversation, not messages.
 - 🖍️ **A chalkboard that remembers** — every question, fact, answer, and explanation is chalked in its own color. Text wraps and scrolls like a real blackboard. Your words land in pink before the tutor responds, with a ✓/✗ why-line when graded.
 - 📸 **Photo & PDF homework** — snap your worksheet, upload it, confirm what the tutor read (nothing starts without your OK), and learn from it. Free vision models do the reading.
+- 📚 **Worksheets read as worksheets** — a 4-page PDF becomes 20 question-level activities with page references, plus tables, headings and figures as their own blocks. A scanned PDF is read page by page with vision instead of being rejected.
+- ✅ **Every activity gets attempted and closed** — the plan runs the worksheet 1:1, parks a task after three honest attempts instead of stalling, and a reload resumes at the exact activity and section you stopped on.
+- 🎮 **Exercises, not just questions** — eight kinds (label a diagram, move the numbers, run a scenario, matching, ordering, fill in the blank, multi-step numeric, rubric-scored writing), five of them generated from the worksheet's own text.
+- 🧠 **A learner model, not a score** — mastery needs evidence of the right kinds across sessions (including a teach-back and a delayed recall), and a repeated wrong rule is stored, counted, and answered with a worked counter-example next time.
 - 🎯 **Self-driving lessons** — the tutor decides the moment to quiz, hint, explain fully, or deal flashcards. It classifies the subject itself (photosynthesis → Science, WWII → History) and updates the pill live.
 - 🃏 **Quizzes, flashcards & marks** — multiple-choice or spoken, graded honestly with a server-side fallback so an answer is never lost. Voice-driven flashcards with mastery tracking across sessions.
 - 🏆 **Gamified** — XP, levels every 50 XP, answer streaks, daily streaks, six badges, and encouragement notes that escalate from "🎉 You're doing great!" to "⚡ UNSTOPPABLE!"
@@ -356,7 +343,7 @@ And the core principle, always: **it guides you to the answer — it doesn't han
 
 ```bash
 # 1. Get the code & install
-git clone <your-fork-url> local-live-tutor && cd local-live-tutor
+git clone https://github.com/Dostam-07/Local-Live-Tutor.git && cd Local-Live-Tutor
 pnpm install
 
 # 2. Add a free OpenRouter key (no credit card, real free models)
@@ -368,7 +355,7 @@ pnpm dev
 
 Open **http://localhost:5173** → the chalkboard asks what you're learning → start talking. 🎉
 
-> **Requires:** Node.js ≥ 20 and pnpm ≥ 9 (`npm i -g pnpm` or `corepack enable`).
+> **Requires:** Node.js ≥ 20 and pnpm 11 (`corepack enable` reads the pinned `packageManager`, or `npm i -g pnpm@11`).
 > A free API key: [openrouter.ai/keys](https://openrouter.ai/keys)
 
 <details>
@@ -418,11 +405,15 @@ Voice models go in `apps/backend/data/piper-voices/` (one `.onnx` + `.onnx.json`
 
 | Variable | Default | What it does |
 |---|---|---|
-| `LLM_PROVIDER` | `openrouter` | `openrouter` or `ollama` |
+| `LLM_PROVIDER` | `openrouter` | `openrouter`, `ollama` or `nvidia` (`mock` exists for automated suites only) |
 | `OPENROUTER_API_KEY` | — | Server-side only; the browser never sees it |
+| `OPENROUTER_MODEL` | auto | Pin one model instead of the free pool |
 | `OPENROUTER_FREE_MODELS` | auto | Comma-separated allowlist; order = preference |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Local Ollama endpoint |
 | `OLLAMA_MODEL` / `OLLAMA_VISION_MODEL` | — | Pinned local models |
+| `NVIDIA_API_KEY` / `NVIDIA_MODEL` | — | NVIDIA NIM (OpenAI-compatible) as a third provider |
+| `DIALOGUE_MODE` | `local_cascade` | `gemini_live` for the realtime speech-to-speech adapter |
+| `GEMINI_API_KEY` / `GEMINI_LIVE_MODEL` | — | Only needed for `gemini_live` |
 | `PORT` | `8787` | Backend port |
 | `DATABASE_URL` | `./data/tutor.sqlite` | All data lives here |
 | `SWEEP_ABANDONED_MINUTES` | `60` | Auto-cleanup for sessions that never started; `0` disables |
@@ -456,6 +447,8 @@ flowchart LR
 4. **Honest marks.** Quizzes are graded against the exact question asked; a deterministic fallback grader means your answer is never swallowed by a model hiccup.
 5. **It finishes like a teacher, not a chat.** Erase → recap card → spoken sign-off → PDF.
 
+Behind the conversation, an orchestrator holds the plan: which activity is open, what the next teaching move is (explain, ask, hint, demonstrate, assess, recap), and how much help is allowed. The model renders that decision — it does not choose it — which is why "do not skip an activity", "change the representation after three tries" and "a test mode cannot leak an answer" are rules, not hopes. Mastery is evidence, not points: a concept needs the right kinds of evidence across sessions before it is called learned.
+
 ---
 
 ## 🛠️ Tech stack
@@ -466,8 +459,8 @@ flowchart LR
 | Backend | Node.js + TypeScript · Fastify · **SSE streaming** |
 | Database | SQLite (WAL) via Drizzle ORM |
 | Validation | Zod — the same schemas validate the API, the DB, **and the model's output** |
-| AI | OpenRouter **free-model pool** (auto-resolved from the live catalog, rotated with cooldowns, dedicated free vision pool) or local Ollama |
-| Testing | Vitest (unit + integration) · Playwright (E2E) |
+| AI | OpenRouter **free-model pool** (auto-resolved from the live catalog, rotated with cooldowns, dedicated free vision pool), local Ollama, or NVIDIA NIM; optional Gemini Live speech-to-speech adapter |
+| Testing | Vitest (unit + integration) · Playwright (E2E) · acceptance scenarios A to J · a seven-dimension pedagogy benchmark with a committed floor |
 
 **Architecture in one sentence:** every model reply is streamed, schema-validated, repaired once if malformed, and reduced to typed whiteboard operations — the model can *never* emit code or touch your DOM; it can only chalk.
 
@@ -497,26 +490,28 @@ pnpm test        # all unit + integration tests (deterministic mock, no key need
 pnpm typecheck   # strict TypeScript across the monorepo
 pnpm e2e         # Playwright E2E (boots isolated servers on test ports)
 pnpm build       # build every package
+
+pnpm check:placeholders   # no route may return success while admitting it is a stub
+pnpm scenarios            # acceptance scenarios A to J over the real HTTP API
+pnpm bench:fast           # pedagogy benchmark, 12 scripts x 1 persona (about 40 turns)
+pnpm eval:floor           # fail when any benchmark dimension regresses
 ```
 
-Every push and pull request runs the same gates in CI — typecheck, unit tests, and Playwright E2E — so the badges above always reflect a verified state.
+Every push and pull request runs these gates in CI — **typecheck**, **244 shared + 257 backend + 108 frontend tests**, the placeholder guard, **scenarios A to J**, the **benchmark floor** (persona parity included) and **Playwright E2E** — so the badges above always reflect a verified state.
 
-The README's own imagery is regenerable — with the dev servers running:
+The README's own imagery is regenerable, with the dev servers running:
 
 ```bash
-pnpm --filter @local-live-tutor/frontend shots      # re-capture the five screenshots
+pnpm --filter @local-live-tutor/frontend shots      # re-capture the README screenshots
 pnpm --filter @local-live-tutor/frontend hero-gif   # re-capture the animated hero (needs ffmpeg on PATH)
+node scripts/screenshots-readme.mjs                  # seeded quiz, settings and My learning shots
 ```
 
 ## 🤝 Contributing
 
-<<<<<<< HEAD
 PRs are very welcome! The bar: `pnpm typecheck && pnpm test && pnpm e2e` green, no runtime mock data, free models only, and the key stays server-side. **Start with [CONTRIBUTING.md](CONTRIBUTING.md)** — it covers setup, the hard product rules, the test gates, and where tests live. Licensed under [MIT](LICENSE).
-=======
-PRs are very welcome! The bar: `pnpm typecheck && pnpm test && pnpm e2e` green, no runtime mock data, free models only, and the key stays server-side. **Start with [CONTRIBUTING.md](CONTRIBUTING.md)** .
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 
-CI (`.github/workflows/ci.yml`) runs the same gates on every push and PR — **typecheck**, **unit tests**, and **E2E** (Playwright boots its own mock-provider servers, so no secrets live in CI) — with the Playwright report uploaded as an artifact when E2E fails.
+CI (`.github/workflows/ci.yml`) runs the same gates on every push and PR — **typecheck**, **unit and integration tests**, the **placeholder guard**, the **acceptance scenarios**, the **benchmark floor** (a persona-parity break fails the build) and **E2E** (Playwright boots its own mock-provider servers, so no secrets live in CI) — with the scenario report and the Playwright report uploaded as artifacts.
 
 The suites are fully offline and deterministic. **The mock provider is test-only infrastructure** — it cannot be selected in Settings, and no user-facing session is ever faked.
 
@@ -551,7 +546,6 @@ The suites are fully offline and deterministic. **The mock provider is test-only
 - [x] Engagement patterns — quiet spells, resume times, and per-subject comparisons recorded from the tutor's inactivity check-ins
 - [x] Ollama vision parity — photo-of-homework reading fully offline
 - [x] Idle auto-save — lessons silent ~10 minutes close gently with a friendly board note; reopening resumes exactly where you left off (nothing deleted, History stays tidy)
-<<<<<<< HEAD
 - [x] Structured document intelligence — page-aware PDF text, question-level activity segmentation, table and figure blocks, per-session cache, and scanned PDFs read with vision
 - [x] Teaching engine — the strategy, assistance ladder, reasoning probe and rephrase policy are decided in code, persisted per session, and independent of persona
 - [x] Learner model — evidence-backed mastery across sessions, misconception records with recurrence, delayed-recall downgrades, and a progress page that reads the model instead of XP
@@ -559,8 +553,6 @@ The suites are fully offline and deterministic. **The mock provider is test-only
 - [x] Delivery and modes — six personas plus your own style notes, speaking rate, voice accent, per-subject defaults, and eight lesson modes including a test mode that cannot leak an answer
 - [x] Activity engine v2 — eight exercise kinds, exercises generated from the worksheet's own text, and a plan where every activity is attempted and closed with a resume point
 - [x] Quality measurement — a seven-dimension benchmark over 12 scripts and 6 personas, a committed floor that blocks regressions, and a real-recording barge-in acceptance test
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 
 **Next up**
 

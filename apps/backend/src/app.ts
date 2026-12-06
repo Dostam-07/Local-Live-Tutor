@@ -20,14 +20,11 @@ import { registerErrorHandler } from "./errors.js";
 import { ProviderRegistry } from "./services/llm/registry.js";
 import { EngagementRepo } from "./db/repos/engagement.js";
 import { PreferencesRepo } from "./db/repos/preferences.js";
-<<<<<<< HEAD
 import { ActivityProgressRepo } from "./db/repos/activities.js";
 import { LessonRepo } from "./db/repos/lesson.js";
 import { LearnerRepo } from "./db/repos/learner.js";
 import { DocumentCache } from "./services/documents/documentCache.js";
 import { LessonOrchestrator } from "./services/tutoring/orchestrator.js";
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 import { TutoringService } from "./services/tutoring/tutoring.js";
 import { FeedbackInterpreter } from "./services/tutoring/feedback.js";
 import { LatencyRecorder } from "./services/metrics/latency.js";
@@ -51,14 +48,11 @@ export async function createApp(): Promise<FastifyInstance> {
   const srs = new SrsRepo(db);
   const engagement = new EngagementRepo(db);
   const preferences = new PreferencesRepo(db);
-<<<<<<< HEAD
   const activityProgress = new ActivityProgressRepo(db);
   const lessonRepo = new LessonRepo(db);
   const learner = new LearnerRepo(db);
   const lesson = new LessonOrchestrator(lessonRepo);
   const documents = new DocumentCache(env.uploadDir);
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   const registry = new ProviderRegistry(
     () => settings.get(),
     () => env.ALLOW_PROVIDER_FALLBACK,
@@ -80,12 +74,9 @@ export async function createApp(): Promise<FastifyInstance> {
     engagement,
     preferences,
     latency,
-<<<<<<< HEAD
     lesson,
     documentCache: documents,
     learner,
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   });
   const localCascade = new LocalCascadeAdapter({
     sessions,
@@ -113,12 +104,9 @@ export async function createApp(): Promise<FastifyInstance> {
     settings,
     latency,
     tutoring,
-<<<<<<< HEAD
     lesson,
     documents,
     learner,
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   });
   const dialogue = new DialogueAdapterRegistry(
     localCascade,
@@ -137,13 +125,10 @@ export async function createApp(): Promise<FastifyInstance> {
     srs,
     engagement,
     preferences,
-<<<<<<< HEAD
     activityProgress,
     lesson,
     documents,
     learner,
-=======
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     settings,
     registry,
     tutoring,

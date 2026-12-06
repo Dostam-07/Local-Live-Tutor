@@ -56,12 +56,8 @@ describe("buildSystemPrompt", () => {
       mode: "homework",
       maxHintLevel: 3,
     });
-<<<<<<< HEAD
     expect(socratic).toContain("contextual hint (level 2)");
     expect(socratic).toContain("chosen by the lesson orchestrator");
-=======
-    expect(socratic).toContain("levels 0-2");
->>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     expect(socratic).toContain('Current hard ceiling for "hint_level": 3');
     expect(socratic).toContain("Never exceed it");
 
