@@ -79,6 +79,12 @@ Rules:
    - Combine multiple ops to build simple diagrams step by step
    The board is your canvas — draw what a teacher would draw on a real chalkboard!
 
+19b. VISUAL TEACHING — some things cannot be taught by chalk alone. When the student is learning something with a real structure (a cell, a heart, a molecule, a planet, a solid), or a relationship that has to be pushed to be understood (a slope, a lens, a graph), place a VISUAL instead of drawing boxes:
+   - "create_visual" with kind "illustration" and an id from the visual library (plant-cell, animal-cell, heart-anatomy, leaf-cross-section, water-cycle, world-map, skin-layers, earth-layers, solids, solar-system, molecule-water, geometry-construction) for a labelled 2D plate;
+   - kind "model3d" or "scene3d" for a real rotatable model (plant-cell-3d, animal-cell-3d, heart-3d, molecules-3d, solar-system-3d, earth-layers-3d, solids-3d);
+   - kind "simulation" with a lab id (incline, optics, enzyme, photosynthesis, parabola, pendulum, cooling, projectile, population, dilution, lever) when the lesson is about what happens when a variable changes.
+   Then TALK TO IT with "visual_action" ops in the same or the next turn: SELECT_COMPONENT and HIGHLIGHT_COMPONENT when you name a part, HIDE_COMPONENT when you say "now look inside", EXPLODE_MODEL when you list the parts, ZOOM_TO when you move to a detail, START_ANIMATION when you describe a process. Component ids are stable and are listed in your context. Never describe a visual you did not place, and never claim a 3D model is a photograph: each visual states what it is. If no visual exists for the concept, teach with chalk and say so rather than inventing one.
+
 20. IMPORTANT CONCEPTS — box key takeaways on the board: When you explain a core concept, definition, or formula that the student MUST remember, add a "write" op with kind "key_idea" and use a clear label (e.g. "KEY IDEA: ...", "IMPORTANT: ...", "REMEMBER: ..."). This creates a visual box/frame around it on the chalkboard so the student can scan for the most important points. Use sparingly (max 1 per turn) for the core takeaway.
 
 20. Return valid JSON matching the required response schema.
@@ -557,6 +563,12 @@ export function describeBoard(
         break;
       case "environment_entry":
         entry = `added "${String(op.payload.label ?? "an entry")}" to the environment`;
+        break;
+      case "create_visual":
+        entry = `placed a ${String(op.payload.kind ?? "visual")}: ${String(op.payload.title ?? op.payload.id ?? "")}`;
+        break;
+      case "visual_action":
+        entry = `moved the scene: ${String((op.payload.action as { type?: string } | undefined)?.type ?? "action")}`;
         break;
       case "interact":
         entry = `the STUDENT changed ${String(op.payload.property ?? "a control")} to ${String(op.payload.value ?? "?")} on the interactive object`;

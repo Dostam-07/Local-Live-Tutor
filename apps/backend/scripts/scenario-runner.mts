@@ -1282,8 +1282,11 @@ async function scenarioP(): Promise<ScenarioResult> {
 
   const catalog = await json("GET", "/api/what-if");
   const simulations = (catalog.body?.simulations ?? []) as Array<{ id: string }>;
+  // Phase 14 registered six; Phase 21 added five for the visual lab. What this
+  // check means is "the registry is served and covers the original six".
+  const phase14 = ["cooling", "projectile", "pendulum", "population", "dilution", "lever"];
   checks.push(
-    catalog.status === 200 && simulations.length === 6
+    catalog.status === 200 && simulations.length >= 6 && phase14.every((id) => simulations.some((entry) => entry.id === id))
       ? pass("simulators-registered", `${simulations.length} registered simulators`)
       : fail("simulators-registered", `status ${catalog.status}, ${simulations.length} simulators`),
   );

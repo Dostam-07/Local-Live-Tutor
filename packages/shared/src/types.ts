@@ -236,6 +236,10 @@ export const WHITEBOARD_OP_TYPES = [
   // Phase 17: living environments and their entries.
   "create_environment",
   "environment_entry",
+  // Phase 21: visuals the tutor chose (illustration, 3D scene, simulation) and
+  // the validated actions it takes on them.
+  "create_visual",
+  "visual_action",
 ] as const;
 export type WhiteboardOpType = (typeof WHITEBOARD_OP_TYPES)[number];
 

@@ -1,6 +1,6 @@
 # Acceptance scenario baseline (Phase 0)
 
-Generated: 2026-12-06T19:47:14.862Z
+Generated: 2026-12-06T20:54:07.976Z
 
 Scenarios: **19** | pass **19** | gap **0** | fail **0**
 
@@ -30,8 +30,8 @@ Owning phase(s): 1, 3, 5
 
 | Check | Status | Detail |
 |---|---|---|
-| explains | pass | 284 chars, 6 board ops |
-| uses-board | pass | chalked 6 op(s) |
+| explains | pass | 135 chars, 5 board ops |
+| uses-board | pass | chalked 5 op(s) |
 | strategy-change | pass | third confusion request switched to demonstrate via visual (rung similar_example) |
 | stays-in-lesson | pass | every hint turn returned to the same plan task |
 
@@ -138,7 +138,7 @@ Owning phase(s): 9
 | verdict-failed | pass | reflection recorded the explanation as failed (1 tried) |
 | different-approach | pass | changed direct -> visual |
 | never-repeats | pass | third explanation used analogy; 2 approaches are now banned |
-| still-teaches | pass | the changed explanation chalked 2 op(s) |
+| still-teaches | pass | the changed explanation chalked 4 op(s) |
 | ladder-intact | pass | hint, hint, then a representation change (Phase 3 policy) |
 
 ## Scenario L: Explanation level and style (PASS)
@@ -199,7 +199,7 @@ Owning phase(s): 14
 
 | Check | Status | Detail |
 |---|---|---|
-| simulators-registered | pass | 6 registered simulators |
+| simulators-registered | pass | 11 registered simulators |
 | prediction-tested | pass | a wrong prediction is corrected with the rule, not a stored key |
 | prediction-confirmed | pass | the correct prediction is confirmed |
 | run-and-compare | pass | period 2.01 s now versus 2.84 s at double the length |

@@ -1,0 +1,574 @@
+{
+  "checks": [
+    {
+      "ok": true,
+      "label": "detailed plant-cell illustration: placed on the board",
+      "detail": "plant-cell"
+    },
+    {
+      "ok": true,
+      "label": "interactive 3D plant cell: placed on the board",
+      "detail": "plant-cell-3d"
+    },
+    {
+      "ok": true,
+      "label": "labelled human anatomy model: placed on the board",
+      "detail": "heart-3d"
+    },
+    {
+      "ok": true,
+      "label": "rotating molecular model: placed on the board",
+      "detail": "molecules-3d"
+    },
+    {
+      "ok": true,
+      "label": "physics simulation with adjustable parameters: placed on the board",
+      "detail": "incline"
+    },
+    {
+      "ok": true,
+      "label": "mathematical 3D geometry: placed on the board",
+      "detail": "solids-3d"
+    },
+    {
+      "ok": true,
+      "label": "high-quality geographical visual: placed on the board",
+      "detail": "world-map"
+    },
+    {
+      "ok": true,
+      "label": "detailed scientific diagram: placed on the board",
+      "detail": "leaf-cross-section"
+    },
+    {
+      "ok": true,
+      "label": "animated process: placed on the board",
+      "detail": "water-cycle-animated"
+    },
+    {
+      "ok": true,
+      "label": "chart with interactive data: placed on the board",
+      "detail": "parabola"
+    },
+    {
+      "ok": true,
+      "label": "detailed plant-cell illustration: the block is on the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "detailed plant-cell illustration: the drawing has detail",
+      "detail": "106 shapes"
+    },
+    {
+      "ok": true,
+      "label": "detailed plant-cell illustration: labels are legible",
+      "detail": "10px"
+    },
+    {
+      "ok": true,
+      "label": "detailed plant-cell illustration: no label collides",
+      "detail": "0 collisions"
+    },
+    {
+      "ok": true,
+      "label": "interactive 3D plant cell: the block is on the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "interactive 3D plant cell: the canvas renders real pixels",
+      "detail": "54602 bytes"
+    },
+    {
+      "ok": true,
+      "label": "interactive 3D plant cell: turning it changes the view",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "interactive 3D plant cell: geometry is submitted to the GPU",
+      "detail": "39904 triangles"
+    },
+    {
+      "ok": true,
+      "label": "interactive 3D plant cell: parts can be listed",
+      "detail": "8 parts"
+    },
+    {
+      "ok": true,
+      "label": "interactive 3D plant cell: a part can be selected",
+      "detail": "Cell wall"
+    },
+    {
+      "ok": true,
+      "label": "interactive 3D plant cell: a part can be hidden",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "interactive 3D plant cell: the parts can be separated",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "interactive 3D plant cell: camera views are offered",
+      "detail": "4 views"
+    },
+    {
+      "ok": true,
+      "label": "labelled human anatomy model: the block is on the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "labelled human anatomy model: the canvas renders real pixels",
+      "detail": "38106 bytes"
+    },
+    {
+      "ok": true,
+      "label": "labelled human anatomy model: turning it changes the view",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "labelled human anatomy model: geometry is submitted to the GPU",
+      "detail": "13632 triangles"
+    },
+    {
+      "ok": true,
+      "label": "labelled human anatomy model: parts can be listed",
+      "detail": "11 parts"
+    },
+    {
+      "ok": true,
+      "label": "labelled human anatomy model: a part can be selected",
+      "detail": "Apex"
+    },
+    {
+      "ok": true,
+      "label": "labelled human anatomy model: a part can be hidden",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "labelled human anatomy model: the parts can be separated",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "labelled human anatomy model: camera views are offered",
+      "detail": "4 views"
+    },
+    {
+      "ok": true,
+      "label": "rotating molecular model: the block is on the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "rotating molecular model: the canvas renders real pixels",
+      "detail": "20218 bytes"
+    },
+    {
+      "ok": true,
+      "label": "rotating molecular model: turning it changes the view",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "rotating molecular model: geometry is submitted to the GPU",
+      "detail": "4544 triangles"
+    },
+    {
+      "ok": true,
+      "label": "rotating molecular model: parts can be listed",
+      "detail": "4 parts"
+    },
+    {
+      "ok": true,
+      "label": "rotating molecular model: a part can be selected",
+      "detail": "Water: O"
+    },
+    {
+      "ok": true,
+      "label": "rotating molecular model: a part can be hidden",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "rotating molecular model: the parts can be separated",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "rotating molecular model: camera views are offered",
+      "detail": "4 views"
+    },
+    {
+      "ok": true,
+      "label": "physics simulation with adjustable parameters: the block is on the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "physics simulation with adjustable parameters: changing a slider changes the numbers",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "physics simulation with adjustable parameters: the run says what happened",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "physics simulation with adjustable parameters: the formula is printed",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "physics simulation with adjustable parameters: the model is labelled as measured",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "mathematical 3D geometry: the block is on the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "mathematical 3D geometry: the canvas renders real pixels",
+      "detail": "34130 bytes"
+    },
+    {
+      "ok": true,
+      "label": "mathematical 3D geometry: turning it changes the view",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "mathematical 3D geometry: geometry is submitted to the GPU",
+      "detail": "3130 triangles"
+    },
+    {
+      "ok": true,
+      "label": "mathematical 3D geometry: parts can be listed",
+      "detail": "5 parts"
+    },
+    {
+      "ok": true,
+      "label": "mathematical 3D geometry: a part can be selected",
+      "detail": "Cube"
+    },
+    {
+      "ok": true,
+      "label": "mathematical 3D geometry: a part can be hidden",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "mathematical 3D geometry: the parts can be separated",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "mathematical 3D geometry: camera views are offered",
+      "detail": "4 views"
+    },
+    {
+      "ok": true,
+      "label": "high-quality geographical visual: the block is on the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "high-quality geographical visual: the drawing has detail",
+      "detail": "47 shapes"
+    },
+    {
+      "ok": true,
+      "label": "high-quality geographical visual: labels are legible",
+      "detail": "12px"
+    },
+    {
+      "ok": true,
+      "label": "high-quality geographical visual: no label collides",
+      "detail": "0 collisions"
+    },
+    {
+      "ok": true,
+      "label": "detailed scientific diagram: the block is on the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "detailed scientific diagram: the drawing has detail",
+      "detail": "129 shapes"
+    },
+    {
+      "ok": true,
+      "label": "detailed scientific diagram: labels are legible",
+      "detail": "10px"
+    },
+    {
+      "ok": true,
+      "label": "detailed scientific diagram: no label collides",
+      "detail": "0 collisions"
+    },
+    {
+      "ok": true,
+      "label": "animated process: the block is on the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "animated process: the drawing has detail",
+      "detail": "61 shapes"
+    },
+    {
+      "ok": true,
+      "label": "animated process: labels are legible",
+      "detail": "10px"
+    },
+    {
+      "ok": true,
+      "label": "animated process: no label collides",
+      "detail": "0 collisions"
+    },
+    {
+      "ok": true,
+      "label": "animated process: the stages are offered",
+      "detail": "5 stages"
+    },
+    {
+      "ok": true,
+      "label": "animated process: a stage can be chosen",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "chart with interactive data: the block is on the board",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "chart with interactive data: changing a slider changes the numbers",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "chart with interactive data: the run says what happened",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "chart with interactive data: the formula is printed",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "chart with interactive data: the model is labelled as measured",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "the quality gate passes on measured facts",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "no dimension was left unmeasured",
+      "detail": "0 unmeasured"
+    },
+    {
+      "ok": true,
+      "label": "desktop: the 3D block is visible",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "desktop: the block fits the width",
+      "detail": "1339px"
+    },
+    {
+      "ok": true,
+      "label": "desktop: the canvas has room to draw",
+      "detail": "1321px"
+    },
+    {
+      "ok": true,
+      "label": "desktop: the viewer keeps a usable size",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "laptop: the 3D block is visible",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "laptop: the block fits the width",
+      "detail": "1006px"
+    },
+    {
+      "ok": true,
+      "label": "laptop: the canvas has room to draw",
+      "detail": "988px"
+    },
+    {
+      "ok": true,
+      "label": "laptop: the viewer keeps a usable size",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "tablet: the 3D block is visible",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "tablet: the block fits the width",
+      "detail": "679px"
+    },
+    {
+      "ok": true,
+      "label": "tablet: the canvas has room to draw",
+      "detail": "661px"
+    },
+    {
+      "ok": true,
+      "label": "tablet: the viewer keeps a usable size",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "mobile: the 3D block is visible",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "mobile: the block fits the width",
+      "detail": "281px"
+    },
+    {
+      "ok": true,
+      "label": "mobile: the canvas has room to draw",
+      "detail": "263px"
+    },
+    {
+      "ok": true,
+      "label": "mobile: the viewer keeps a usable size",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "a device without WebGL is told so",
+      "detail": "This device has no WebGL, so the 3D view"
+    },
+    {
+      "ok": true,
+      "label": "and gets the labelled drawing instead",
+      "detail": "86 shapes"
+    },
+    {
+      "ok": true,
+      "label": "the tutor chooses more than one visual across a lesson",
+      "detail": "2 visuals"
+    },
+    {
+      "ok": true,
+      "label": "and acts on the scene while it talks",
+      "detail": "1 actions"
+    }
+  ],
+  "measurements": [
+    {
+      "key": "cell-3d",
+      "fps": null,
+      "triangles": 39904,
+      "drawCalls": 36,
+      "meshes": 32
+    },
+    {
+      "key": "heart-3d",
+      "fps": null,
+      "triangles": 13632,
+      "drawCalls": 11,
+      "meshes": 11
+    },
+    {
+      "key": "molecules-3d",
+      "fps": null,
+      "triangles": 4544,
+      "drawCalls": 5,
+      "meshes": 26
+    },
+    {
+      "key": "solids-3d",
+      "fps": null,
+      "triangles": 3130,
+      "drawCalls": 5,
+      "meshes": 5
+    }
+  ],
+  "report": {
+    "subject": "phase 21 fifteen-visual lesson",
+    "measurements": [
+      {
+        "dimension": "educationalAccuracy",
+        "verdict": "pass",
+        "measured": "0 validation issues",
+        "note": "scene and illustration specs are validated by the shared engine, so accuracy here means the spec is sound"
+      },
+      {
+        "dimension": "visualQuality",
+        "verdict": "pass",
+        "measured": "smallest label 13.0px",
+        "note": "type below 13px cannot be read on a board"
+      },
+      {
+        "dimension": "clarity",
+        "verdict": "pass",
+        "measured": "86% of the reading area"
+      },
+      {
+        "dimension": "composition",
+        "verdict": "pass",
+        "measured": "0 overlapping blocks"
+      },
+      {
+        "dimension": "typography",
+        "verdict": "pass",
+        "measured": "0 colliding labels"
+      },
+      {
+        "dimension": "completeness",
+        "verdict": "pass",
+        "measured": "10 of 10 pieces"
+      },
+      {
+        "dimension": "relevance",
+        "verdict": "pass",
+        "measured": "0 pieces off-concept"
+      },
+      {
+        "dimension": "interaction",
+        "verdict": "pass",
+        "measured": "pointer and keyboard"
+      },
+      {
+        "dimension": "responsiveness",
+        "verdict": "pass",
+        "measured": "0 clipped shapes"
+      },
+      {
+        "dimension": "performance",
+        "verdict": "pass",
+        "measured": "55 fps, first frame 900ms"
+      }
+    ],
+    "passed": true,
+    "failures": [],
+    "unmeasured": []
+  }
+}

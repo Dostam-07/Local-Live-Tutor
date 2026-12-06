@@ -309,8 +309,31 @@ not built.
 | A20 | Predictive learning from the prerequisite graph | Fully implemented as a rule-based forecast | `predictNextConcepts`: ready / practise / needs-prerequisite per seeded concept, blockers named with their evidence, exposed at `GET /api/learner/forecast` and shown as "What to work on next". It is deterministic rules, not a trained model, and covers only the seeded curriculum | 16 |
 | A21 | Layers stay independent; orchestrator coordinates; persona never changes pedagogy | Fully implemented | `decidePedagogy` has no persona input; `persona-parity.test.ts` + benchmark parity; reflection is persona-blind | - |
 | A22 | No arbitrary LLM code, validated actions, deterministic maths | Fully implemented | zod board ops, deterministic graders, composed decisions | - |
+| A25 | Visual intelligence: choose the right medium, premium 2D plates, real 3D with teaching actions, simulations, asset pipeline and a measured quality gate | Fully implemented for a curated library (7 3D scenes, 13 plates, 11 labs, 21 concepts) | `visual.ts` plans by capability with reasons; `illustrations.ts` draws layered plates whose labels are laid out by arithmetic; `scene.ts` + `sceneRenderer.ts` give real three.js scenes with 15 validated actions, picking, hiding, explosion and camera views; `simulationsLab.ts` adds 5 formula-backed labs with fidelity labels; `assets.ts` records licences and scores ten quality dimensions from measurements only. glTF/GLB loading is wired but no binary model is bundled, and photography needs a configured provider | 21 |
 | A24 | Interactive activities: matching, cells, labelling, ordering, categorising with assessment and teaching after the result | Fully implemented for the curated bank (7 concepts, 4 subjects) | `activity.ts` + `activityEvaluation.ts` + `activityAuthoring.ts` + `activity_runs`: five kinds sharing one validated contract, five evaluation states with per-item feedback and named misconceptions, a hint ladder, follow-up actions split local vs tutor, difficulty adaptation, per-lesson drafts that survive a reload, and worksheet extraction with an honest coverage ledger. Generation is bounded: an unknown concept returns a refusal rather than a generic quiz | 20 |
-| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to S (19), 904 tests, benchmark floor, plus three measured browser checks: board layout (`scripts/verify-board-layout.mjs`), visual rendering (`scripts/verify-visual-rendering.mjs`, 1456 assertions) and activity interaction (`scripts/verify-activities.mjs`, 18 checks) | ongoing |
+| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to S (19), 960 tests, benchmark floor, plus four measured browser checks: board layout (`scripts/verify-board-layout.mjs`), visual rendering (`scripts/verify-visual-rendering.mjs`, 1456 assertions), activity interaction (`scripts/verify-activities.mjs`, 18 checks) and visual intelligence (`scripts/verify-visual-intelligence.mjs`, 96 checks) | ongoing |
+
+### Phase 21 verification (this phase's exit)
+
+| Claim | How it is proven |
+|---|---|
+| A visual medium is chosen by the concept, not by default | `visual-engine.test.ts`: capability scoring, teaching order, goal and level nudges |
+| An uncurated concept is refused, not approximated | plan test + HTTP 422 "nothing was invented"; `planVisual().missing` |
+| 2D plates are detailed, not primitive | 13 plates, each > 8 shapes, real structure per plate; browser check `>12 shapes` |
+| Labels never collide with each other or the artwork | `layoutIllustrationLabels` tested across all 13 plates; 0 collisions measured in the browser |
+| 3D is genuinely three dimensional | four models measured in Chrome (3,130 to 39,904 triangles); turning changes the rendered pixels |
+| Components can be selected, hidden and separated | reducer tests + browser checks per viewer |
+| Every scene action is validated and refusable | 15 actions, `applySceneAction` returns reasons; unknown component/phase/parameter tests |
+| No model output executes | actions are zod-parsed then reduced; an arbitrary action type is rejected (HTTP 422) |
+| Scene state survives a reload | state folds from the append-only board log; `visualsFromOps` test + reread test |
+| Simulations are honest about fidelity | every lab declares a formula; a "measured" lab without one fails a test; the badge is rendered |
+| Assets carry a licence and attribution | registry built from the packs; a licence/relevance test per planned asset |
+| The quality gate cannot invent a pass | unmeasured dimensions report `not-measured`; the browser run ships with 0 unmeasured |
+| Voice and visual agree | the tutor places a visual and highlights a part in the same turn; the log is asserted |
+| Works on mobile, tablet, laptop, desktop | four viewports in `verify-visual-intelligence.mjs` |
+| Degrades without WebGL | a browser launched with WebGL disabled is told so and gets the labelled drawing |
+| Nothing existing regressed | shared 505, backend 347, frontend 108 (960); scenarios 19/0/0; placeholder guard clean |
+| Deliberate limits | procedural models, curated libraries, schematic map, provider-gated photography, turn-level sync - `docs/PHASE21_VISUAL_INTELLIGENCE.md` section 11 |
 
 ### Phase 20 verification (this phase's exit)
 

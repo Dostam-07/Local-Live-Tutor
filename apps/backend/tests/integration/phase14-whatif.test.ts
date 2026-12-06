@@ -34,7 +34,7 @@ afterAll(async () => {
 });
 
 describe("what-if simulations", () => {
-  it("catalogues six simulators with declared controls", async () => {
+  it("catalogues every simulator with declared controls", async () => {
     const response = await json("GET", "/api/what-if");
     expect(response.status).toBe(200);
     const simulations = response.body.simulations as Array<{
@@ -43,6 +43,7 @@ describe("what-if simulations", () => {
       defaults: Record<string, number>;
       prediction: { options: Array<{ id: string }> };
     }>;
+    // Phase 14's six, then Phase 21's five: the catalogue is the registry.
     expect(simulations.map((entry) => entry.id)).toEqual([
       "cooling",
       "projectile",
@@ -50,6 +51,11 @@ describe("what-if simulations", () => {
       "population",
       "dilution",
       "lever",
+      "incline",
+      "optics",
+      "enzyme",
+      "photosynthesis",
+      "parabola",
     ]);
     for (const entry of simulations) {
       expect(entry.controls.length).toBeGreaterThan(0);

@@ -518,6 +518,38 @@ export const api = {
       "GET",
       `/api/sessions/${id}/whiteboard/revisions`,
     ),
+  // ---- Visual intelligence (Phase 21) ----------------------------------
+  planVisual: (body: {
+    concept: string;
+    level?: string;
+    goal?: string;
+    compact?: boolean;
+    no3d?: boolean;
+    wantsInteraction?: boolean;
+  }) => request<VisualPlanResponse>("POST", "/api/visuals/plan", body),
+  createVisual: (
+    sessionId: string,
+    body: { concept?: string; kind?: string; id?: string; level?: string; no3d?: boolean; compact?: boolean } = {},
+  ) =>
+    request<{
+      plan: VisualPlanResponse["plan"];
+      asset: { id: string; kind: string; objectId: string; why?: string };
+      revision: number;
+    }>("POST", `/api/sessions/${sessionId}/visuals`, body),
+  visualSceneAction: (sessionId: string, objectId: string, action: { type: string; payload?: unknown }) =>
+    request<{ accepted: string[]; rejected: Array<{ type: string; reason: string }>; summary: string }>(
+      "POST",
+      `/api/sessions/${sessionId}/visuals/${objectId}/actions`,
+      { actions: [{ type: action.type, payload: action.payload ?? {} }] },
+    ),
+  visualCatalog: () =>
+    request<{
+      packs: Array<{ concept: string; subject: string; assets: Array<{ medium: string; id: string; label: string }> }>;
+      scenes: string[];
+      illustrations: string[];
+      simulations: string[];
+    }>("GET", "/api/visuals/catalog"),
+
   // ---- Interactive activities (Phase 20) -------------------------------
   listActivityRuns: (sessionId: string) =>
     request<{
@@ -646,3 +678,28 @@ export type TurnResult = {
   /** The action the orchestrator chose. */
   decision?: LessonDecision;
 };
+
+/** A visual plan, as the server describes it (Phase 21). */
+export interface VisualPlanResponse {
+  plan: {
+    concept: string;
+    subject: string;
+    level: string;
+    goal: string;
+    teachingPoint: string;
+    missing: boolean;
+    pieces: Array<{
+      id: string;
+      medium: string;
+      library: string;
+      label: string;
+      why: string;
+      narration: string;
+      interaction: string;
+      fidelity: string;
+    }>;
+    skipped: Array<{ medium: string; why: string }>;
+  };
+  issues: string[];
+  message?: string;
+}

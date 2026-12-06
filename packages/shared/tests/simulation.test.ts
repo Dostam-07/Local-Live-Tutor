@@ -14,9 +14,10 @@ import {
 } from "../src/simulation.js";
 
 describe("what-if simulation engine", () => {
-  it("registers six simulations, each with controls, defaults and a prediction", () => {
-    expect(SIMULATION_IDS).toHaveLength(6);
-    expect(SIMULATION_CATALOG).toHaveLength(6);
+  it("registers eleven simulations, each with controls, defaults and a prediction", () => {
+    // Phase 14 shipped six; Phase 21 added five for the visual lab.
+    expect(SIMULATION_IDS).toHaveLength(11);
+    expect(SIMULATION_CATALOG).toHaveLength(11);
     for (const id of SIMULATION_IDS) {
       const def = SIMULATIONS[id];
       expect(def.controls.length).toBeGreaterThan(0);

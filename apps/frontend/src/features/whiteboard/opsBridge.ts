@@ -14,6 +14,8 @@ import {
 import {
   INTERACTIVE_CONTROLS,
   flowBoard,
+  illustrationById,
+  sceneById,
   figureGeometry,
   graphGeometry,
   isRtlLanguage,
@@ -210,6 +212,7 @@ function blockKindFor(op: WhiteboardOperation): BoardBlockKind {
     case "create_figure":
     case "create_environment":
     case "create_interactive":
+    case "create_visual":
     case "rectangle":
       return "media";
     case "draw_equation":
@@ -232,6 +235,14 @@ function visualAspectFor(op: WhiteboardOperation): number | undefined {
     if (kind === "map") return 16 / 9;
     if (kind === "timeline") return undefined;
     return 3 / 2;
+  }
+  if (op.type === "create_visual") {
+    // A 3D scene, a lab, a chart and a labelled plate each declare their own
+    // shape: the plate keeps its drawn ratio, the others are UI that grows.
+    const assetId = String(op.payload.id ?? "");
+    const illustration = illustrationById(assetId);
+    if (illustration) return illustration.width / illustration.height;
+    return undefined;
   }
   // An interactive card is UI, not a picture: its height comes from the number
   // of controls it carries (see create_interactive), never from a ratio.
@@ -2100,6 +2111,81 @@ function applyOpToEditorUnlaid(
         if (b) advanceCursor(editor, b.y + b.h + 24);
         commitPanel(editor, b ? b.y + b.h + 24 : y + height);
       }
+      break;
+    }
+
+    case "create_visual": {
+      // Phase 21: a visual is a block in the document, like an environment. The
+      // frame reserves the room its own content needs; the live panel renders
+      // inside it. A plate keeps its drawn ratio, a viewer keeps a usable height.
+      const assetId = String(op.payload.id ?? "");
+      const illustration = illustrationById(assetId);
+      const scene = sceneById(assetId);
+      const isLab = String(op.payload.kind ?? "") === "simulation" || String(op.payload.kind ?? "") === "chart";
+      const column = chalkColumn(canvasSize, size, "media");
+      const y = flowY(editor, size, canvasSize);
+      const available = readingArea(canvasSize);
+      // A 3D viewer or a lab is UI, not a poster: a narrower block keeps it from
+      // becoming an extreme letterbox where the model is a small object in the
+      // middle of a wide strip.
+      const interactive = !illustrationById(assetId);
+      const w = interactive ? Math.min(column.w, Math.round(scale(1000, size))) : column.w;
+      const x = interactive ? column.x + Math.round((column.w - w) / 2) : column.x;
+      let height: number;
+      if (illustration) {
+        height = Math.min(Math.round(w / (illustration.width / illustration.height)), Math.round(available.height * 0.92));
+      } else if (isLab) {
+        height = Math.min(Math.round(scale(680, size)), Math.round(available.height));
+      } else if (scene) {
+        // A 3D viewer needs vertical room: a wide, short strip makes any model
+        // look like a speck between two bands of empty space.
+        height = Math.min(Math.round(scale(760, size)), Math.round(available.height));
+      } else {
+        height = Math.min(Math.round(scale(420, size)), Math.round(available.height));
+      }
+      height = Math.max(height, Math.round(scale(300, size)));
+      const id = newId();
+      editor.createShapes([
+        {
+          id,
+          type: "geo",
+          x,
+          y,
+          props: {
+            geo: "rectangle",
+            w,
+            h: height,
+            color,
+            fill: "none",
+            dash: "dashed",
+            // The anchored panel owns the heading, so the frame stays blank.
+            richText: toRichText(""),
+            labelColor: color,
+            align: "start",
+            verticalAlign: "start",
+            size: "s",
+          },
+        },
+      ]);
+      const shape = editor.getShape(id);
+      if (shape) {
+        editor.updateShapes([
+          {
+            id,
+            type: shape.type,
+            meta: { ...shape.meta, structural: true, objectId: op.objectId },
+          },
+        ]);
+        push(shape);
+        const b = editor.getShapePageBounds(id);
+        if (b) advanceCursor(editor, b.y + b.h + 24);
+        commitPanel(editor, b ? b.y + b.h + 24 : y + height);
+      }
+      break;
+    }
+
+    case "visual_action": {
+      // Scene actions change no shape: the panel folds the log into the scene.
       break;
     }
 

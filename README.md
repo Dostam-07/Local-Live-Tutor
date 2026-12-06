@@ -257,6 +257,52 @@ Details: [`docs/PHASE20_INTERACTIVE_ACTIVITIES.md`](docs/PHASE20_INTERACTIVE_ACT
 
 ---
 
+## Visuals that teach, not decorate
+
+Some things cannot be taught with chalk. The tutor now chooses the medium - a
+detailed plate, a real 3D model you can turn, or a lab you can push - and says
+why.
+
+<div align="center">
+<img src="docs/images/visual21-cell-3d.png" alt="A 3D plant cell on the blackboard with camera views, a part list, hide and separate controls, and the honest caption underneath" width="85%"/>
+</div>
+
+- **The engine picks by capability, not by habit.** Structure you must turn over
+  gets a 3D model; layered anatomy gets an illustration with depth; a relationship
+  gets a lab. A concept with no authored visual is refused by name rather than
+  filled with boxes.
+- **Thirteen drawn plates.** A plant cell with grana and cristae, a heart with four
+  chambers and valve cusps, a leaf cross-section, a water cycle with five stages,
+  a world map, skin layers, Earth's interior, solids, a measured triangle. Every
+  label is placed by arithmetic, so no label lands on the artwork or on another
+  label - a test asserts it for all thirteen.
+- **Seven real 3D models.** Plant and animal cells, the heart, molecules at their
+  measured bond angles (water 104.45, methane 109.47), the solar system, Earth's
+  layers, and solids. Drag to turn, scroll to zoom, click a part to select it,
+  hide the wall to look inside, separate the parts, jump to a named view.
+- **The tutor drives the scene.** Fifteen validated actions - zoom, highlight,
+  hide, separate, annotate, animate - are applied by a reducer that refuses an
+  unknown part with a reason and records every move on the append-only board log,
+  so a reload shows the same scene.
+- **Eleven labs, each with its formula.** The inclined plane prints
+  a = g(sin θ − μ cos θ), the lamp prints I = P/4πr², and each lab is badged
+  **measured** or **conceptual**. A lab cannot claim "measured" without a formula;
+  a test fails the build if it tries.
+- **A gate that cannot invent a pass.** Ten quality dimensions are scored from
+  measurements - overlaps, clipped shapes, label collisions, smallest label,
+  width share, keyboard reach, first frame, frame rate, relevance, pieces
+  rendered. What nobody measured reports "not measured".
+- **It degrades honestly.** No WebGL means the labelled drawing and a sentence
+  saying why, not an empty box.
+
+Verified in Chrome: `node scripts/verify-visual-intelligence.mjs` builds the
+ten-visual test lesson and measures it - 96/96 checks, `VISUAL CHECK PASSED`
+(`docs/visual-intelligence-report.json`).
+
+Details: [`docs/PHASE21_VISUAL_INTELLIGENCE.md`](docs/PHASE21_VISUAL_INTELLIGENCE.md).
+
+---
+
 ## Measured, not asserted
 
 Twelve scripted lessons run against the real API for all six personas, every turn

@@ -6,6 +6,8 @@
  * simulator is a TypeScript function over numbers, and the numbers it produces
  * are the only ones anyone is allowed to quote.
  */
+import { ENZYME, INCLINE, OPTICS, PARABOLA, PHOTOSYNTHESIS } from "./simulationsLab.js";
+
 export const SIMULATION_IDS = [
   "cooling",
   "projectile",
@@ -13,6 +15,11 @@ export const SIMULATION_IDS = [
   "population",
   "dilution",
   "lever",
+  "incline",
+  "optics",
+  "enzyme",
+  "photosynthesis",
+  "parabola",
 ] as const;
 export type SimulationId = (typeof SIMULATION_IDS)[number];
 
@@ -65,6 +72,14 @@ export interface SimulationDef {
   defaults: SimulationParams;
   xLabel: string;
   yLabel: string;
+  /**
+   * How much the numbers mean. "measured" means the run comes from a stated
+   * formula with real units; "conceptual" means the shape teaches the idea and
+   * the units are illustrative. The distinction is shown to the learner.
+   */
+  fidelity?: "measured" | "conceptual";
+  /** The model, written as the equation a learner could check. */
+  formula?: string;
   prediction: Prediction;
   run: (params: SimulationParams) => SimulationRun;
 }
@@ -109,6 +124,8 @@ const COOLING: SimulationDef = {
   defaults: { startTemp: 90, roomTemp: 20, k: 0.1 },
   xLabel: "minutes",
   yLabel: "degrees C",
+  fidelity: "measured",
+  formula: "T(t) = T_room + (T_start − T_room)e^(−kt)",
   prediction: {
     prompt: "Before we run it: what happens to the temperature over 30 minutes?",
     options: [
@@ -150,6 +167,8 @@ const PROJECTILE: SimulationDef = {
   defaults: { speed: 20, angle: 45 },
   xLabel: "metres",
   yLabel: "height (m)",
+  fidelity: "measured",
+  formula: "range = v² sin 2θ / g",
   prediction: {
     prompt: "Double the launch speed. What happens to the distance travelled?",
     options: [
@@ -193,6 +212,8 @@ const PENDULUM: SimulationDef = {
   defaults: { length: 1 },
   xLabel: "length (m)",
   yLabel: "period (s)",
+  fidelity: "measured",
+  formula: "T = 2π√(L/g)",
   prediction: {
     prompt: "Double the length. What happens to the period (one full swing)?",
     options: [
@@ -234,6 +255,8 @@ const POPULATION: SimulationDef = {
   defaults: { start: 100, rate: 0.1, days: 20 },
   xLabel: "days",
   yLabel: "count",
+  fidelity: "measured",
+  formula: "N(t) = N₀ · 2^(t / doubling)",
   prediction: {
     prompt: "With a growth rate of 10 percent a day, does the count grow by the same amount each day?",
     options: [
@@ -276,6 +299,8 @@ const DILUTION: SimulationDef = {
   defaults: { volume: 100, concentration: 2, added: 300 },
   xLabel: "water added (mL)",
   yLabel: "concentration (mol/L)",
+  fidelity: "measured",
+  formula: "C₁V₁ = C₂V₂",
   prediction: {
     prompt: "Adding water lowers the concentration. How much salt is in the beaker afterwards?",
     options: [
@@ -318,6 +343,8 @@ const LEVER: SimulationDef = {
   defaults: { mass: 10, loadArm: 0.5, effortArm: 1.5 },
   xLabel: "effort distance (m)",
   yLabel: "effort force (N)",
+  fidelity: "measured",
+  formula: "moment = force × distance from the pivot",
   prediction: {
     prompt: "You move your hand further from the pivot. What happens to the force you need?",
     options: [
@@ -355,7 +382,22 @@ export const SIMULATIONS: Record<SimulationId, SimulationDef> = {
   population: POPULATION,
   dilution: DILUTION,
   lever: LEVER,
+  incline: INCLINE,
+  optics: OPTICS,
+  enzyme: ENZYME,
+  photosynthesis: PHOTOSYNTHESIS,
+  parabola: PARABOLA,
 };
+
+/** The fidelity a run may claim. There is no default of "measured". */
+export function simulationFidelity(id: string): "measured" | "conceptual" {
+  const def = simulationById(id);
+  return def?.fidelity ?? "measured";
+}
+
+export function simulationFormula(id: string): string | undefined {
+  return simulationById(id)?.formula;
+}
 
 export function simulationById(id: string): SimulationDef | undefined {
   return (SIMULATIONS as Record<string, SimulationDef>)[id];

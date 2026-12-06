@@ -12,6 +12,7 @@
  * - A message containing INVALID_JSON_TEST makes chat() return broken JSON so
  *   the repair/fallback ladder can be tested deterministically.
  */
+import { visualPackFor } from "@local-live-tutor/shared";
 import type {
   ProviderHealth,
 } from "@local-live-tutor/shared";
@@ -38,6 +39,17 @@ function lastStudentText(messages: ChatMessage[]): string {
   }
   return "";
 }
+
+/** The one component worth pointing at, per concept, for speech sync. */
+const COMPONENT_FOR_CONCEPT: Record<string, string> = {
+  "plant cell": "nucleus",
+  "animal cell": "nucleus",
+  "human heart": "left-ventricle",
+  molecule: "water",
+  "solar system": "earth",
+  "earth structure": "inner-core",
+  "solid geometry": "cube",
+};
 
 function buildScriptedResponse(messages: ChatRequest["messages"]): Record<string, unknown> {
   const studentText = lastStudentText(messages).toLowerCase();
@@ -315,6 +327,138 @@ function buildScriptedResponse(messages: ChatRequest["messages"]): Record<string
     };
   }
 
+  // The tutoring layer may append a directive after a blank line; the topic is
+  // still whatever the student named in their own words.
+  const studentPlain = studentText.split(/\n/)[0] ?? studentText;
+
+  // A concept with a real visual: teach it with the visual, then talk to it.
+  // The mock cannot choose by judgement, so it follows the same plan a hosted
+  // model is told to build: the whole picture first, then the model it can turn,
+  // then the experiment.
+  const studentHistory = messages
+    .filter((message) => message.role === "user")
+    .slice(-3)
+    .map((message) => message.content)
+    .join("\n")
+    .toLowerCase();
+  const visualPack = visualPackFor(studentHistory);
+  const visualVerb = /explain|show|see|look|visual|diagram|model|picture|3d|teach|tell me|what is|what are|how does/.test(
+    studentHistory,
+  );
+  if (visualPack && visualVerb && !/fraction|denominator|numerator/.test(studentHistory)) {
+    const illustration = visualPack.assets.find((asset) => asset.medium === "illustration");
+    const model = visualPack.assets.find((asset) => asset.medium === "model3d" || asset.medium === "scene3d");
+    const lab = visualPack.assets.find((asset) => asset.medium === "lab");
+    const component = COMPONENT_FOR_CONCEPT[visualPack.concept];
+
+    if (turn <= 1 && (illustration ?? model)) {
+      const piece = illustration ?? model!;
+      return {
+        message: illustration
+          ? `Here is ${visualPack.concept}, labelled. ${visualPack.teachingPoint}. Look at the diagram and tell me which part you would point at first.`
+          : `Here is ${visualPack.concept}. ${visualPack.teachingPoint}. Turn it round and tell me what you notice.`,
+        response_type: "explanation",
+        student_action: "Name one part of the visual and what it does.",
+        hint_level: 1,
+        should_draw: true,
+        whiteboard_operations: [
+          {
+            type: "create_visual",
+            payload: {
+              objectId: `visual-${piece.id}`,
+              kind: illustration ? "illustration" : piece.medium,
+              id: piece.id,
+              title: piece.label,
+              why: `${visualPack.concept}: the parts and their jobs are easier to name when they are drawn`,
+            },
+          },
+        ],
+        answer_revealed: false,
+        detected_progress: "teaching_with_visual",
+      };
+    }
+
+    if (turn === 2 && model) {
+      const operations: Array<{ type: string; payload: Record<string, unknown> }> = [
+        {
+          type: "create_visual",
+          payload: {
+            objectId: `visual-${model.id}`,
+            kind: model.medium === "scene3d" ? "scene3d" : "model3d",
+            id: model.id,
+            title: model.label,
+            why: "the structure only makes sense once you can turn it",
+          },
+        },
+      ];
+      if (component) {
+        operations.push({
+          type: "visual_action",
+          payload: {
+            targetObjectId: `visual-${model.id}`,
+            action: { type: "HIGHLIGHT_COMPONENT", payload: { componentId: component, on: true } },
+          },
+        });
+      }
+      return {
+        message: `Now the same thing in three dimensions. I have picked out ${component ?? "a part"} on the model, so as I name it you can see where it sits. Turn it: which part is furthest from the centre?`,
+        response_type: "explanation",
+        student_action: "Turn the model and answer.",
+        hint_level: 1,
+        should_draw: true,
+        whiteboard_operations: operations,
+        answer_revealed: false,
+        detected_progress: "teaching_3d",
+      };
+    }
+
+    if (turn >= 3 && model) {
+      const named = ["nucleus", "chloroplast", "mitochondrion", "vacuole", "wall", "membrane", "aorta", "ventricle"].find(
+        (part) => studentHistory.includes(part),
+      );
+      return {
+        message: named
+          ? `I have put a note on the ${named} on the model. Say what it does before I do, and we will see whether the note agrees.`
+          : "I have separated the parts so each one can be counted. Which part would you remove first to see what is inside?",
+        response_type: "question",
+        student_action: "Answer about the part the tutor marked.",
+        hint_level: 1,
+        should_draw: true,
+        whiteboard_operations: [
+          {
+            type: "visual_action",
+            payload: {
+              targetObjectId: `visual-${model.id}`,
+              action: named
+                ? { type: "ANNOTATE_COMPONENT", payload: { componentId: named, text: "name this part and say what it does" } }
+                : { type: "EXPLODE_MODEL", payload: { amount: 0.7 } },
+            },
+          },
+        ],
+        answer_revealed: false,
+        detected_progress: "quiz_on_visual",
+      };
+    }
+
+    if (turn >= 2 && lab) {
+      return {
+        message: `We can change the variables and read the result: ${lab.label}. Predict first, then move a slider.`,
+        response_type: "question",
+        student_action: "Predict, then change one variable.",
+        hint_level: 1,
+        should_draw: true,
+        whiteboard_operations: [
+          {
+            type: "create_visual",
+            payload: { objectId: `visual-${lab.id}`, kind: "simulation", id: lab.id, title: lab.label, why: "the relationship only lands when a variable moves" },
+          },
+        ],
+        answer_revealed: false,
+        detected_progress: "in_the_lab",
+      };
+    }
+  }
+
   // A plain "explain X" request must be answered about X. Without this, the
   // scripted fallback below (a fractions walkthrough) answered photosynthesis
   // questions with denominators, which is exactly the kind of mismatch a mock
@@ -322,7 +466,6 @@ function buildScriptedResponse(messages: ChatRequest["messages"]): Record<string
   // are built from.
   // The tutoring layer may append a directive after a blank line; the topic is
   // still whatever the student named in their own words.
-  const studentPlain = studentText.split("\n")[0] ?? studentText;
   const explainMatch = /\bexplain\s+(?:about\s+)?(.{3,80}?)(?:\s+to me)?[.?!]*$/i.exec(
     studentPlain,
   );

@@ -286,6 +286,36 @@ export const interactPayloadSchema = z.object({
   value: z.number().finite(),
 });
 
+/**
+ * Phase 21: a visual the tutor chose to teach with.
+ *
+ * The payload names an asset from the visual library by id; the renderer looks it
+ * up. Nothing about the drawing, the scene or the simulation comes from the
+ * model, so a malformed turn cannot produce a broken visual - it produces no
+ * visual.
+ */
+export const VISUAL_KINDS = ["illustration", "model3d", "scene3d", "simulation", "chart"] as const;
+
+export const visualPayloadSchema = z.object({
+  objectId: objId,
+  sectionId: objId.optional(),
+  kind: z.enum(VISUAL_KINDS),
+  /** Asset id from the visual library (e.g. "plant-cell", "plant-cell-3d", "incline"). */
+  id: z.string().min(1).max(64),
+  title: z.string().max(120).optional(),
+  caption: z.string().max(200).optional(),
+  /** Why this medium was chosen, so the board can say it. */
+  why: z.string().max(200).optional(),
+  x: optionalCoord,
+  y: optionalCoord,
+});
+
+/** A teaching action on a 3D scene, validated by `sceneActionSchema`. */
+export const visualActionPayloadSchema = z.object({
+  targetObjectId: z.string().min(1).max(64),
+  action: z.object({ type: z.string().min(1).max(40), payload: z.record(z.unknown()) }),
+});
+
 /** Phase 17: a living environment (map, cell, timeline) the lesson grows. */
 export const environmentPayloadSchema = z.object({
   objectId: objId,
@@ -496,6 +526,8 @@ export const whiteboardOpSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("interact"), payload: interactPayloadSchema }),
   z.object({ type: z.literal("create_environment"), payload: environmentPayloadSchema }),
   z.object({ type: z.literal("environment_entry"), payload: environmentEntryPayloadSchema }),
+  z.object({ type: z.literal("create_visual"), payload: visualPayloadSchema }),
+  z.object({ type: z.literal("visual_action"), payload: visualActionPayloadSchema }),
 ]);
 export type WhiteboardOp = z.infer<typeof whiteboardOpSchema>;
 

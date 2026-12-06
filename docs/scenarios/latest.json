@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T19:47:14.868Z",
+  "generatedAt": "2026-12-06T20:54:07.980Z",
   "strict": false,
   "results": [
     {
@@ -68,12 +68,12 @@
         {
           "id": "explains",
           "status": "pass",
-          "detail": "284 chars, 6 board ops"
+          "detail": "135 chars, 5 board ops"
         },
         {
           "id": "uses-board",
           "status": "pass",
-          "detail": "chalked 6 op(s)"
+          "detail": "chalked 5 op(s)"
         },
         {
           "id": "strategy-change",
@@ -365,7 +365,7 @@
         {
           "id": "still-teaches",
           "status": "pass",
-          "detail": "the changed explanation chalked 2 op(s)"
+          "detail": "the changed explanation chalked 4 op(s)"
         },
         {
           "id": "ladder-intact",
@@ -535,7 +535,7 @@
         {
           "id": "simulators-registered",
           "status": "pass",
-          "detail": "6 registered simulators"
+          "detail": "11 registered simulators"
         },
         {
           "id": "prediction-tested",
