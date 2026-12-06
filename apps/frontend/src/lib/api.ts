@@ -23,6 +23,7 @@ import type {
   EngagementEvent,
   FeedbackInterpretation,
   TutorPreference,
+<<<<<<< HEAD
   DocumentActivity,
   DocumentSummary,
   ActivityChecklist,
@@ -37,6 +38,8 @@ import type {
   LessonPlanSnapshot,
   LearnerSnapshot,
   LessonDecision,
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 } from "@local-live-tutor/shared";
 
 /** Weekly per-student learning summary (roadmap: parent view). */
@@ -209,6 +212,7 @@ export const api = {
   listDocuments: () =>
     request<{ documents: UploadedDocument[] }>("GET", "/api/documents"),
   uploadDocument: (id: string, dataUrl: string) =>
+<<<<<<< HEAD
     request<{
       session: Session;
       text: string;
@@ -220,6 +224,13 @@ export const api = {
       lesson?: LessonPlanSnapshot;
       document?: DocumentSummary;
     }>("POST", `/api/sessions/${id}/document`, { dataUrl }),
+=======
+    request<{ session: Session; text: string; kind: "image" | "pdf" }>(
+      "POST",
+      `/api/sessions/${id}/document`,
+      { dataUrl },
+    ),
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   // Lesson export (ADR-0006).
   exportLesson: (id: string) => request<LessonExport>("GET", `/api/sessions/${id}/export`),
 
@@ -269,6 +280,7 @@ export const api = {
 
   // Messages & board
   listMessages: (id: string) => request<Message[]>("GET", `/api/sessions/${id}/messages`),
+<<<<<<< HEAD
   /** Worksheet activities + persisted completion state for one session. */
   listActivities: (sessionId: string) =>
     request<{
@@ -342,6 +354,8 @@ export const api = {
     studentAskedDirectly?: boolean;
     boardOps?: Array<{ type: string; payload: Record<string, unknown> }>;
   }) => request<{ report: QualityReport }>("POST", "/api/quality/evaluate", body),
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   getWhiteboard: (id: string) =>
     request<{ operations: WhiteboardOperation[]; revision?: number; snapshot?: BoardSnapshot }>(
       "GET",
@@ -405,10 +419,13 @@ export type TurnResult = {
   newBadges?: string[];
   /** Real stage-level server latency timings (Phase 0). */
   latency?: TurnLatencyMetrics;
+<<<<<<< HEAD
   /** Nine-point pre-response quality report for this turn. */
   quality?: QualityReport;
   /** Lesson plan position after the turn. */
   lesson?: LessonPlanSnapshot;
   /** The action the orchestrator chose. */
   decision?: LessonDecision;
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 };

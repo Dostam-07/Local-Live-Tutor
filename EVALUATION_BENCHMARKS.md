@@ -11,6 +11,7 @@
 
 ---
 
+<<<<<<< HEAD
 ## Measured pedagogy results (Phase 8)
 
 `pnpm bench` runs 12 scripted lessons for all six personas (72 runs, 240 turns)
@@ -34,6 +35,8 @@ real-model attempt is recorded, with timings, in `docs/eval/REAL_MODEL_ATTEMPT.m
 `pnpm eval:floor` enforces a minimum (overall 95%, each dimension 90%, parity
 required) and fails CI on a regression.
 
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 ## Design Latency Targets (Unverified until measured per release)
 
 | Stage / Metric | Target (p95) | Target (p99) | How It Is Measured |

@@ -104,6 +104,7 @@ function buildScriptedResponse(messages: ChatRequest["messages"]): Record<string
     };
   }
 
+<<<<<<< HEAD
   // Fraction quiz: a deterministic prompt the misconception checks can read.
   // (The generic quiz below always asks about photosynthesis, which is useless
   // for testing arithmetic misconception detection.)
@@ -129,6 +130,8 @@ function buildScriptedResponse(messages: ChatRequest["messages"]): Record<string
     };
   }
 
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   // Quiz me: pose one question with choices.
   if (studentText.includes("quiz me") || studentText.includes("quiz")) {
     return {

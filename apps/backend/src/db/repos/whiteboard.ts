@@ -199,6 +199,7 @@ function applySingleOpToObjects(
       return [...objects, obj];
     }
 
+<<<<<<< HEAD
     case "create_section": {
       const obj: BoardObject = {
         objectId: op.objectId,
@@ -307,6 +308,8 @@ function applySingleOpToObjects(
       ];
     }
 
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     default: {
       const obj: BoardObject = {
         objectId: op.objectId,
@@ -327,6 +330,7 @@ function applySingleOpToObjects(
           p.focus && typeof p.focus === "object"
             ? (p.focus as BoardObject["focus"])
             : undefined,
+<<<<<<< HEAD
         sectionId: typeof p.sectionId === "string" ? p.sectionId : undefined,
         role: typeof p.role === "string" ? p.role : undefined,
         hidden: p.hidden === true ? true : undefined,
@@ -335,6 +339,8 @@ function applySingleOpToObjects(
           p.data && typeof p.data === "object"
             ? (p.data as Record<string, unknown>)
             : undefined,
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
         createdRevision: revision,
         updatedRevision: revision,
       };

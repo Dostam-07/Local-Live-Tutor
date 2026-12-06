@@ -50,6 +50,7 @@ export async function registerTutoringRoutes(
       }
     });
 
+<<<<<<< HEAD
     // SSE keep-alive: send a comment every 15 seconds to prevent proxy/load balancer timeouts
     const keepAliveInterval = setInterval(() => {
       if (!reply.raw.writableEnded) {
@@ -59,6 +60,8 @@ export async function registerTutoringRoutes(
       }
     }, 15_000);
 
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     try {
       const result = await deps.tutoring.handleStudentMessage(
         id,
@@ -87,8 +90,11 @@ export async function registerTutoringRoutes(
           error: { code: "internal_error", message: "Unexpected server error." },
         });
       }
+<<<<<<< HEAD
     } finally {
       clearInterval(keepAliveInterval);
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     }
     return reply;
   });
@@ -111,6 +117,7 @@ export async function registerTutoringRoutes(
       reply.raw.end();
     };
 
+<<<<<<< HEAD
     // SSE keep-alive: send a comment every 15 seconds to prevent proxy/load balancer timeouts
     const keepAliveInterval = setInterval(() => {
       if (!reply.raw.writableEnded) {
@@ -120,6 +127,8 @@ export async function registerTutoringRoutes(
       }
     }, 15_000);
 
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     try {
       const result = await deps.tutoring.openLesson(id, (delta) => {
         send("delta", { text: delta });
@@ -137,8 +146,11 @@ export async function registerTutoringRoutes(
           error: { code: "internal_error", message: "Unexpected server error." },
         });
       }
+<<<<<<< HEAD
     } finally {
       clearInterval(keepAliveInterval);
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     }
     return reply;
   });
@@ -175,6 +187,7 @@ export async function registerTutoringRoutes(
       reply.raw.end();
     };
 
+<<<<<<< HEAD
     // SSE keep-alive: send a comment every 15 seconds to prevent proxy/load balancer timeouts
     const keepAliveInterval = setInterval(() => {
       if (!reply.raw.writableEnded) {
@@ -184,6 +197,8 @@ export async function registerTutoringRoutes(
       }
     }, 15_000);
 
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     try {
       const result = await deps.tutoring.recapLesson(id, (delta) => {
         send("delta", { text: delta });
@@ -201,8 +216,11 @@ export async function registerTutoringRoutes(
           error: { code: "internal_error", message: "Unexpected server error." },
         });
       }
+<<<<<<< HEAD
     } finally {
       clearInterval(keepAliveInterval);
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     }
     return reply;
   });

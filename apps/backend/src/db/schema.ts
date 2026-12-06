@@ -6,11 +6,16 @@ import { sql } from "drizzle-orm";
 import {
   index,
   integer,
+<<<<<<< HEAD
   primaryKey,
   real,
   sqliteTable,
   text,
   uniqueIndex,
+=======
+  sqliteTable,
+  text,
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 } from "drizzle-orm/sqlite-core";
 
 export const sessions = sqliteTable("sessions", {
@@ -202,6 +207,7 @@ export const quizResults = sqliteTable(
   }),
 );
 
+<<<<<<< HEAD
 /**
  * Learner model (Phase 4): concepts, per-student state, evidence ledger and
  * misconception records. Mastery is computed from evidence, never from XP.
@@ -279,6 +285,8 @@ export const misconceptions = sqliteTable(
   }),
 );
 
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 /** Human A/B study session ratings (Phase 5 evaluation). */
 export const abStudyRatings = sqliteTable("ab_study_ratings", {
   id: text("id").primaryKey(),
@@ -296,6 +304,7 @@ export const abStudyRatings = sqliteTable("ab_study_ratings", {
   createdAt: text("created_at").notNull(),
 });
 
+<<<<<<< HEAD
 /**
  * Worksheet activity completion (user spec): one row per session + activity.
  * The activity definition itself comes from the uploaded document; only the
@@ -368,4 +377,6 @@ export const lessonTasks = sqliteTable(
   }),
 );
 
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 export const dbVersion = sql`SELECT 1`;

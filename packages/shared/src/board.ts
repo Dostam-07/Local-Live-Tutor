@@ -8,6 +8,7 @@
  * - Structured board snapshots for the context builder
  */
 import { z } from "zod";
+<<<<<<< HEAD
 import {
   annotatePayloadSchema,
   chalkKindSchema,
@@ -19,6 +20,9 @@ import {
   tablePayloadSchema,
   type ChalkKind,
 } from "./schemas.js";
+=======
+import { chalkKindSchema, type ChalkKind } from "./schemas.js";
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 
 export const boardObjectIdSchema = z
   .string()
@@ -40,11 +44,15 @@ export type BoardObject = {
     | "rectangle"
     | "highlight"
     | "image"
+<<<<<<< HEAD
     | "draw"
     | "create_section"
     | "create_table"
     | "create_graph"
     | "create_figure";
+=======
+    | "draw";
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   actor: "student" | "tutor";
   kind?: ChalkKind;
   text?: string;
@@ -61,6 +69,7 @@ export type BoardObject = {
   w?: number;
   h?: number;
   focus?: { x: number; y: number; w: number; h: number };
+<<<<<<< HEAD
   /** Phase 5: the section this object belongs to. */
   sectionId?: string;
   /** Phase 5: semantic role ("step", "figure", "question", ...). */
@@ -72,6 +81,8 @@ export type BoardObject = {
   data?: Record<string, unknown>;
   /** Phase 5: annotations attached to this object (student work feedback). */
   annotations?: Array<{ text: string; kind?: string }>;
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   createdRevision: number;
   updatedRevision: number;
 };
@@ -183,6 +194,7 @@ export const boardToolOpSchema = z.discriminatedUnion("type", [
       reason: z.string().max(200).optional(),
     }),
   }),
+<<<<<<< HEAD
   // ---- Phase 5: semantic protocol v2 (data-first figures) ----
   z.object({
     type: z.literal("create_section"),
@@ -224,6 +236,8 @@ export const boardToolOpSchema = z.discriminatedUnion("type", [
     objectId: boardObjectIdSchema.optional(),
     payload: reorderPayloadSchema,
   }),
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 ]);
 export type BoardToolOp = z.infer<typeof boardToolOpSchema>;
 

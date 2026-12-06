@@ -43,6 +43,7 @@ jobs:
       # Root `pnpm test` builds shared, then runs all vitest suites. Fully
       # deterministic: the LLM mock provider, no API key needed.
       - run: pnpm test
+<<<<<<< HEAD
       # Phase 0 guards: no route may return success while admitting it is a
       # stub, and the acceptance scenarios must not regress.
       - run: pnpm check:placeholders
@@ -57,6 +58,8 @@ jobs:
           name: scenario-report
           path: docs/scenarios/latest.md
           retention-days: 14
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 
   e2e:
     name: e2e

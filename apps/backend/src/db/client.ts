@@ -150,6 +150,7 @@ CREATE TABLE IF NOT EXISTS ab_study_ratings (
   notes TEXT,
   created_at TEXT NOT NULL
 );
+<<<<<<< HEAD
 
 CREATE TABLE IF NOT EXISTS activity_progress (
   id TEXT PRIMARY KEY,
@@ -253,6 +254,8 @@ CREATE TABLE IF NOT EXISTS misconceptions (
 
 CREATE INDEX IF NOT EXISTS misconceptions_profile_idx
   ON misconceptions (profile_id, concept_id, status);
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 `;
 
 export function createDb(databaseFile: string): Db {
@@ -290,6 +293,7 @@ function migrate(sqlite: Database.Database): void {
       ["is_greeting", "INTEGER"],
       ["subject", "TEXT"],
     ],
+<<<<<<< HEAD
     lesson_state: [
       ["assistance_rung", "TEXT NOT NULL DEFAULT 'guiding_question'"],
       ["rephrase_count", "INTEGER NOT NULL DEFAULT 0"],
@@ -297,6 +301,8 @@ function migrate(sqlite: Database.Database): void {
       ["modality", "TEXT NOT NULL DEFAULT 'verbal'"],
     ],
     lesson_tasks: [["section", "TEXT"]],
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     whiteboard_ops: [
       ["object_id", "TEXT"],
       ["revision", "INTEGER NOT NULL DEFAULT 0"],

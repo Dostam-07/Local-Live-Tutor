@@ -26,6 +26,7 @@ const BOARD_BACKGROUND = "#243B35";
 DefaultColorThemePalette.lightMode.background = BOARD_BACKGROUND;
 DefaultColorThemePalette.darkMode.background = BOARD_BACKGROUND;
 
+<<<<<<< HEAD
 // Hide tldraw's "Made with tldraw" watermark (shown in unlicensed/development mode)
 // We use our own attribution in the app footer instead.
 const style = document.createElement("style");
@@ -39,6 +40,8 @@ if (typeof document !== "undefined" && !document.head.querySelector("style[data-
   document.head.appendChild(style);
 }
 
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 export function WhiteboardPanel({
   sessionId,
   onEditorReady,

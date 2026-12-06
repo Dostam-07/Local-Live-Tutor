@@ -11,10 +11,13 @@ import type { ProfileRepo } from "../db/repos/profiles.js";
 import type { SrsRepo } from "../db/repos/srs.js";
 import type { EngagementRepo } from "../db/repos/engagement.js";
 import type { PreferencesRepo } from "../db/repos/preferences.js";
+<<<<<<< HEAD
 import type { ActivityProgressRepo } from "../db/repos/activities.js";
 import type { LessonOrchestrator } from "../services/tutoring/orchestrator.js";
 import type { DocumentCache } from "../services/documents/documentCache.js";
 import type { LearnerRepo } from "../db/repos/learner.js";
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 import type { SettingsRepo } from "../db/repos/settings.js";
 import type { StudyStatsRepo } from "../db/repos/studyStats.js";
 import type { WhiteboardRepo } from "../db/repos/whiteboard.js";
@@ -37,10 +40,13 @@ export type AppDeps = {
   srs: SrsRepo;
   engagement: EngagementRepo;
   preferences: PreferencesRepo;
+<<<<<<< HEAD
   activityProgress: ActivityProgressRepo;
   lesson: LessonOrchestrator;
   documents: DocumentCache;
   learner: LearnerRepo;
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   settings: SettingsRepo;
   registry: ProviderRegistry;
   tutoring: TutoringService;
@@ -97,8 +103,11 @@ export async function registerRoutes(
   const { registerRuntimeRoutes } = await import("./runtime.js");
   const { registerDialogueRoutes } = await import("./dialogue.js");
   const { registerEvalRoutes } = await import("./eval.js");
+<<<<<<< HEAD
   const { registerCoachingRoutes } = await import("./coaching.js");
   const { registerLearnerRoutes } = await import("./learner.js");
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 
   await registerSessionRoutes(app, deps);
   await registerProblemRoutes(app, deps);
@@ -114,6 +123,9 @@ export async function registerRoutes(
   await registerRuntimeRoutes(app, deps);
   await registerDialogueRoutes(app, deps);
   await registerEvalRoutes(app, deps);
+<<<<<<< HEAD
   await registerCoachingRoutes(app, deps);
   await registerLearnerRoutes(app, deps);
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 }

@@ -9,11 +9,14 @@
  *   or no extractable text) return a clear "upload a screenshot instead"
  *   error — vision models do not accept PDF bytes, and rendering pages to
  *   images would need native dependencies.
+<<<<<<< HEAD
  * - DOCX → mammoth text extraction with activity detection.
  * - PPTX → pptx2json slide extraction with activity detection.
  *
  * All document types now support structured activity extraction for worksheets
  * with multiple exercises.
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -24,7 +27,10 @@ import { loadEnv } from "../../config/env.js";
 import { Errors } from "../../errors.js";
 import type { AppDeps } from "../../routes/index.js";
 import { extractPdfText } from "./pdfText.js";
+<<<<<<< HEAD
 import { processDocument, type ProcessedDocument } from "./documentProcessor.js";
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 
 const MAX_DOC_BYTES = 15 * 1024 * 1024;
 /** Below this many extracted chars, a PDF is treated as scanned/image-only. */
@@ -32,9 +38,14 @@ const MIN_PDF_TEXT_CHARS = 80;
 
 export type DocumentExtractResult = {
   text: string;
+<<<<<<< HEAD
   kind: "image" | "pdf" | "docx" | "pptx";
   storagePath: string;
   processedDocument?: ProcessedDocument;
+=======
+  kind: "image" | "pdf";
+  storagePath: string;
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 };
 
 const VISION_MATERIAL_PROMPT =
@@ -53,6 +64,7 @@ export async function extractDocument(
   const storagePath = path.join(env.uploadDir, `${sessionId}-doc.${doc.ext}`);
 
   let text = "";
+<<<<<<< HEAD
   let processedDocument: ProcessedDocument | undefined;
   let kind: DocumentExtractResult["kind"] = "image";
 
@@ -112,6 +124,31 @@ export async function extractDocument(
   } else {
     // Image - use vision
     kind = "image";
+=======
+  if (doc.mime === "application/pdf") {
+    const buf = Buffer.from(doc.base64, "base64");
+    if (buf.byteLength > MAX_DOC_BYTES) {
+      throw Errors.validation("Document exceeds the 15 MB limit.");
+    }
+    fs.writeFileSync(storagePath, buf);
+    const pdf = extractPdfText(buf);
+    if (pdf.text.length >= MIN_PDF_TEXT_CHARS) {
+      text = pdf.text;
+    } else {
+      // Scanned (image-only) PDF: we cannot render pages without native
+      // dependencies, and vision models do not accept PDF bytes. Ask the
+      // student for a screenshot or the typed topic instead (PRD §14 states).
+      throw Errors.ocrUnclear(
+        "This looks like a scanned PDF (no selectable text). Upload a screenshot of the page instead, or type the topic and we'll start from there.",
+      );
+    }
+  } else {
+    const buf = Buffer.from(doc.base64, "base64");
+    if (buf.byteLength > MAX_DOC_BYTES) {
+      throw Errors.validation("Image exceeds the 15 MB limit.");
+    }
+    fs.writeFileSync(storagePath, buf);
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     text = await visionExtract(deps, session, doc.base64, doc.mime);
   }
 
@@ -120,12 +157,16 @@ export async function extractDocument(
       "I could not read the document. Try a clearer photo, or type the topic instead.",
     );
   }
+<<<<<<< HEAD
   // Cache the structured document once; listing and lesson routes read it
   // instead of parsing the file again.
   if (processedDocument?.structured) {
     deps.documents.save(sessionId, processedDocument.structured, storagePath);
   }
   return { text, kind, storagePath, processedDocument };
+=======
+  return { text, kind: doc.mime === "application/pdf" ? "pdf" : "image", storagePath };
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 }
 
 async function visionExtract(
@@ -133,7 +174,10 @@ async function visionExtract(
   session: Session,
   base64: string,
   mime: string,
+<<<<<<< HEAD
   instruction = "Extract the study material from this document.",
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 ): Promise<string> {
   const { provider } = await deps.registry.resolve();
   if (typeof provider.vision !== "function") {
@@ -145,7 +189,11 @@ async function visionExtract(
     forceJson: true,
     messages: [
       { role: "system", content: VISION_MATERIAL_PROMPT },
+<<<<<<< HEAD
       { role: "user", content: instruction },
+=======
+      { role: "user", content: "Extract the study material from this document." },
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     ],
   });
   const parsed = JSON.parse(response.text) as {

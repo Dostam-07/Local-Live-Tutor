@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+<<<<<<< HEAD
 import type {
   LearnerSnapshot,
   MasteryLevel,
@@ -7,6 +8,9 @@ import type {
   StudyStats,
   Subject,
 } from "@local-live-tutor/shared";
+=======
+import type { Session, StudyStats, Subject } from "@local-live-tutor/shared";
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 import { BADGES } from "@local-live-tutor/shared";
 
 import { api } from "../../lib/api";
@@ -23,6 +27,7 @@ const SUBJECT_EMOJI: Record<Subject, string> = {
   other: "📚",
 };
 
+<<<<<<< HEAD
 const MASTERY_TONE: Record<MasteryLevel, string> = {
   unseen: "border-white/15 bg-white/5 text-[#cfc6b8]",
   introduced: "border-sky-400/30 bg-sky-400/10 text-sky-200",
@@ -31,6 +36,8 @@ const MASTERY_TONE: Record<MasteryLevel, string> = {
   mastered: "border-emerald-400/30 bg-emerald-400/10 text-emerald-200",
 };
 
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
 const SUBJECT_LABEL: Record<Subject, string> = {
   math: "Math",
   science: "Science",
@@ -44,7 +51,10 @@ const SUBJECT_LABEL: Record<Subject, string> = {
 
 export default function ProgressPage() {
   const [stats, setStats] = useState<StudyStats | null>(null);
+<<<<<<< HEAD
   const [learner, setLearner] = useState<LearnerSnapshot | null>(null);
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +63,7 @@ export default function ProgressPage() {
     setLoading(true);
     setError(null);
     try {
+<<<<<<< HEAD
       const [s, sess, model] = await Promise.all([
         api.getStats().catch(() => null),
         api.listSessions().catch(() => []),
@@ -61,6 +72,14 @@ export default function ProgressPage() {
       if (s) setStats(s);
       setSessions(sess);
       if (model) setLearner(model.learner);
+=======
+      const [s, sess] = await Promise.all([
+        api.getStats().catch(() => null),
+        api.listSessions().catch(() => []),
+      ]);
+      if (s) setStats(s);
+      setSessions(sess);
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load progress data.");
     } finally {
@@ -204,6 +223,7 @@ export default function ProgressPage() {
             </div>
           </div>
 
+<<<<<<< HEAD
           {learner && learner.concepts.length > 0 ? (
             <div className="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -257,6 +277,8 @@ export default function ProgressPage() {
             </div>
           ) : null}
 
+=======
+>>>>>>> 56c5d7aa7a5de755449bbd8fa4f79b08c374288d
           {/* Quiz & Memory Mastery */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-white/10 bg-white/5 p-5">
