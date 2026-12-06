@@ -21,6 +21,7 @@ import {
   type Subject,
   type TutorPersona,
   type TutorVoice,
+  type LessonReflection,
 } from "@local-live-tutor/shared";
 
 export const SUBJECT_LABELS: Record<Subject, string> = {
@@ -101,6 +102,8 @@ export function LessonControlPopover({
   voice,
   language,
   mode,
+  approach,
+  reflection,
   updateSettings,
 }: {
   subject: Subject;
@@ -110,6 +113,10 @@ export function LessonControlPopover({
   disabled?: boolean;
   /** Current lesson mode (Phase 6). */
   mode?: SessionMode;
+  /** Phase 9: the explanation approach the engine chose last turn. */
+  approach?: string;
+  /** Phase 9: what the tutor concluded about its own last teaching move. */
+  reflection?: LessonReflection;
   /** Current tutor persona (per-session memory, roadmap). */
   persona: TutorPersona;
   /** Current tutor voice preference (per-session memory, roadmap). */
@@ -279,6 +286,23 @@ export function LessonControlPopover({
             <p className="mt-2 text-[10px] leading-snug text-[#cfc6b8]/80">
               Applies from your very next message — the tutor adapts immediately.
             </p>
+            <div className="mt-2 rounded-lg border border-white/10 bg-black/25 p-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#cfc6b8]">
+                How the last move went
+              </p>
+              <p className="mt-1 text-[10px] leading-snug text-[#f0ead9]">
+                {approach ? `Approach: ${approach.replace(/_/g, " ")}.` : "No explanation yet."}
+              </p>
+              <p className="mt-0.5 text-[10px] leading-snug text-[#f0ead9]">
+                {reflection?.summary ?? "Nothing to judge yet."}
+              </p>
+              {reflection && reflection.tried.length > 0 ? (
+                <p className="mt-1 text-[10px] leading-snug text-[#cfc6b8]/80">
+                  Already tried on this concept:{" "}
+                  {reflection.tried.map((a) => a.replace(/_/g, " ")).join(", ")}. They will not be reused.
+                </p>
+              ) : null}
+            </div>
             <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-[#cfc6b8]">
               Tutor style, voice &amp; language
             </p>

@@ -13,6 +13,7 @@ import type { EngagementRepo } from "../db/repos/engagement.js";
 import type { PreferencesRepo } from "../db/repos/preferences.js";
 import type { ActivityProgressRepo } from "../db/repos/activities.js";
 import type { LessonOrchestrator } from "../services/tutoring/orchestrator.js";
+import type { ReflectionRepo } from "../db/repos/reflection.js";
 import type { DocumentCache } from "../services/documents/documentCache.js";
 import type { LearnerRepo } from "../db/repos/learner.js";
 import type { SettingsRepo } from "../db/repos/settings.js";
@@ -39,6 +40,7 @@ export type AppDeps = {
   preferences: PreferencesRepo;
   activityProgress: ActivityProgressRepo;
   lesson: LessonOrchestrator;
+  reflections: ReflectionRepo;
   documents: DocumentCache;
   learner: LearnerRepo;
   settings: SettingsRepo;

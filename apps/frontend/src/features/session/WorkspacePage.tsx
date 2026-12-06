@@ -13,6 +13,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
   DocumentSummary,
   LessonLanguage,
+  LessonReflection,
   Message,
   QualityReport,
   Session,
@@ -116,7 +117,7 @@ export default function WorkspacePage() {
   const [writingOpen, setWritingOpen] = useState(false);
   /** Interactive practice (draggable diagrams, manipulable math, scenarios). */
   const [practiceOpen, setPracticeOpen] = useState(false);
-  /** Latest ten-point quality report from the backend gate. */
+  /** Latest eleven-point quality report from the backend gate. */
   const [qualityReport, setQualityReport] = useState<QualityReport | null>(null);
   const [qualityOpen, setQualityOpen] = useState(false);
   /** Phase 3: the teaching move the engine chose for the last turn. */
@@ -124,6 +125,10 @@ export default function WorkspacePage() {
     strategy: string;
     rung?: string;
     hintLevel?: number;
+    /** Phase 9: the explanation approach the engine chose. */
+    approach?: string;
+    /** Phase 9: the reflection verdict on the previous teaching move. */
+    reflection?: LessonReflection;
   } | null>(null);
   /** Phase 7: the activity a reload resumes at (1-based), from the plan. */
   const [resumeAt, setResumeAt] = useState<number | undefined>(undefined);
@@ -322,10 +327,19 @@ export default function WorkspacePage() {
         setSession(loaded);
         // Phase 7: read the plan once on load so the worksheet tracker can
         // mark the resume point before the student sends anything.
+        // Phase 9: the same read restores the teaching move and the reflection
+        // verdict, so a reopened lesson still shows what was already tried.
         void api
           .getLesson(sessionId)
-          .then(({ lesson }) => {
-            if (!cancelled) setResumeAt(lesson.resumeAt);
+          .then(({ lesson, reflection }) => {
+            if (cancelled) return;
+            setResumeAt(lesson.resumeAt);
+            setTeachingMove({
+              strategy: lesson.state.strategy,
+              rung: lesson.state.assistanceRung,
+              approach: lesson.state.approach,
+              reflection,
+            });
           })
           .catch(() => undefined);
         setMaterial(loaded.extractedProblem ?? null);
@@ -555,7 +569,7 @@ export default function WorkspacePage() {
       /** Live speech already spoke this turn mid-stream (pengi mode). */
       spokenLive?: boolean;
       lesson?: {
-        state: { strategy: string; assistanceRung?: string };
+        state: { strategy: string; assistanceRung?: string; approach?: string };
         current?: { id: string };
         /** Phase 7: 1-based position a reload resumes at. */
         resumeAt?: number;
@@ -566,6 +580,7 @@ export default function WorkspacePage() {
         setTeachingMove({
           strategy: result.lesson.state.strategy,
           rung: result.lesson.state.assistanceRung,
+          approach: result.lesson.state.approach,
         });
         setResumeAt(result.lesson.resumeAt);
       } else if (sessionId) {
@@ -573,10 +588,12 @@ export default function WorkspacePage() {
         // turn so the move chip reflects the engine, not the model's prose.
         void api
           .getLesson(sessionId)
-          .then(({ lesson }) => {
+          .then(({ lesson, reflection }) => {
             setTeachingMove({
               strategy: lesson.state.strategy,
               rung: lesson.state.assistanceRung,
+              approach: lesson.state.approach,
+              reflection,
             });
             setResumeAt(lesson.resumeAt);
           })
@@ -1319,6 +1336,8 @@ export default function WorkspacePage() {
               voice={tutorVoicePref}
               language={lessonLanguage}
               mode={session.mode}
+              approach={teachingMove?.approach}
+              reflection={teachingMove?.reflection}
               updateSettings={(patch) => {
                 applySession({ ...session, ...patch });
                 void api
@@ -1491,6 +1510,7 @@ export default function WorkspacePage() {
               className="whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] font-semibold text-ink-soft"
             >
               Move: {teachingMove.strategy.replace(/_/g, " ")}
+              {teachingMove.approach ? ` · ${teachingMove.approach.replace(/_/g, " ")}` : ""}
               {teachingMove.rung ? ` · ${teachingMove.rung.replace(/_/g, " ")}` : ""}
             </span>
           ) : null}

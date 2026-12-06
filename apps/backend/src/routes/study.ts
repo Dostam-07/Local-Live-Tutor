@@ -250,7 +250,10 @@ export async function registerStudyRoutes(
     if (lesson.tasks.length === 0) {
       lesson = deps.lesson.ensurePlan(session);
     }
-    return { lesson };
+    // Phase 9: what the tutor concluded about its own last teaching move, so
+    // the workspace can show it instead of the tutor silently repeating itself.
+    const reflection = deps.lesson.reflectionSummary(id);
+    return { lesson, reflection };
   });
 
   /**

@@ -337,6 +337,8 @@ export const lessonState = sqliteTable("lesson_state", {
   rephraseCount: integer("rephrase_count").notNull().default(0),
   probeCount: integer("probe_count").notNull().default(0),
   modality: text("modality").notNull().default("verbal"),
+  /** Phase 9: the explanation approach used by the last teaching action. */
+  approach: text("approach"),
   updatedAt: text("updated_at").notNull(),
 });
 
@@ -364,6 +366,48 @@ export const lessonTasks = sqliteTable(
     lessonTasksSessionIdx: index("lesson_tasks_session_idx").on(
       table.sessionId,
       table.taskOrder,
+    ),
+  }),
+);
+
+/**
+ * Phase 9: the teaching-reflection ledger. One row per teaching turn that made
+ * an explanation, recording which approach was used and whether it landed.
+ * This is what stops the tutor from repeating an explanation that failed.
+ */
+export const reflectionEvents = sqliteTable(
+  "reflection_events",
+  {
+    id: text("id").primaryKey(),
+    sessionId: text("session_id").notNull(),
+    profileId: text("profile_id"),
+    /** Concept (or task title) the approach was used on. */
+    conceptKey: text("concept_key"),
+    taskId: text("task_id"),
+    turnIndex: integer("turn_index").notNull().default(0),
+    approach: text("approach").notNull(),
+    strategy: text("strategy").notNull(),
+    modality: text("modality").notNull(),
+    rung: text("rung").notNull(),
+    /** landed | partial | failed | unknown */
+    landed: text("landed").notNull(),
+    /** JSON array of evidence codes. */
+    evidence: text("evidence").notNull().default("[]"),
+    failureLikely: text("failure_likely"),
+    repeatBlocked: integer("repeat_blocked").notNull().default(0),
+    recommended: text("recommended"),
+    summary: text("summary"),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => ({
+    reflectionSessionIdx: index("reflection_events_session_idx").on(
+      table.sessionId,
+      table.turnIndex,
+    ),
+    reflectionConceptIdx: index("reflection_events_concept_idx").on(
+      table.profileId,
+      table.conceptKey,
+      table.createdAt,
     ),
   }),
 );

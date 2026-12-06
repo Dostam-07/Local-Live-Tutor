@@ -1,5 +1,5 @@
 /**
- * Backend side of the ten-point quality gate.
+ * Backend side of the eleven-point quality gate.
  *
  * The checks live in `@local-live-tutor/shared` so the UI, the scorer and the
  * tests all read the same definitions. This module adds the two things the

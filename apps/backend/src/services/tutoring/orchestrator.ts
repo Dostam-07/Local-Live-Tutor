@@ -15,14 +15,18 @@ import {
   decidePedagogy,
   defaultRung,
   nextRung,
+  reflectOnTurn,
   type AssistanceRung,
+  type ExplanationApproach,
   type PedagogyModality,
+  type ReflectionVerdict,
 } from "@local-live-tutor/shared";
 import {
   nextTask,
   isClosedTask,
   planComplete,
   renderLessonBriefing,
+  renderReflectionBrief,
   type DocumentActivity,
   type LessonDecision,
   type LessonPlanSnapshot,
@@ -32,6 +36,16 @@ import {
 } from "@local-live-tutor/shared";
 
 import type { LessonRepo, NewLessonTask } from "../../db/repos/lesson.js";
+import type { ReflectionRepo } from "../../db/repos/reflection.js";
+
+/** A teaching move as the reflection ledger stores it (Phase 9). */
+export interface ApproachAttemptRow {
+  approach: ExplanationApproach;
+  strategy: LessonDecision["strategy"];
+  modality: PedagogyModality;
+  rung: AssistanceRung;
+  turn: number;
+}
 
 /**
  * Phase 7: how many honest attempts a task gets before it is parked for review.
@@ -92,6 +106,7 @@ export function decideFromSnapshot(
   snapshot: LessonPlanSnapshot,
   signal: DecisionSignal,
   limits: DecisionLimits,
+  reflection?: ReflectionVerdict,
 ): LessonDecision {
   const tasks = snapshot.tasks;
   const state = snapshot.state;
@@ -116,6 +131,15 @@ export function decideFromSnapshot(
       allTasksDone: planComplete(tasks),
       recurringMisconception: signal.recurringMisconception,
       mode: signal.mode,
+      // Phase 9: the ledger can only ban an approach, never pick the strategy.
+      reflection: reflection
+        ? {
+            mustChange: reflection.mustChange,
+            nextApproach: reflection.nextApproach,
+            tried: reflection.tried,
+            escalateToDiagnostic: reflection.escalateToDiagnostic,
+          }
+        : undefined,
     },
     {
       message: signal.message,
@@ -142,6 +166,9 @@ export function decideFromSnapshot(
     probe: decision.probe,
     rephraseCount: decision.rephraseCount,
     probeCount: decision.probeCount,
+    approach: decision.approach,
+    bannedApproaches: reflection?.tried,
+    diagnostic: decision.diagnostic,
     reason: decision.reason,
   };
 }
@@ -150,6 +177,14 @@ export interface PrepareTurnResult {
   snapshot: LessonPlanSnapshot;
   decision: LessonDecision;
   briefing: string;
+  /** Phase 9: the reflection verdict on the previous teaching move. */
+  reflection: ReflectionVerdict;
+  /** Phase 9: the teaching move being judged by this turn, if any. */
+  previousApproach?: ExplanationApproach;
+  /** Phase 9: full description of that move, for the ledger row. */
+  previousAttempt?: ApproachAttemptRow;
+  /** Phase 9: approaches that had already failed before this turn. */
+  triedBefore: ExplanationApproach[];
 }
 
 export interface TurnOutcome {
@@ -163,13 +198,77 @@ export interface TurnOutcome {
   probePending?: boolean;
   /** Phase 3: needed for the assistance-ladder ceiling. */
   helpLevel?: Session["helpLevel"];
+  /** Phase 9: the approach this student message is judging, if any. */
+  previousApproach?: ExplanationApproach;
+  /** Phase 9: full description of the judged move, for the ledger row. */
+  previousAttempt?: ApproachAttemptRow;
+  /** Phase 9: approaches that had failed before this turn was planned. */
+  triedBefore?: ExplanationApproach[];
+  /** Phase 9: whose ledger the row belongs to. */
+  profileId?: string;
 }
 
 export class LessonOrchestrator {
-  constructor(private readonly repo: LessonRepo) {}
+  constructor(
+    private readonly repo: LessonRepo,
+    private readonly reflections?: ReflectionRepo,
+  ) {}
 
   snapshot(sessionId: string): LessonPlanSnapshot {
     return this.repo.snapshot(sessionId);
+  }
+
+  /** The concept row the reflection ledger keys on for this session. */
+  private conceptKeyFor(sessionId: string): string | undefined {
+    const snapshot = this.repo.snapshot(sessionId);
+    const task = snapshot.current;
+    return task?.concept?.trim() || task?.title?.trim() || snapshot.state.objective?.trim();
+  }
+
+  /** Approaches that already failed on the open concept (none may be reused). */
+  triedApproaches(sessionId: string, profileId?: string): ExplanationApproach[] {
+    if (!this.reflections) return [];
+    const conceptKey = this.conceptKeyFor(sessionId);
+    return this.reflections.failedApproaches({
+      sessionId,
+      conceptKey,
+      profileId: profileId ?? "local",
+    });
+  }
+
+  /**
+   * What the reflection engine concluded about the last move, for the API and
+   * the UI. Evidence and a recommendation only; nothing internal is exposed.
+   */
+  reflectionSummary(sessionId: string): {
+    landed: ReflectionVerdict["landed"];
+    summary?: string;
+    tried: ExplanationApproach[];
+    nextApproach?: ExplanationApproach;
+    attempts: number;
+  } {
+    const events = this.reflections?.listBySession(sessionId, 12) ?? [];
+    const conceptKey = this.conceptKeyFor(sessionId);
+    const relevant = conceptKey
+      ? events.filter((event) => event.conceptKey === conceptKey)
+      : events;
+    const last = relevant[0];
+    // Same walk as the repository's ban list: a landed move clears what came
+    // before it, so the workspace never shows failures the tutor has moved on from.
+    const tried: ExplanationApproach[] = [];
+    for (const event of relevant) {
+      if (event.landed === "landed") break;
+      if (event.landed === "failed" && !tried.includes(event.approach)) {
+        tried.push(event.approach);
+      }
+    }
+    return {
+      landed: last?.landed ?? "unknown",
+      summary: last?.summary,
+      tried,
+      nextApproach: last?.recommended,
+      attempts: relevant.filter((event) => event.approach).length,
+    };
   }
 
   /** Build the plan from a worksheet's activities. Stable ids survive re-uploads. */
@@ -240,8 +339,34 @@ export class LessonOrchestrator {
     limits: DecisionLimits,
   ): PrepareTurnResult {
     const before = this.ensurePlan(session);
-    const decision = decideFromSnapshot(before, signal, limits);
     const state = before.state;
+
+    // ---- Phase 9: reflect on the last teaching move before deciding ----
+    // The ledger is keyed on the CONCEPT, so a failure on fractions does not
+    // ban an approach on poetry. `state.approach` is only set by turns that
+    // actually explained something; hints and questions judge nothing.
+    const previousAttempt: ApproachAttemptRow | undefined =
+      state.approach && (state.strategy === "explain" || state.strategy === "demonstrate")
+        ? {
+            approach: state.approach,
+            strategy: state.strategy,
+            modality: state.modality ?? "verbal",
+            rung: state.assistanceRung ?? "guiding_question",
+            turn: state.turnCount,
+          }
+        : undefined;
+    const previousApproach = previousAttempt?.approach;
+    const triedBefore = this.triedApproaches(session.id, session.profileId);
+    const reflection = reflectOnTurn({
+      message: signal.message,
+      previous: previousAttempt,
+      history: triedBefore.map((approach) => ({ approach })),
+      answerToQuiz: signal.answeringQuiz,
+      supported: signal.supportedAnswer,
+      probeAnswer: signal.probeAnswer,
+    });
+
+    const decision = decideFromSnapshot(before, signal, limits, reflection);
 
     // A fresh topic in a worksheet-free lesson replaces the single concept
     // task and resets its attempts: it is a different goal, not a retry.
@@ -266,6 +391,13 @@ export class LessonOrchestrator {
       tasks.find((task) => task.id === state.currentTaskId) ??
       nextTask(tasks);
 
+    // The approach is remembered only when this turn teaches something; a hint
+    // or a question leaves the pending explanation where it is.
+    const nextApproach =
+      decision.strategy === "explain" || decision.strategy === "demonstrate"
+        ? (decision.approach ?? "direct")
+        : state.approach;
+
     this.repo.saveState({
       ...state,
       objective: signal.topic ?? state.objective ?? session.extractedProblem ?? session.title,
@@ -277,19 +409,28 @@ export class LessonOrchestrator {
       lastDecisionReason: decision.reason,
       assistanceRung: decision.rung ?? state.assistanceRung,
       modality: decision.modality ?? state.modality,
+      approach: nextApproach,
       rephraseCount: decision.rephraseCount ?? state.rephraseCount,
       probeCount: decision.probeCount ?? state.probeCount,
       updatedAt: new Date().toISOString(),
     });
 
     const snapshot = this.repo.snapshot(session.id);
+    const reflectionBrief = renderReflectionBrief(reflection);
+    const briefing = [renderLessonBriefing(snapshot, decision), reflectionBrief]
+      .filter(Boolean)
+      .join("\n\n");
     return {
       snapshot,
       decision: {
         ...decision,
         taskId: snapshot.current?.id ?? decision.taskId,
       },
-      briefing: renderLessonBriefing(snapshot, decision),
+      briefing,
+      reflection,
+      previousApproach,
+      previousAttempt,
+      triedBefore,
     };
   }
 
@@ -427,6 +568,73 @@ export class LessonOrchestrator {
       modality = "verbal";
     }
 
+    // ---- Phase 9: write the reflection ledger row for the judged move ----
+    // The row pairs the approach the PREVIOUS turn used with what this turn's
+    // student message and grading say about it. Once judged, the pending
+    // approach is cleared unless this turn taught something new itself.
+    let judgedMove = false;
+    if (
+      this.reflections &&
+      outcome.previousAttempt &&
+      outcome.studentMessage !== undefined
+    ) {
+      judgedMove = true;
+      const attempt = outcome.previousAttempt;
+      const verdict = reflectOnTurn({
+        message: outcome.studentMessage,
+        previous: attempt,
+        history: (outcome.triedBefore ?? []).map((approach) => ({ approach })),
+        answerToQuiz: Boolean(outcome.grading),
+        gradedCorrect: outcome.grading?.correct,
+        supported,
+        probeAnswer: outcome.probePending,
+        taskClosed: closeTask,
+      });
+      this.reflections.append({
+        sessionId,
+        profileId: outcome.profileId,
+        conceptKey: this.conceptKeyFor(sessionId),
+        taskId: current?.id ?? state.currentTaskId,
+        turnIndex: attempt.turn,
+        approach: attempt.approach,
+        strategy: attempt.strategy,
+        modality: attempt.modality,
+        rung: attempt.rung,
+        landed: verdict.landed,
+        evidence: verdict.evidence,
+        failureLikely: verdict.failureLikely,
+        repeatBlocked: verdict.mustChange,
+        recommended: verdict.nextApproach,
+        summary: verdict.summary,
+      });
+    }
+    // A task that closed is proof that teaching worked, even when it closed on
+    // an answer rather than on the back of one explanation. Record it as a
+    // landed row so the ban list resets instead of haunting the next concept.
+    if (this.reflections && closeTask && !judgedMove) {
+      const previousRow = this.reflections.lastForSession(sessionId);
+      this.reflections.append({
+        sessionId,
+        profileId: outcome.profileId,
+        conceptKey: this.conceptKeyFor(sessionId),
+        taskId: current?.id ?? state.currentTaskId,
+        turnIndex: state.turnCount,
+        approach: previousRow?.approach ?? "direct",
+        strategy: previousRow?.strategy ?? outcome.decision.strategy,
+        modality: previousRow?.modality ?? "verbal",
+        rung: previousRow?.rung ?? "guiding_question",
+        landed: "landed",
+        evidence: ["task_closed"],
+        repeatBlocked: false,
+        summary: "the task closed; earlier failed approaches are history",
+      });
+    }
+    const thisTurnExplained =
+      outcome.decision.strategy === "explain" || outcome.decision.strategy === "demonstrate";
+    const pendingApproach = thisTurnExplained
+      ? (outcome.decision.approach ?? "direct")
+      : undefined;
+
     this.repo.saveState({
       ...state,
       stage: allDone ? "recap" : nextStage,
@@ -437,6 +645,7 @@ export class LessonOrchestrator {
       rephraseCount,
       probeCount,
       modality,
+      approach: pendingApproach,
       lastDecisionReason: allDone ? "every planned task is closed" : reason,
       updatedAt: new Date().toISOString(),
     });

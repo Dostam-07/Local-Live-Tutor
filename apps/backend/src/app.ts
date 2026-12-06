@@ -22,6 +22,7 @@ import { EngagementRepo } from "./db/repos/engagement.js";
 import { PreferencesRepo } from "./db/repos/preferences.js";
 import { ActivityProgressRepo } from "./db/repos/activities.js";
 import { LessonRepo } from "./db/repos/lesson.js";
+import { ReflectionRepo } from "./db/repos/reflection.js";
 import { LearnerRepo } from "./db/repos/learner.js";
 import { DocumentCache } from "./services/documents/documentCache.js";
 import { LessonOrchestrator } from "./services/tutoring/orchestrator.js";
@@ -51,7 +52,8 @@ export async function createApp(): Promise<FastifyInstance> {
   const activityProgress = new ActivityProgressRepo(db);
   const lessonRepo = new LessonRepo(db);
   const learner = new LearnerRepo(db);
-  const lesson = new LessonOrchestrator(lessonRepo);
+  const reflections = new ReflectionRepo(db);
+  const lesson = new LessonOrchestrator(lessonRepo, reflections);
   const documents = new DocumentCache(env.uploadDir);
   const registry = new ProviderRegistry(
     () => settings.get(),
@@ -127,6 +129,7 @@ export async function createApp(): Promise<FastifyInstance> {
     preferences,
     activityProgress,
     lesson,
+    reflections,
     documents,
     learner,
     settings,

@@ -17,6 +17,11 @@ import {
   type AssistanceRung,
   type PedagogyModality,
 } from "./pedagogy.js";
+import {
+  approachInstruction,
+  APPROACH_LABELS,
+  type ExplanationApproach,
+} from "./reflection.js";
 
 export const LESSON_STAGES = [
   "warmup",
@@ -75,6 +80,8 @@ export interface LessonState {
   probeCount?: number;
   /** Representation used by the last teaching action. */
   modality?: PedagogyModality;
+  /** Phase 9: the approach used by the last teaching action. */
+  approach?: ExplanationApproach;
   updatedAt: string;
 }
 
@@ -135,7 +142,29 @@ export interface LessonDecision {
   /** Phase 3: ladder counters carried by the decision. */
   rephraseCount?: number;
   probeCount?: number;
+  /** Phase 9: the explanation approach this turn must use. */
+  approach?: ExplanationApproach;
+  /** Phase 9: approaches that already failed on this concept, for the prompt. */
+  bannedApproaches?: ExplanationApproach[];
+  /** Phase 9: stop explaining; isolate the missing prerequisite. */
+  diagnostic?: boolean;
   reason: string;
+}
+
+/**
+ * Phase 9: what the tutor concluded about its own last teaching move. Evidence
+ * and a recommendation only — never a reasoning trace. Served by
+ * `GET /api/sessions/:id/lesson`.
+ */
+export interface LessonReflection {
+  landed: "landed" | "partial" | "failed" | "unknown";
+  summary?: string;
+  /** Approaches that already failed on the open concept. */
+  tried: ExplanationApproach[];
+  /** The approach reflection recommends next, when a change is required. */
+  nextApproach?: ExplanationApproach;
+  /** Teaching attempts recorded for this concept. */
+  attempts: number;
 }
 
 export function buildLessonCoverage(tasks: readonly LessonTask[]): LessonCoverage {
@@ -291,11 +320,26 @@ export function renderLessonBriefing(
 
   lines.push("");
   lines.push("What to do now:");
+  // Phase 9: when an explanation is required, the APPROACH is named first: the
+  // reflection engine decides which kinds of explanation may not be repeated.
+  if (decision.approach && !decision.diagnostic) {
+    lines.push(
+      approachInstruction(decision.approach, { banned: decision.bannedApproaches ?? [] }),
+    );
+  }
   lines.push(
     decision.rung
       ? assistanceInstruction(decision.rung, decision.modality ?? "verbal", decision.hintLevel)
       : strategyInstruction(decision.strategy, decision.hintLevel, undefined),
   );
+  if (decision.approach && !decision.diagnostic) {
+    lines.push(`Approach this turn: ${APPROACH_LABELS[decision.approach]}.`);
+  }
+  if (decision.diagnostic) {
+    lines.push(
+      "DIAGNOSE: do NOT explain this concept again. Ask ONE question that shows which prerequisite is missing, and teach from the student's answer.",
+    );
+  }
   if (decision.probe) {
     lines.push(
       "PROBE: the last answer was correct but shows no reasoning. Ask the student to show or explain HOW they got it. Do not accept it as done and do not move to another task in this turn.",

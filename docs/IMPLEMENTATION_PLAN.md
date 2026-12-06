@@ -346,6 +346,34 @@ right activity; no auto-solve unless requested.
 Critical path: 1 → 2 → 4 → 7 → 8. Phase 5 can run in parallel with 4 by a second
 engineer; Phase 6 depends on 3.
 
+
+---
+
+## Phase 9: Teaching reflection (shipped)
+
+**Goal.** Stop the tutor repeating an explanation that already failed, and make
+"did that land?" a stored decision rather than an assumption.
+
+- `packages/shared/src/reflection.ts`: seven approaches, a deterministic
+  `reflectOnTurn` verdict (landed / partial / failed / unknown) built from
+  signals the system already has, a ban list, an escalation to diagnosis after
+  three distinct failures, and a 400-character briefing block.
+- `reflection_events`: the ledger (approach, strategy, rung, modality, landing,
+  evidence codes, recommendation). No chain-of-thought is stored.
+- `decidePedagogy` accepts the verdict but only as a BAN: it may not choose the
+  turn's strategy, so the orchestrator stays the single decision authority.
+- `no_repeat_explanation`: an eleventh quality check (repair severity) that
+  catches a reworded copy of the failed explanation.
+- API + UI: `GET /api/sessions/:id/lesson` returns `reflection`; the move chip
+  names the approach, and the lesson popover shows what was tried.
+- Proof: scenario K, 19 shared reflection tests, 6 ledger tests, 4 HTTP tests,
+  4 gate tests; ladder behaviour unchanged (scenario K `ladder-intact`).
+
+**Deliberately not in this phase.** A learner-selectable style axis (Phase 10),
+explanation levels (10), the six-level verification ladder (11) and the
+prerequisite graph (12). Reflection records WHAT was tried; it does not yet know
+WHY the concept is hard.
+
 ---
 
 ## Non-goals until Phase 8

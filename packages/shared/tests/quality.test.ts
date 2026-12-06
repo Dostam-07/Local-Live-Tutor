@@ -24,11 +24,11 @@ const good = (overrides: Partial<QualityContext["response"]> = {}): QualityConte
   ...overrides,
 });
 
-describe("the 9-point checklist", () => {
-  it("defines exactly ten checks with stable ids", () => {
-    expect(QUALITY_CHECKLIST).toHaveLength(10);
-    expect(QUALITY_CHECK_IDS).toHaveLength(10);
-    expect(new Set(QUALITY_CHECKLIST.map((c) => c.id)).size).toBe(10);
+describe("the 11-point checklist", () => {
+  it("defines exactly eleven checks with stable ids", () => {
+    expect(QUALITY_CHECKLIST).toHaveLength(11);
+    expect(QUALITY_CHECK_IDS).toHaveLength(11);
+    expect(new Set(QUALITY_CHECKLIST.map((c) => c.id)).size).toBe(11);
   });
 
   it("keeps the list in evaluation order", () => {
@@ -41,7 +41,7 @@ describe("evaluateTutorResponseQuality", () => {
   it("passes a well-formed one-beat teaching turn", () => {
     const report = evaluateTutorResponseQuality({ response: good(), maxHintLevel: 3 });
     expect(report.passed).toBe(true);
-    expect(report.score).toBe(10);
+    expect(report.score).toBe(11);
     expect(report.blocking).toBe(false);
     expect(report.failed).toEqual([]);
   });
@@ -214,6 +214,59 @@ describe("repair directive", () => {
 
   it("summarises for logs", () => {
     const report = evaluateTutorResponseQuality({ response: good(), maxHintLevel: 3 });
-    expect(summarizeQuality(report)).toContain("10/10");
+    expect(summarizeQuality(report)).toContain("11/11");
+  });
+});
+
+describe("no repeated explanation (Phase 9)", () => {
+  const failedExplanation =
+    "A fraction is a part of a whole. The number under the line counts how many equal pieces the whole was cut into. So one half means one of two equal pieces.";
+
+  it("is inert when reflection does not require a change", () => {
+    const report = evaluateTutorResponseQuality({
+      response: good({ message: failedExplanation, response_type: "explanation" }),
+      maxHintLevel: 3,
+      mustChangeApproach: false,
+      previousFailedExplanation: failedExplanation,
+    });
+    expect(report.failed.map((c) => c.id)).not.toContain("no_repeat_explanation");
+  });
+
+  it("catches a reworded copy of the explanation that failed", () => {
+    const reworded =
+      "A fraction is part of a whole. The number under the line counts how many equal pieces the whole was cut into. One half means one of two equal pieces.";
+    const report = evaluateTutorResponseQuality({
+      response: good({ message: reworded, response_type: "explanation" }),
+      maxHintLevel: 3,
+      mustChangeApproach: true,
+      previousFailedExplanation: failedExplanation,
+    });
+    const check = report.checks.find((c) => c.id === "no_repeat_explanation");
+    expect(check?.passed).toBe(false);
+    expect(check?.severity).toBe("repair");
+    // Repair-level: it must never block the turn on its own.
+    expect(report.blocking).toBe(false);
+  });
+
+  it("accepts a genuinely different approach", () => {
+    const different =
+      "Picture a pizza cut into four equal slices. You take one slice, so you have one quarter. Two slices would be two quarters, which is the same as one half.";
+    const report = evaluateTutorResponseQuality({
+      response: good({ message: different, response_type: "explanation" }),
+      maxHintLevel: 3,
+      mustChangeApproach: true,
+      previousFailedExplanation: failedExplanation,
+    });
+    expect(report.failed.map((c) => c.id)).not.toContain("no_repeat_explanation");
+  });
+
+  it("does not police questions and hints, only explanations", () => {
+    const report = evaluateTutorResponseQuality({
+      response: good({ message: failedExplanation, response_type: "hint" }),
+      maxHintLevel: 3,
+      mustChangeApproach: true,
+      previousFailedExplanation: failedExplanation,
+    });
+    expect(report.failed.map((c) => c.id)).not.toContain("no_repeat_explanation");
   });
 });

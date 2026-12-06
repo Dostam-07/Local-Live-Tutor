@@ -855,7 +855,7 @@ export class TutoringService {
     // (pendingQuiz / previousTurn / answeringQuiz were resolved before the
     // model call so the orchestrator could plan the turn.)
 
-    // ---- Pre-response quality validation (9-point checklist) --------------
+    // ---- Pre-response quality validation (11-point checklist) --------------
     // Schema validation has already passed; this gate checks the PEDAGOGY:
     // speakable prose, one beat, chalk on teaching turns, no answer leak, an
     // honest grading, and no fabricated sources. One guided repair names the
@@ -875,6 +875,13 @@ export class TutoringService {
             parsedInput.forceDirectAnswer || wantsDirectExplanation,
           studentMessage: parsedInput.content,
           mode: session.mode,
+          // Phase 9: give the gate the explanation the student already
+          // rejected, so a reworded copy of it is caught and repaired.
+          previousFailedExplanation:
+            lessonTurn.reflection.mustChange && previousTurn?.responseType === "explanation"
+              ? previousTurn.content
+              : undefined,
+          mustChangeApproach: lessonTurn.reflection.mustChange,
           boardOps: this.deps.ops
             .listBySession(sessionId, 12)
             .map((op) => ({ type: op.type, payload: op.payload })),
@@ -1096,6 +1103,11 @@ export class TutoringService {
       studentMessage: parsedInput.content,
       probePending: !answeringQuiz && probeAtStart,
       helpLevel: session.helpLevel,
+      // Phase 9: the move this message is judging, and what already failed.
+      previousApproach: lessonTurn.previousApproach,
+      previousAttempt: lessonTurn.previousAttempt,
+      triedBefore: lessonTurn.triedBefore,
+      profileId: learnerProfileId,
     });
 
     const tutorMessage = this.deps.messages.create({

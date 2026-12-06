@@ -1,5 +1,5 @@
 /**
- * Pre-response quality validation (9-point checklist).
+ * Pre-response quality validation (11-point checklist).
  *
  * The tutor's own system prompt carries the pedagogy rules (teach before
  * testing, chalk what you say, one beat per turn, plain language, never
@@ -8,12 +8,14 @@
  * hears it".
  *
  * This module is pure: no provider, no database, no clock. It answers one
- * question with nine measured checks and a repair directive that names only
+ * question with eleven measured checks and a repair directive that names only
  * the checks that failed. The same function runs in the backend pipeline
  * (before a turn is persisted or delivered) and in tests.
  */
 import type { TutorResponse } from "./schemas.js";
 import type { SessionMode } from "./types.js";
+
+import { explanationSimilarity } from "./reflection.js";
 
 export const QUALITY_CHECK_IDS = [
   "valid_shape",
@@ -26,6 +28,7 @@ export const QUALITY_CHECK_IDS = [
   "no_answer_leak",
   "safe_and_grounded",
   "mode_compliance",
+  "no_repeat_explanation",
 ] as const;
 
 export type QualityCheckId = (typeof QUALITY_CHECK_IDS)[number];
@@ -111,6 +114,12 @@ export const QUALITY_CHECKLIST: readonly QualityCheckDefinition[] = [
     rule: "In test mode, never hint, never reveal an answer and never demonstrate the step the student is being assessed on.",
     severity: "blocking",
   },
+  {
+    id: "no_repeat_explanation",
+    label: "No repeated explanation",
+    rule: "When reflection says the last explanation failed, do not deliver the same explanation again in different words; change the teaching approach.",
+    severity: "repair",
+  },
 ];
 
 export interface QualityCheckResult {
@@ -123,7 +132,7 @@ export interface QualityCheckResult {
 }
 
 export interface QualityReport {
-  /** 0 to 9. */
+  /** 0 to 11. */
   score: number;
   total: number;
   passed: boolean;
@@ -153,6 +162,13 @@ export interface QualityContext {
   boardOps?: Array<{ type: string; payload: Record<string, unknown> }>;
   /** Phase 6: the lesson mode; test mode forbids hints and reveals. */
   mode?: SessionMode;
+  /**
+   * Phase 9: the explanation the student already rejected, and whether the
+   * reflection engine requires a different approach this turn. The check is
+   * inert unless both are supplied.
+   */
+  previousFailedExplanation?: string;
+  mustChangeApproach?: boolean;
 }
 
 const MARKDOWN_PATTERNS: Array<{ re: RegExp; label: string }> = [
@@ -533,6 +549,22 @@ export function evaluateTutorResponseQuality(ctx: QualityContext): QualityReport
       }
     }
     push("mode_compliance", problems.length === 0, problems.join("; "));
+  }
+
+  // 11. No repeated explanation -------------------------------------------
+  {
+    const previous = ctx.previousFailedExplanation?.trim() ?? "";
+    if (!ctx.mustChangeApproach || previous.length < 20) {
+      // Nothing to compare against: an ordinary teaching turn is not a repeat.
+      push("no_repeat_explanation", true, "");
+    } else {
+      const similarity = explanationSimilarity(message, previous);
+      push(
+        "no_repeat_explanation",
+        responseType !== "explanation" || similarity < 0.85,
+        `this turn repeats the explanation that already failed (similarity ${similarity.toFixed(2)}); use a different approach`,
+      );
+    }
   }
 
   const failed = results.filter((r) => !r.passed);

@@ -19,6 +19,7 @@
  */
 import type { HelpLevel, SessionMode } from "./types.js";
 import type { LessonStage, LessonStrategy, LessonTaskStatus } from "./lesson.js";
+import { approachModality, availableApproaches, type ExplanationApproach } from "./reflection.js";
 
 export const ASSISTANCE_LADDER = [
   "encourage",
@@ -67,6 +68,16 @@ export interface PedagogyState {
   recurringMisconception?: boolean;
   /** Phase 6: the lesson mode constrains which actions are allowed. */
   mode?: SessionMode;
+  /**
+   * Phase 9: the reflection verdict on the last teaching move. It can only
+   * BAN an approach; it never chooses the turn's strategy by itself.
+   */
+  reflection?: {
+    mustChange: boolean;
+    nextApproach?: ExplanationApproach;
+    tried: readonly ExplanationApproach[];
+    escalateToDiagnostic: boolean;
+  };
 }
 
 export interface PedagogyDecision {
@@ -81,6 +92,10 @@ export interface PedagogyDecision {
   changeModality: boolean;
   rephraseCount: number;
   probeCount: number;
+  /** Phase 9: the approach this turn must use, when it is an explanation. */
+  approach?: ExplanationApproach;
+  /** Phase 9: stop explaining and isolate the missing prerequisite. */
+  diagnostic?: boolean;
   reason: string;
 }
 
@@ -192,16 +207,39 @@ export function assistanceInstruction(
   }
 }
 
-function pickModality(
+/**
+ * Phase 9: the approach this explanation must use. An approach the reflection
+ * engine banned is never returned while an alternative exists, and the
+ * reflection's own recommendation always wins over the default preference.
+ */
+function chooseApproach(
   state: PedagogyState,
-  signals: LearnerSignals,
-  change: boolean,
-): PedagogyModality {
-  if (!change) return "verbal";
-  // Never repeat the modality that just failed.
-  const used = state.rung === "similar_example";
-  if (signals.asksForHint || detectRepeatRequest(signals.message)) return "visual";
-  return used ? "analogy" : "worked_example";
+  preferred: ExplanationApproach,
+): ExplanationApproach {
+  const reflection = state.reflection;
+  if (reflection?.mustChange && reflection.nextApproach) return reflection.nextApproach;
+  const options = availableApproaches(reflection?.tried ?? [], preferred);
+  return options[0] ?? preferred;
+}
+
+/** Three distinct approaches failed on this concept: diagnose, do not explain. */
+function mustDiagnose(state: PedagogyState): boolean {
+  return state.reflection?.escalateToDiagnostic === true;
+}
+
+function diagnosticDecision(state: PedagogyState, base: Omit<PedagogyDecision, "stage" | "strategy" | "reason">): PedagogyDecision {
+  return {
+    ...base,
+    stage: "check",
+    strategy: "question",
+    rung: "guiding_question",
+    approach: "guided_discovery",
+    modality: "verbal",
+    changeModality: true,
+    diagnostic: true,
+    reason:
+      "three different explanations have failed on this concept; stop explaining and isolate the missing prerequisite with one question",
+  };
 }
 
 /**
@@ -231,6 +269,7 @@ export function decidePedagogy(
         stage: "explain",
         strategy: "explain",
         rung: "explain",
+        approach: "direct",
         reason: "a new topic was stated and there is no plan yet; teach its first beat",
       };
     }
@@ -257,12 +296,14 @@ export function decidePedagogy(
     if (signals.gradedCorrect === false) {
       const change = state.rephraseCount >= 2 || state.taskAttempts >= 3;
       const next = change ? "similar_example" : nextRung(rung, state.helpLevel);
+      const approach = change ? chooseApproach(state, "visual") : "direct";
       return {
         ...base,
         stage: "assess",
         strategy: "correct",
         rung: next,
-        modality: pickModality(state, signals, change),
+        approach,
+        modality: change ? approachModality(approach) : "verbal",
         changeModality: change,
         rephraseCount: state.rephraseCount + 1,
         // Test mode: feedback on the wrong step, but no hint ladder.
@@ -325,18 +366,25 @@ export function decidePedagogy(
 
   // 3. Explicit requests always win: a student asking to be taught gets taught.
   if (signals.forceDirect || signals.wantsExplanation) {
-    const change = state.rephraseCount >= 2;
+    // Phase 9: after three failed approaches an explanation is not the answer
+    // to "I still don't get it". An explicit "just tell me" still overrides.
+    if (!signals.forceDirect && mustDiagnose(state)) {
+      return diagnosticDecision(state, base);
+    }
+    const change = state.rephraseCount >= 2 || Boolean(state.reflection?.mustChange);
+    const approach = chooseApproach(state, change ? "visual" : "direct");
     return {
       ...base,
       stage: "explain",
       strategy: "explain",
       rung: "explain",
-      modality: change ? pickModality(state, signals, true) : "verbal",
+      approach,
+      modality: change ? approachModality(approach) : "verbal",
       changeModality: change,
       reason: signals.forceDirect
         ? "the student explicitly asked for the answer and reasoning"
         : change
-          ? "the student asked again; the previous explanation did not land, change the representation"
+          ? "the student asked again; the previous explanation did not land, change the approach"
           : "the student asked to be taught or had something explained",
     };
   }
@@ -387,6 +435,7 @@ export function decidePedagogy(
       stage: "explain",
       strategy: "demonstrate",
       rung: "similar_example",
+      approach: "step_by_step",
       modality: "worked_example",
       changeModality: true,
       reason:
@@ -397,20 +446,26 @@ export function decidePedagogy(
   // 7. Stuck, confused, or asked to repeat.
   if (stuck || repeated) {
     const newCount = state.rephraseCount + 1;
-    // Two rephrasings may fail; the third request changes the representation.
-    const change = newCount >= 3;
+    // Two rephrasings may fail; the third request changes the approach. A
+    // reflection verdict saying the last move failed changes it immediately.
+    const change = newCount >= 3 || Boolean(state.reflection?.mustChange);
+    if (change && mustDiagnose(state)) {
+      return diagnosticDecision(state, base);
+    }
+    const approach = change ? chooseApproach(state, "visual") : undefined;
     const next = change ? "similar_example" : nextRung(rung, state.helpLevel);
     return {
       ...base,
       stage: "practice",
       strategy: change ? "demonstrate" : "hint",
       rung: next,
-      modality: pickModality(state, signals, change),
+      approach,
+      modality: approach ? approachModality(approach) : "verbal",
       changeModality: change,
       rephraseCount: newCount,
       hintLevel: Math.min(state.hintLevel + (change ? 0 : 1), state.maxHintLevel),
       reason: change
-        ? "two rephrasings did not land; change the representation instead of repeating it"
+        ? "the previous explanation did not land; change the approach instead of repeating it"
         : "the student said they are stuck; climb one rung of the assistance ladder",
     };
   }
@@ -423,6 +478,7 @@ export function decidePedagogy(
       stage: "practice",
       strategy: change ? "demonstrate" : "explain",
       rung: change ? "similar_example" : nextRung(rung, state.helpLevel),
+      approach: "step_by_step",
       modality: change ? "worked_example" : "verbal",
       changeModality: change,
       reason: change
@@ -437,6 +493,7 @@ export function decidePedagogy(
       stage: "explain",
       strategy: "explain",
       rung: "explain",
+      approach: "step_by_step",
       reason: "teach this task before asking the student to attempt it",
     };
   }

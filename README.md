@@ -318,6 +318,7 @@ And the core principle, always: **it guides you to the answer — it doesn't han
 - 📚 **Worksheets read as worksheets** — a 4-page PDF becomes 20 question-level activities with page references, plus tables, headings and figures as their own blocks. A scanned PDF is read page by page with vision instead of being rejected.
 - ✅ **Every activity gets attempted and closed** — the plan runs the worksheet 1:1, parks a task after three honest attempts instead of stalling, and a reload resumes at the exact activity and section you stopped on.
 - 🎮 **Exercises, not just questions** — eight kinds (label a diagram, move the numbers, run a scenario, matching, ordering, fill in the blank, multi-step numeric, rubric-scored writing), five of them generated from the worksheet's own text.
+- 🔁 **It notices when its own explanation failed.** Each teaching turn is judged on what the student actually did next, the approach that was used (direct, step-by-step, analogy, story, drawing, real-world, guided discovery) is recorded, and a failed one is never reused on that concept. After three different explanations fail, it stops explaining and asks a diagnostic question instead.
 - 🧠 **A learner model, not a score** — mastery needs evidence of the right kinds across sessions (including a teach-back and a delayed recall), and a repeated wrong rule is stored, counted, and answered with a worked counter-example next time.
 - 🎯 **Self-driving lessons** — the tutor decides the moment to quiz, hint, explain fully, or deal flashcards. It classifies the subject itself (photosynthesis → Science, WWII → History) and updates the pill live.
 - 🃏 **Quizzes, flashcards & marks** — multiple-choice or spoken, graded honestly with a server-side fallback so an answer is never lost. Voice-driven flashcards with mastery tracking across sessions.
@@ -492,12 +493,12 @@ pnpm e2e         # Playwright E2E (boots isolated servers on test ports)
 pnpm build       # build every package
 
 pnpm check:placeholders   # no route may return success while admitting it is a stub
-pnpm scenarios            # acceptance scenarios A to J over the real HTTP API
+pnpm scenarios            # acceptance scenarios A to K over the real HTTP API
 pnpm bench:fast           # pedagogy benchmark, 12 scripts x 1 persona (about 40 turns)
 pnpm eval:floor           # fail when any benchmark dimension regresses
 ```
 
-Every push and pull request runs these gates in CI — **typecheck**, **244 shared + 257 backend + 108 frontend tests**, the placeholder guard, **scenarios A to J**, the **benchmark floor** (persona parity included) and **Playwright E2E** — so the badges above always reflect a verified state.
+Every push and pull request runs these gates in CI — **typecheck**, **273 shared + 267 backend + 108 frontend tests**, the placeholder guard, **scenarios A to K**, the **benchmark floor** (persona parity included) and **Playwright E2E** — so the badges above always reflect a verified state.
 
 The README's own imagery is regenerable, with the dev servers running:
 

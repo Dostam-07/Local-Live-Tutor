@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T07:00:41.902Z",
+  "generatedAt": "2026-12-06T08:10:44.394Z",
   "strict": false,
   "results": [
     {
@@ -45,7 +45,7 @@
         {
           "id": "quality-gate",
           "status": "pass",
-          "detail": "quality 10/10 recorded on the turn"
+          "detail": "quality 11/11 recorded on the turn"
         },
         {
           "id": "tracker-persists",
@@ -167,7 +167,7 @@
         {
           "id": "persona-quality-parity",
           "status": "pass",
-          "detail": "all 6 personas scored 10/10 on the quality gate"
+          "detail": "all 6 personas scored 11/10 on the quality gate"
         },
         {
           "id": "persona-strategy-parity",
@@ -333,6 +333,44 @@
           "id": "resume-advances",
           "status": "pass",
           "detail": "1 activity closed, resume point now 2 of 25 (the engine closes all 25 in the coverage unit test)"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "K",
+      "title": "Teaching adaptation",
+      "phase": "9",
+      "checks": [
+        {
+          "id": "states-approach",
+          "status": "pass",
+          "detail": "first explanation used the direct approach"
+        },
+        {
+          "id": "verdict-failed",
+          "status": "pass",
+          "detail": "reflection recorded the explanation as failed (1 tried)"
+        },
+        {
+          "id": "different-approach",
+          "status": "pass",
+          "detail": "changed direct -> visual"
+        },
+        {
+          "id": "never-repeats",
+          "status": "pass",
+          "detail": "third explanation used analogy; 2 approaches are now banned"
+        },
+        {
+          "id": "still-teaches",
+          "status": "pass",
+          "detail": "the changed explanation chalked 2 op(s)"
+        },
+        {
+          "id": "ladder-intact",
+          "status": "pass",
+          "detail": "hint, hint, then a representation change (Phase 3 policy)"
         }
       ],
       "status": "pass"

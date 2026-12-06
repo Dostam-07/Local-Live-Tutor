@@ -1,8 +1,8 @@
 # Acceptance scenario baseline (Phase 0)
 
-Generated: 2026-12-06T07:00:41.901Z
+Generated: 2026-12-06T08:10:44.390Z
 
-Scenarios: **10** | pass **10** | gap **0** | fail **0**
+Scenarios: **11** | pass **11** | gap **0** | fail **0**
 
 A `gap` is a capability the master brief requires that the baseline does not have yet.
 It is not a pass. It names the phase that owns the work.
@@ -20,7 +20,7 @@ Owning phase(s): 1, 2, 7
 | teaches | pass | tutor produced a teaching turn |
 | orchestrated-action | pass | explain/explain: the student asked to be taught or had something explained |
 | no-skip | pass | decision is pinned to the open task "Calculate 2/3 + 1/4." |
-| quality-gate | pass | quality 10/10 recorded on the turn |
+| quality-gate | pass | quality 11/11 recorded on the turn |
 | tracker-persists | pass | activity completion survives a reload |
 | plan-and-coverage | pass | coverage tracked: 0 done, 1 in progress, 19 pending |
 
@@ -66,7 +66,7 @@ Owning phase(s): 3, 6
 | Check | Status | Detail |
 |---|---|---|
 | all-personas-teach | pass | all 6 personas produced a teaching turn |
-| persona-quality-parity | pass | all 6 personas scored 10/10 on the quality gate |
+| persona-quality-parity | pass | all 6 personas scored 11/10 on the quality gate |
 | persona-strategy-parity | pass | 6 personas produced the same sequence ["hint","hint","demonstrate"] (mock provider; real-model wording parity is Phase 8) |
 
 ## Scenario F: Writing lesson (PASS)
@@ -127,3 +127,16 @@ Owning phase(s): 7
 | resume-start | pass | a fresh plan resumes at activity 1 |
 | generated-exercises | pass | 1 exercise(s) generated from the worksheet text (numeric_steps) |
 | resume-advances | pass | 1 activity closed, resume point now 2 of 25 (the engine closes all 25 in the coverage unit test) |
+
+## Scenario K: Teaching adaptation (PASS)
+
+Owning phase(s): 9
+
+| Check | Status | Detail |
+|---|---|---|
+| states-approach | pass | first explanation used the direct approach |
+| verdict-failed | pass | reflection recorded the explanation as failed (1 tried) |
+| different-approach | pass | changed direct -> visual |
+| never-repeats | pass | third explanation used analogy; 2 approaches are now banned |
+| still-teaches | pass | the changed explanation chalked 2 op(s) |
+| ladder-intact | pass | hint, hint, then a representation change (Phase 3 policy) |

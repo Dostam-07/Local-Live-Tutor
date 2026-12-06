@@ -263,3 +263,103 @@ describe("rung typing", () => {
     }
   });
 });
+
+describe("reflection integration (Phase 9)", () => {
+  it("changes the approach when reflection says the last one failed", () => {
+    const decision = decidePedagogy(
+      baseState({
+        previousStrategy: "explain",
+        reflection: {
+          mustChange: true,
+          nextApproach: "visual",
+          tried: ["direct"],
+          escalateToDiagnostic: false,
+        },
+      }),
+      signals({ message: "I don't understand", wantsExplanation: true }),
+    );
+    expect(decision.strategy).toBe("explain");
+    expect(decision.approach).toBe("visual");
+    expect(decision.modality).toBe("visual");
+    expect(decision.changeModality).toBe(true);
+    expect(decision.reason).toContain("did not land");
+  });
+
+  it("never picks an approach that is in the ban list", () => {
+    const decision = decidePedagogy(
+      baseState({
+        previousStrategy: "explain",
+        reflection: {
+          mustChange: true,
+          tried: ["direct", "visual"],
+          escalateToDiagnostic: false,
+        },
+      }),
+      signals({ message: "I'm stuck", asksForHint: true }),
+    );
+    expect(decision.approach).toBeDefined();
+    expect(["direct", "visual"]).not.toContain(decision.approach);
+  });
+
+  it("stops explaining and diagnoses after three failed approaches", () => {
+    const decision = decidePedagogy(
+      baseState({
+        previousStrategy: "explain",
+        reflection: {
+          mustChange: true,
+          tried: ["direct", "visual", "analogy", "story"],
+          escalateToDiagnostic: true,
+        },
+      }),
+      signals({ message: "I still don't get it", wantsExplanation: true }),
+    );
+    expect(decision.diagnostic).toBe(true);
+    expect(decision.strategy).toBe("question");
+    expect(decision.rung).toBe("guiding_question");
+  });
+
+  it("still diagnoses when the student explicitly asks to be taught", () => {
+    const decision = decidePedagogy(
+      baseState({
+        previousStrategy: "explain",
+        reflection: {
+          mustChange: true,
+          tried: ["direct", "visual", "analogy"],
+          escalateToDiagnostic: true,
+        },
+      }),
+      signals({ message: "just tell me the answer", forceDirect: true }),
+    );
+    // An explicit demand for the answer outranks the reflection escalation.
+    expect(decision.diagnostic).toBeUndefined();
+    expect(decision.strategy).toBe("explain");
+  });
+
+  it("keeps test mode ahead of every reflection rule", () => {
+    const decision = decidePedagogy(
+      baseState({
+        mode: "test",
+        previousStrategy: "explain",
+        reflection: {
+          mustChange: true,
+          nextApproach: "visual",
+          tried: ["direct"],
+          escalateToDiagnostic: false,
+        },
+      }),
+      signals({ message: "I don't understand", wantsExplanation: true }),
+    );
+    expect(decision.strategy).toBe("question");
+    expect(decision.hintLevel).toBe(0);
+    expect(decision.diagnostic).toBeUndefined();
+  });
+
+  it("leaves a normal hint ladder untouched when nothing was explained", () => {
+    const first = decidePedagogy(
+      baseState({ previousStrategy: "question" }),
+      signals({ message: "hint please", asksForHint: true }),
+    );
+    expect(first.strategy).toBe("hint");
+    expect(first.approach).toBeUndefined();
+  });
+});

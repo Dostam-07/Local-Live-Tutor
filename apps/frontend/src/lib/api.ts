@@ -35,6 +35,7 @@ import type {
   QualityCheckDefinition,
   QualityReport,
   LessonPlanSnapshot,
+  LessonReflection,
   LearnerSnapshot,
   LessonDecision,
 } from "@local-live-tutor/shared";
@@ -281,7 +282,10 @@ export const api = {
     }>("GET", `/api/sessions/${sessionId}/activities`),
   /** The orchestrator plan: current task, next task and coverage. */
   getLesson: (sessionId: string) =>
-    request<{ lesson: LessonPlanSnapshot }>("GET", `/api/sessions/${sessionId}/lesson`),
+    request<{ lesson: LessonPlanSnapshot; reflection?: LessonReflection }>(
+      "GET",
+      `/api/sessions/${sessionId}/lesson`,
+    ),
   /** Phase 4: evidence-backed mastery, never XP. */
   getLearner: () =>
     request<{ profileId: string; learner: LearnerSnapshot }>("GET", "/api/learner"),

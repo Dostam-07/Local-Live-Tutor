@@ -12,6 +12,11 @@ Status legend:
 Evidence points at the file or test a reviewer can open. `docs/scenarios/latest.md`
 is the generated acceptance baseline; it is regenerated, never hand-edited.
 
+> **State of this file.** Sections 1 to 8 below were written in Phase 0 and are
+> kept as the historical baseline; several "X" rows have since shipped (see the
+> per-phase documents in `docs/PHASE*_*.md`). Section 9 onward is the live
+> checklist for the advanced brief and is updated with every phase.
+
 ---
 
 ## 1. Mission
@@ -270,3 +275,49 @@ Last verified baseline (after Phase 1): shared 131 tests, backend 211 tests,
 frontend 102 tests, all passing; scenario runner `fail 0`; placeholder guard
 clean; `vite build` succeeds. Phase 1 added 6 shared lesson tests, 21 orchestrator
 tests and 3 lesson-plan integration tests.
+
+---
+
+## 9. Advanced brief: reflection, adaptivity and autonomy
+
+Status legend for this section, per the brief: **Fully implemented**,
+**Partial**, **Awaiting external credentials**, **Blocked**, **Not implemented**.
+Every row names the evidence a reviewer can open, or says plainly that it is
+not built.
+
+| ID | Requirement (advanced brief) | Status | Evidence | Phase |
+|---|---|---|---|---|
+| A1 | Judge whether a delivered explanation actually worked | Fully implemented | `packages/shared/src/reflection.ts` (`reflectOnTurn`), verified by `packages/shared/tests/reflection.test.ts` | 9 |
+| A2 | Maintain current strategy, approaches attempted, response, difficulty, effectiveness, next action | Fully implemented (decisions + evidence only, no chain-of-thought) | `reflection_events` table, `db/repos/reflection.ts`; row has approach, strategy, rung, modality, landing, evidence codes, recommendation | 9 |
+| A3 | Never repeat the explanation that failed; change analogy, example or representation | Fully implemented | `decidePedagogy` refuses a banned approach (`reflection` input), and the gate's `no_repeat_explanation` check repairs a reworded copy | 9 |
+| A4 | Select an approach by subject and need (analogy, story, visual, step-by-step, real-world, guided discovery, direct) | Fully implemented (approach taxonomy + deterministic priority) | `EXPLANATION_APPROACHES`, `PRIORITY_BY_FAILURE`, `approachInstruction` | 9 |
+| A5 | Stop explaining and diagnose after repeated failure | Fully implemented | `escalateToDiagnostic` after three distinct approaches; decision becomes a diagnostic question | 9 |
+| A6 | Learner model: concepts, prerequisite graph, misconceptions, retention, confidence | Partial | concepts/state/evidence/misconceptions + delayed recall exist; the prerequisite GRAPH and confidence calibration do not | 12 |
+| A7 | Living interactive blackboard (object manipulation, dynamic feedback) | Partial | structured ops, student chalk/eraser and board snapshot in context exist; object-level manipulation (drag a vertex, change a value) does not | 13 |
+| A8 | What-if scenario engine (predict, simulate, compare) | Not implemented | only an `explore` mode that answers one tangent | 14 |
+| A9 | Autonomous experiment generation with validated simulation | Not implemented | no engine registry; deliberately out of scope until the deterministic runner exists | 14 |
+| A10 | Understanding verification levels (recognition to mastery) | Partial | reasoning rubric + teach-back + 8 exercise kinds; the six-level ladder and the anti-confirmation verifier are not built | 11 |
+| A11 | Temporary teaching styles separate from persona, rejectable by the learner | Partial | the six personas are separate from pedagogy (parity test); the six APPROACHES now exist per turn but are not yet a learner-selectable axis | 9 (approaches), 10 (selector) |
+| A12 | Explanation levels (ELI5 to advanced), inferred when needed | Not implemented | one fixed plain-language rule; no level directive | 10 |
+| A13 | Cross-subject connections | Not implemented | - | 17 |
+| A14 | Mistake museum with resurfacing | Partial | `misconceptions` with occurrences/status and a repeated-misconception rule; no per-mistake record, schedule or "already overcome" suppression | 16 |
+| A15 | Reverse teaching with 6-axis assessment | Partial | `teach_back` mode + reasoning rubric + teach-back evidence; no curious-student behaviour or written feedback card | 16 |
+| A16 | Autonomous lesson director over an expanded action space | Partial | the orchestrator owns the decision and the plan; the action space is 8 strategies, not the brief's 14 | 15 |
+| A17 | Learner control (interrupt, pause, skip, change mode, return) | Partial | interrupt, mode switch, help level, plan coverage and resume exist; pause/explore/return as first-class state does not | 15 |
+| A18 | Living lesson environments (map, cell, timeline) | Not implemented | figure data model only | 17 |
+| A19 | Curiosity trails | Partial | `explore` mode is bounded to one beat and returns to the task; no trail object or explored-vs-syllabus split | 15 |
+| A20 | Predictive learning from the prerequisite graph | Not implemented | no graph | 16 |
+| A21 | Layers stay independent; orchestrator coordinates; persona never changes pedagogy | Fully implemented | `decidePedagogy` has no persona input; `persona-parity.test.ts` + benchmark parity; reflection is persona-blind | - |
+| A22 | No arbitrary LLM code, validated actions, deterministic maths | Fully implemented | zod board ops, deterministic graders, composed decisions | - |
+| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to K, 648 tests, benchmark floor | ongoing |
+
+### Phase 9 verification (this phase's exit)
+
+| Claim | How it is proven |
+|---|---|
+| Reflection judges a move and stores evidence, not reasoning | `packages/shared/tests/reflection.test.ts` (19), `apps/backend/tests/unit/reflection-ledger.test.ts` |
+| The tutor changes approach instead of repeating | scenario K, `apps/backend/tests/integration/phase9-reflection.test.ts` |
+| A reworded repeat is caught | `no_repeat_explanation` in `packages/shared/tests/quality.test.ts` |
+| The Phase 3 ladder is unchanged | scenario K `ladder-intact`, existing pedagogy suites |
+| The workspace shows the verdict | `docs/images/phase9-reflection.png`, `GET /api/sessions/:id/lesson` returns `reflection` |
+

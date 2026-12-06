@@ -253,6 +253,32 @@ CREATE TABLE IF NOT EXISTS misconceptions (
 
 CREATE INDEX IF NOT EXISTS misconceptions_profile_idx
   ON misconceptions (profile_id, concept_id, status);
+
+CREATE TABLE IF NOT EXISTS reflection_events (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  profile_id TEXT,
+  concept_key TEXT,
+  task_id TEXT,
+  turn_index INTEGER NOT NULL DEFAULT 0,
+  approach TEXT NOT NULL,
+  strategy TEXT NOT NULL,
+  modality TEXT NOT NULL,
+  rung TEXT NOT NULL,
+  landed TEXT NOT NULL,
+  evidence TEXT NOT NULL DEFAULT '[]',
+  failure_likely TEXT,
+  repeat_blocked INTEGER NOT NULL DEFAULT 0,
+  recommended TEXT,
+  summary TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS reflection_events_session_idx
+  ON reflection_events (session_id, turn_index);
+
+CREATE INDEX IF NOT EXISTS reflection_events_concept_idx
+  ON reflection_events (profile_id, concept_key, created_at);
 `;
 
 export function createDb(databaseFile: string): Db {
@@ -295,6 +321,7 @@ function migrate(sqlite: Database.Database): void {
       ["rephrase_count", "INTEGER NOT NULL DEFAULT 0"],
       ["probe_count", "INTEGER NOT NULL DEFAULT 0"],
       ["modality", "TEXT NOT NULL DEFAULT 'verbal'"],
+      ["approach", "TEXT"],
     ],
     lesson_tasks: [["section", "TEXT"]],
     whiteboard_ops: [

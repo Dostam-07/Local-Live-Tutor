@@ -805,6 +805,89 @@ async function scenarioJ(): Promise<ScenarioResult> {
 }
 
 // ---------------------------------------------------------------------------
+// K. Teaching adaptation (Phase 9)
+// ---------------------------------------------------------------------------
+
+/**
+ * The learner rejects the explanation twice. The tutor must change the KIND of
+ * explanation, not reword the same one, and the API must report what it tried.
+ */
+async function scenarioK(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+  const id = await createSession({ subject: "science", title: "Adapting the explanation" });
+
+  const taught = await send(id, "Explain photosynthesis to me.");
+  const firstLesson = await json("GET", `/api/sessions/${id}/lesson`);
+  const firstApproach = firstLesson.body?.lesson?.state?.approach as string | undefined;
+  checks.push(
+    firstApproach
+      ? pass("states-approach", `first explanation used the ${firstApproach} approach`)
+      : gap("states-approach", "the lesson state did not record which approach was used"),
+  );
+
+  const confused = await send(id, "I'm sorry, I still don't understand that explanation.");
+  const secondLesson = await json("GET", `/api/sessions/${id}/lesson`);
+  const secondApproach = secondLesson.body?.lesson?.state?.approach as string | undefined;
+  const reflection = secondLesson.body?.reflection ?? {};
+  checks.push(
+    confused.status === 201 && reflection.landed === "failed"
+      ? pass("verdict-failed", `reflection recorded the explanation as failed (${(reflection.tried ?? []).length} tried)`)
+      : gap("verdict-failed", `reflection verdict ${reflection.landed ?? "missing"}`),
+  );
+  checks.push(
+    firstApproach && secondApproach && secondApproach !== firstApproach
+      ? pass("different-approach", `changed ${firstApproach} -> ${secondApproach}`)
+      : fail(
+          "different-approach",
+          `approach stayed ${firstApproach ?? "?"} -> ${secondApproach ?? "?"}`,
+        ),
+  );
+
+  const stillLost = await send(id, "I'm still confused about this.");
+  const thirdLesson = await json("GET", `/api/sessions/${id}/lesson`);
+  const thirdApproach = thirdLesson.body?.lesson?.state?.approach as string | undefined;
+  const thirdReflection = thirdLesson.body?.reflection ?? {};
+  checks.push(
+    (thirdReflection.tried ?? []).length >= 2 && thirdApproach !== secondApproach
+      ? pass(
+          "never-repeats",
+          `third explanation used ${thirdApproach}; ${(thirdReflection.tried ?? []).length} approaches are now banned`,
+        )
+      : fail(
+          "never-repeats",
+          `third approach ${thirdApproach ?? "?"}, banned ${(thirdReflection.tried ?? []).length}`,
+        ),
+  );
+  checks.push(
+    (stillLost.body?.whiteboardOps?.length ?? 0) > 0
+      ? pass("still-teaches", `the changed explanation chalked ${stillLost.body.whiteboardOps.length} op(s)`)
+      : gap("still-teaches", "the changed approach wrote nothing on the board"),
+  );
+
+  // The Phase 3 ladder must be untouched: hint requests still climb rungs.
+  const ladderId = await createSession({ subject: "science", title: "Ladder unchanged" });
+  await send(ladderId, "Teach me the water cycle.");
+  await send(ladderId, "hint please");
+  const afterFirstHint = await json("GET", `/api/sessions/${ladderId}/lesson`);
+  await send(ladderId, "hint again please");
+  const afterSecondHint = await json("GET", `/api/sessions/${ladderId}/lesson`);
+  await send(ladderId, "hint, I still don't understand");
+  const afterThirdHint = await json("GET", `/api/sessions/${ladderId}/lesson`);
+  checks.push(
+    afterFirstHint.body?.lesson?.state?.strategy === "hint" &&
+      afterSecondHint.body?.lesson?.state?.strategy === "hint" &&
+      afterThirdHint.body?.lesson?.state?.strategy === "demonstrate"
+      ? pass("ladder-intact", "hint, hint, then a representation change (Phase 3 policy)")
+      : gap(
+          "ladder-intact",
+          `strategies: ${afterFirstHint.body?.lesson?.state?.strategy} / ${afterSecondHint.body?.lesson?.state?.strategy} / ${afterThirdHint.body?.lesson?.state?.strategy}`,
+        ),
+  );
+
+  return { id: "K", title: "Teaching adaptation", phase: "9", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -819,6 +902,7 @@ const scenarios = [
   scenarioH,
   scenarioI,
   scenarioJ,
+  scenarioK,
 ];
 const args = process.argv.slice(2);
 const strict = args.includes("--strict");

@@ -23,8 +23,8 @@ import {
   type LessonTaskSource,
   type LessonTaskStatus,
   type PedagogyModality,
+  type ExplanationApproach,
 } from "@local-live-tutor/shared";
-
 import type { Db } from "../client.js";
 import { lessonState as stateTable, lessonTasks as tasksTable } from "../schema.js";
 
@@ -58,6 +58,7 @@ function toState(row: StateRow): LessonState {
     rephraseCount: row.rephraseCount,
     probeCount: row.probeCount,
     modality: row.modality as PedagogyModality,
+    approach: (row.approach as ExplanationApproach | null) ?? undefined,
     updatedAt: row.updatedAt,
   };
 }
@@ -119,6 +120,7 @@ export class LessonRepo {
       rephraseCount: state.rephraseCount ?? 0,
       probeCount: state.probeCount ?? 0,
       modality: state.modality ?? "verbal",
+      approach: state.approach ?? null,
       updatedAt: state.updatedAt,
     };
     this.db
