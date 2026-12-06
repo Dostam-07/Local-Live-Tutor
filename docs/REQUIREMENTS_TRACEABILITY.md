@@ -294,8 +294,8 @@ not built.
 | A5 | Stop explaining and diagnose after repeated failure | Fully implemented | `escalateToDiagnostic` after three distinct approaches; decision becomes a diagnostic question | 9 |
 | A6 | Learner model: concepts, prerequisite graph, misconceptions, retention, confidence | Fully implemented | Phase 4 evidence ledger plus `knowledgeGraph.ts`: seeded prerequisite graph, evidence-only root-cause diagnosis, retention decay and confidence calibration; the learner can view and delete it all | 12 |
 | A7 | Living interactive blackboard (object manipulation, dynamic feedback) | Fully implemented for declared controls | `interactive.ts` + `create_interactive`/`interact` ops: five object kinds, server-side recompute, refusals with reasons, student change in the tutor's next context. Manipulation is by declared controls (sliders, a switch), not free-form dragging; see `docs/PHASE13_INTERACTIVE_BOARD.md` section 7 | 13 |
-| A8 | What-if scenario engine (predict, simulate, compare) | Not implemented | only an `explore` mode that answers one tangent | 14 |
-| A9 | Autonomous experiment generation with validated simulation | Not implemented | no engine registry; deliberately out of scope until the deterministic runner exists | 14 |
+| A8 | What-if scenario engine (predict, simulate, compare) | Fully implemented (six registered simulators) | `simulation.ts`: predict → judge → run → compare; `POST /api/what-if/*`; `/what-if` page; a session run chalks the curve. The registry is closed by design, see `docs/PHASE14_WHAT_IF.md` section 7 | 14 |
+| A9 | Autonomous experiment generation with validated simulation | Partial | the validated runner exists (`simulation.ts`, six pure simulators, refused invalid params) and a run can be chalked into a lesson; nothing proposes an experiment on its own, and the student picks the simulation and its numbers | 14 |
 | A10 | Understanding verification levels (recognition to mastery) | Fully implemented | `verification.ts`: six levels, a verifier per level, claim detection, deterministic judging into the Phase 4 evidence ledger; mastery stays a cross-session rule | 11 |
 | A11 | Temporary teaching styles separate from persona, rejectable by the learner | Fully implemented | six styles as approach preferences (`teachingStyle.ts`), learner-selectable per lesson, suggested only after two failures and disabled on refusal; parity proven across all seven settings | 10 |
 | A12 | Explanation levels (ELI5 to advanced), inferred when needed | Fully implemented | `levels.ts`: five depths plus three modifiers, a fact-invariance rule in every directive, and a deterministic step-down that never overrides a learner choice | 10 |
@@ -309,7 +309,19 @@ not built.
 | A20 | Predictive learning from the prerequisite graph | Not implemented | no graph | 16 |
 | A21 | Layers stay independent; orchestrator coordinates; persona never changes pedagogy | Fully implemented | `decidePedagogy` has no persona input; `persona-parity.test.ts` + benchmark parity; reflection is persona-blind | - |
 | A22 | No arbitrary LLM code, validated actions, deterministic maths | Fully implemented | zod board ops, deterministic graders, composed decisions | - |
-| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to O, 737 tests, benchmark floor | ongoing |
+| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to P, 757 tests, benchmark floor | ongoing |
+
+### Phase 14 verification (this phase's exit)
+
+| Claim | How it is proven |
+|---|---|
+| Six simulators with controls, defaults and a prediction each | `packages/shared/tests/simulation.test.ts` (13) |
+| Every run is deterministic and every rule is real arithmetic | same file: cooling never crosses room temperature, range quadruples with double speed, period ratio is root two, salt is conserved, a longer lever needs less force |
+| A prediction is judged from the arithmetic, before the curve | same file plus `phase14-whatif.test.ts` |
+| Impossible parameters are refused with the control's name | shared tests, `phase14-whatif.test.ts`, scenario P |
+| A session run chalks its curve and hands the tutor a "not from you" line | `phase14-whatif.test.ts`, scenario P |
+| A learner can operate it | `docs/images/phase14-what-if.png` |
+| Limit recorded: closed registry, no autonomous experiment generation | `docs/PHASE14_WHAT_IF.md` section 7; A9 stays partial |
 
 ### Phase 13 verification (this phase's exit)
 

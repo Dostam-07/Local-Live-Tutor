@@ -42,6 +42,10 @@ import type {
   LearnerSnapshot,
   LessonDecision,
   InteractiveSpec,
+  SimulationCatalog,
+  SimulationParams,
+  SimulationRun,
+  ComparisonRow,
 } from "@local-live-tutor/shared";
 
 /** Weekly per-student learning summary (roadmap: parent view). */
@@ -107,6 +111,17 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
     );
   }
   return data as T;
+}
+
+export interface WhatIfRunResponse {
+  simulationId: string;
+  title: string;
+  params: SimulationParams;
+  run: SimulationRun;
+  variant: { params: SimulationParams; run: SimulationRun } | null;
+  comparison: ComparisonRow[];
+  contextLine?: string;
+  revision?: number;
 }
 
 export const api = {
@@ -347,6 +362,35 @@ export const api = {
       "DELETE",
       "/api/learner/history?confirm=true",
     ),
+  /** Phase 14: the simulation catalog, its predictions and its runs. */
+  getWhatIfCatalog: () => request<{ simulations: SimulationCatalog }>("GET", "/api/what-if"),
+  predictWhatIf: (body: {
+    simulationId: string;
+    params?: SimulationParams;
+    choice: string;
+  }) =>
+    request<{
+      simulationId: string;
+      correct: boolean;
+      expected: string;
+      because: string;
+      prompt: string;
+    }>("POST", "/api/what-if/predict", body),
+  runWhatIf: (body: {
+    simulationId: string;
+    params?: SimulationParams;
+    compareParams?: SimulationParams;
+  }) =>
+    request<WhatIfRunResponse>("POST", "/api/what-if/run", body),
+  runWhatIfInSession: (
+    sessionId: string,
+    body: {
+      simulationId: string;
+      params?: SimulationParams;
+      compareParams?: SimulationParams;
+    },
+  ) => request<WhatIfRunResponse>("POST", `/api/sessions/${sessionId}/what-if`, body),
+
   /** Phase 13: change one control on an interactive board object. */
   interactWithBoard: (
     sessionId: string,

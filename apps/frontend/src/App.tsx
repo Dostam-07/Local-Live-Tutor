@@ -89,6 +89,7 @@ export default function App() {
     { to: "/transcript", label: "Transcript", Icon: MessageSquareIcon },
     { to: "/history", label: "Session History", Icon: ClockIcon },
     { to: "/progress", label: "Progress", Icon: TrendingUpIcon },
+    { to: "/what-if", label: "What if?", Icon: SparklesIcon },
     { to: "/preferences", label: "Tutor Preferences", Icon: SparklesIcon },
     { to: "/settings", label: "Settings", Icon: SettingsIcon },
     { to: "/parent", label: "Parent View", Icon: UsersIcon },

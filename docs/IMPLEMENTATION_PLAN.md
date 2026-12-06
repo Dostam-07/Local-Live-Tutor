@@ -475,6 +475,28 @@ conflict model, and is not built.
 
 ---
 
+## Phase 14: What-if simulation (shipped)
+
+**Goal.** Make the student commit to a prediction, then show them the curve the
+code produced.
+
+- `simulation.ts`: six registered pure simulators (`cooling`, `projectile`,
+  `pendulum`, `population`, `dilution`, `lever`) with declared controls, refused
+  invalid parameters, a prediction whose correct option is derived from the
+  arithmetic, and a comparison of two runs.
+- Routes `GET /api/what-if`, `POST /api/what-if/predict`,
+  `POST /api/what-if/run`, and `POST /api/sessions/:id/what-if`, which also
+  chalks the curve as a `create_graph` op.
+- `/what-if` page: predict → check → run → chart, readings, summary, and a Now
+  versus Doubled table.
+- Proof: scenario P, 13 shared tests, 7 HTTP tests.
+
+**Deliberate limits.** The registry is closed (no runtime simulation authoring),
+a prediction is not mastery evidence, and nothing generates an experiment on its
+own, so brief item A9 stays partial.
+
+---
+
 ## Non-goals until Phase 8
 
 3D models, virtual labs, maps, timelines and story lessons are deliberately

@@ -25,4 +25,5 @@ export * from "./verification.js";
 export * from "./learner.js";
 export * from "./knowledgeGraph.js";
 export * from "./interactive.js";
+export * from "./simulation.js";
 export * from "./figures.js";

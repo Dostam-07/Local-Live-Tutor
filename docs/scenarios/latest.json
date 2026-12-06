@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T10:05:04.823Z",
+  "generatedAt": "2026-12-06T10:32:34.344Z",
   "strict": false,
   "results": [
     {
@@ -523,6 +523,49 @@
           "id": "tutor-reads-new-values",
           "status": "pass",
           "detail": "the tutor explains the recomputed value, crediting the rule"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "P",
+      "title": "What-if simulation",
+      "phase": "14",
+      "checks": [
+        {
+          "id": "simulators-registered",
+          "status": "pass",
+          "detail": "6 registered simulators"
+        },
+        {
+          "id": "prediction-tested",
+          "status": "pass",
+          "detail": "a wrong prediction is corrected with the rule, not a stored key"
+        },
+        {
+          "id": "prediction-confirmed",
+          "status": "pass",
+          "detail": "the correct prediction is confirmed"
+        },
+        {
+          "id": "run-and-compare",
+          "status": "pass",
+          "detail": "period 2.01 s now versus 2.84 s at double the length"
+        },
+        {
+          "id": "chalked-on-board",
+          "status": "pass",
+          "detail": "the run's curve is on the board for the next tutor turn"
+        },
+        {
+          "id": "numbers-not-invented",
+          "status": "pass",
+          "detail": "the tutor is told the numbers come from the simulation"
+        },
+        {
+          "id": "refuses-impossible-parameter",
+          "status": "pass",
+          "detail": "5000 C is refused and the control is named"
         }
       ],
       "status": "pass"

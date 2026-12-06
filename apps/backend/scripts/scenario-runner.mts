@@ -1272,6 +1272,92 @@ async function scenarioO(): Promise<ScenarioResult> {
 }
 
 // ---------------------------------------------------------------------------
+// P - What-if simulation (Phase 14)
+// ---------------------------------------------------------------------------
+async function scenarioP(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+
+  const catalog = await json("GET", "/api/what-if");
+  const simulations = (catalog.body?.simulations ?? []) as Array<{ id: string }>;
+  checks.push(
+    catalog.status === 200 && simulations.length === 6
+      ? pass("simulators-registered", `${simulations.length} registered simulators`)
+      : fail("simulators-registered", `status ${catalog.status}, ${simulations.length} simulators`),
+  );
+
+  // A wrong prediction is judged from the arithmetic and explained.
+  const wrong = await json("POST", "/api/what-if/predict", {
+    simulationId: "pendulum",
+    choice: "double",
+  });
+  checks.push(
+    wrong.body?.correct === false && String(wrong.body?.because ?? "").includes("square root")
+      ? pass("prediction-tested", "a wrong prediction is corrected with the rule, not a stored key")
+      : fail("prediction-tested", `reply ${JSON.stringify(wrong.body).slice(0, 90)}`),
+  );
+
+  const right = await json("POST", "/api/what-if/predict", {
+    simulationId: "pendulum",
+    choice: "root2",
+  });
+  checks.push(
+    right.body?.correct === true
+      ? pass("prediction-confirmed", "the correct prediction is confirmed")
+      : fail("prediction-confirmed", `status ${right.status}`),
+  );
+
+  // The run comes from the simulator, and comparing doubles the control.
+  const run = await json("POST", "/api/what-if/run", {
+    simulationId: "pendulum",
+    params: { length: 1 },
+    compareParams: { length: 2 },
+  });
+  const readings = (run.body?.run?.readings ?? []) as Array<{ label: string; value: string }>;
+  const period = readings.find((entry) => entry.label === "Period here")?.value ?? "";
+  const comparison = (run.body?.comparison ?? []) as Array<{ baseline: string; variant: string }>;
+  checks.push(
+    run.status === 200 && period.includes("2.0") && comparison.some((row) => row.baseline !== row.variant)
+      ? pass("run-and-compare", `period ${period} now versus ${comparison[0]?.variant ?? "?"} at double the length`)
+      : fail("run-and-compare", `status ${run.status}`),
+  );
+
+  // Running inside a lesson chalks the curve for the tutor to discuss.
+  const id = await createSession({ subject: "science", title: "Cooling curves" });
+  const placed = await json("POST", `/api/sessions/${id}/what-if`, {
+    simulationId: "cooling",
+    params: { startTemp: 90, roomTemp: 20, k: 0.1 },
+  });
+  const board = await json("GET", `/api/sessions/${id}/whiteboard`);
+  const graph = (board.body?.snapshot?.objects ?? []).find(
+    (object: { type: string }) => object.type === "create_graph",
+  );
+  checks.push(
+    placed.status === 200 && graph
+      ? pass("chalked-on-board", "the run's curve is on the board for the next tutor turn")
+      : fail("chalked-on-board", `status ${placed.status}, graph ${graph ? "present" : "missing"}`),
+  );
+  const contextLine = String(placed.body?.contextLine ?? "");
+  checks.push(
+    contextLine.includes("not from you")
+      ? pass("numbers-not-invented", "the tutor is told the numbers come from the simulation")
+      : fail("numbers-not-invented", contextLine.slice(0, 80)),
+  );
+
+  // Impossible parameters are refused with the control's name.
+  const refused = await json("POST", "/api/what-if/run", {
+    simulationId: "cooling",
+    params: { startTemp: 5000 },
+  });
+  checks.push(
+    refused.status === 400 && JSON.stringify(refused.body).includes("Start temperature")
+      ? pass("refuses-impossible-parameter", "5000 C is refused and the control is named")
+      : fail("refuses-impossible-parameter", `status ${refused.status}`),
+  );
+
+  return { id: "P", title: "What-if simulation", phase: "14", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -1291,6 +1377,7 @@ const scenarios = [
   scenarioM,
   scenarioN,
   scenarioO,
+  scenarioP,
 ];
 const args = process.argv.slice(2);
 const strict = args.includes("--strict");

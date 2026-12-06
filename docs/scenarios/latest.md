@@ -1,8 +1,8 @@
 # Acceptance scenario baseline (Phase 0)
 
-Generated: 2026-12-06T10:05:04.820Z
+Generated: 2026-12-06T10:32:34.341Z
 
-Scenarios: **15** | pass **15** | gap **0** | fail **0**
+Scenarios: **16** | pass **16** | gap **0** | fail **0**
 
 A `gap` is a capability the master brief requires that the baseline does not have yet.
 It is not a pass. It names the phase that owns the work.
@@ -192,3 +192,17 @@ Owning phase(s): 13
 | append-only-log | pass | the change is a new student op; the original object is untouched |
 | refuses-impossible-value | pass | 5000 kg is refused and the object keeps its value |
 | tutor-reads-new-values | pass | the tutor explains the recomputed value, crediting the rule |
+
+## Scenario P: What-if simulation (PASS)
+
+Owning phase(s): 14
+
+| Check | Status | Detail |
+|---|---|---|
+| simulators-registered | pass | 6 registered simulators |
+| prediction-tested | pass | a wrong prediction is corrected with the rule, not a stored key |
+| prediction-confirmed | pass | the correct prediction is confirmed |
+| run-and-compare | pass | period 2.01 s now versus 2.84 s at double the length |
+| chalked-on-board | pass | the run's curve is on the board for the next tutor turn |
+| numbers-not-invented | pass | the tutor is told the numbers come from the simulation |
+| refuses-impossible-parameter | pass | 5000 C is refused and the control is named |

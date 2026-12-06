@@ -101,6 +101,7 @@ export async function registerRoutes(
   const { registerEvalRoutes } = await import("./eval.js");
   const { registerCoachingRoutes } = await import("./coaching.js");
   const { registerLearnerRoutes } = await import("./learner.js");
+  const { registerWhatIfRoutes } = await import("./whatIf.js");
 
   await registerSessionRoutes(app, deps);
   await registerProblemRoutes(app, deps);
@@ -118,4 +119,5 @@ export async function registerRoutes(
   await registerEvalRoutes(app, deps);
   await registerCoachingRoutes(app, deps);
   await registerLearnerRoutes(app, deps);
+  await registerWhatIfRoutes(app, deps);
 }

@@ -13,6 +13,7 @@ import ParentPage from "./features/parent/ParentPage";
 import MyLearningPage from "./features/learning/MyLearningPage";
 import TranscriptPage from "./features/transcript/TranscriptPage";
 import ProgressPage from "./features/progress/ProgressPage";
+import WhatIfPage from "./features/whatif/WhatIfPage";
 import SubjectsPage from "./features/subjects/SubjectsPage";
 import LearningLibraryPage from "./features/library/LearningLibraryPage";
 import DocumentsPage from "./features/documents/DocumentsPage";
@@ -30,6 +31,7 @@ const router = createBrowserRouter([
       { path: "transcript", element: <TranscriptPage /> },
       { path: "sessions/:sessionId/transcript", element: <TranscriptPage /> },
       { path: "progress", element: <ProgressPage /> },
+      { path: "what-if", element: <WhatIfPage /> },
       { path: "subjects", element: <SubjectsPage /> },
       { path: "library", element: <LearningLibraryPage /> },
       { path: "documents", element: <DocumentsPage /> },
