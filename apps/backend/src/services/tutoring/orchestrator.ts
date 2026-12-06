@@ -19,6 +19,7 @@ import {
   initialControl,
   pauseLesson,
   renderControlBriefing,
+  renderMuseumBriefing,
   resumeLesson,
   rungCeiling,
   rungIndex,
@@ -32,6 +33,8 @@ import {
   type AssistanceRung,
   type ExplanationApproach,
   type LessonControlState,
+  type MuseumRecord,
+  type TeachBackAssessment,
   type PedagogyModality,
   type ReflectionVerdict,
   type UnderstandingLevel,
@@ -225,6 +228,8 @@ export interface PrepareTurnResult {
   verification?: VerificationTask;
   /** Phase 15: pause, detour and return, plus the curiosity trail. */
   control?: LessonControlState;
+  /** Phase 16: a wrong rule being raised again, and the question that raises it. */
+  museum?: MuseumRecord;
 }
 
 export interface TurnOutcome {
@@ -528,12 +533,26 @@ export class LessonOrchestrator {
       updatedAt: new Date().toISOString(),
     });
 
+    // ---- Phase 16: a wrong rule that is due gets raised again ----
+    // Only evidence schedules this (the misconception ledger), and only a
+    // correct reasoned answer retires it. A paused or detouring lesson is not
+    // the moment for it.
+    const profileId = session.profileId ?? "local";
+    const conceptName =
+      before.current?.concept ?? before.current?.title ?? state.currentConcept ?? undefined;
+    const museum =
+      this.learner && conceptName && controlAction(control) === "teach" && !decision.verification
+        ? this.learner.dueMuseum(profileId, conceptName)
+        : undefined;
+    if (museum) this.learner?.resurfaceMuseum(museum.id);
+
     const snapshot = this.repo.snapshot(session.id);
     const reflectionBrief = renderReflectionBrief(reflection);
     const briefing = [
       renderLessonBriefing(snapshot, decision),
       reflectionBrief,
       renderControlBriefing(control),
+      renderMuseumBriefing(museum),
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -550,7 +569,21 @@ export class LessonOrchestrator {
       triedBefore,
       verification: decision.verification,
       control,
+      museum,
     };
+  }
+
+  /**
+   * Phase 16: keep the last six-axis assessment of the student's own
+   * explanation on the lesson, so a reload still shows what was said about it.
+   */
+  recordTeachBack(sessionId: string, assessment: TeachBackAssessment): void {
+    const state = this.repo.snapshot(sessionId).state;
+    this.repo.saveState({
+      ...state,
+      teachBack: assessment,
+      updatedAt: new Date().toISOString(),
+    });
   }
 
   /**

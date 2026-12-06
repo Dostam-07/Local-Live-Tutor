@@ -288,6 +288,8 @@ export async function registerStudyRoutes(
         sinceTurn: 0,
         trail: [],
       },
+      // Phase 16: the last six-axis assessment of the student's explanation.
+      teachBack: lesson.state.teachBack,
       reflection,
       // Phase 12: when the tutor is working on an earlier concept first, say so.
       prerequisite: lesson.state.prerequisiteFocus

@@ -14,6 +14,13 @@ import { and, desc, eq } from "drizzle-orm";
 import {
   buildLearnerBrief,
   computeMastery,
+  isDue as museumDue,
+  markOvercome as retireMistake,
+  nextDueAt as museumNextDue,
+  predictNextConcepts,
+  type Forecast,
+  type MuseumRecord,
+  type OvercomeResult,
   conceptIdFor,
   evidenceWeight,
   type Concept,
@@ -281,6 +288,136 @@ export class LearnerRepo {
     return toState(row as StateRow);
   }
 
+  // -------------------------------------------------------------------------
+  // Phase 16: the mistake museum
+  // -------------------------------------------------------------------------
+
+  /** Every recorded wrong rule, with the concept name, for the museum view. */
+  museum(profileId: string): MuseumRecord[] {
+    const rows = this.db
+      .select({
+        mistake: misconceptionTable,
+        concept: conceptsTable.name,
+      })
+      .from(misconceptionTable)
+      .innerJoin(conceptsTable, eq(conceptsTable.id, misconceptionTable.conceptId))
+      .where(eq(misconceptionTable.profileId, profileId))
+      .orderBy(desc(misconceptionTable.lastSeenAt))
+      .all();
+    return rows.map(({ mistake, concept }) => ({
+      id: mistake.id,
+      profileId: mistake.profileId,
+      conceptKey: concept,
+      rule: mistake.rule,
+      status: mistake.status === "active" ? "active" : "overcome",
+      occurrences: mistake.occurrences,
+      firstSeenAt: mistake.firstSeenAt,
+      lastSeenAt: mistake.lastSeenAt,
+      nextDueAt: mistake.nextDueAt ?? undefined,
+      resurfacedCount: mistake.resurfacedCount ?? 0,
+      overcomeAt: mistake.overcomeAt ?? undefined,
+      overcomeEvidence: mistake.overcomeEvidence ?? undefined,
+    }));
+  }
+
+  /** The rule asking to be raised again, optionally for one concept. */
+  dueMuseum(profileId: string, conceptName?: string): MuseumRecord | undefined {
+    const records = this.museum(profileId);
+    const scoped = conceptName
+      ? records.filter(
+          (record) =>
+            record.conceptKey.toLowerCase().trim() === conceptName.toLowerCase().trim(),
+        )
+      : records;
+    return scoped.filter((record) => museumDue(record))[0];
+  }
+
+  /** Record that the rule was raised again, and schedule the next check. */
+  resurfaceMuseum(id: string, at = new Date().toISOString()): MuseumRecord | undefined {
+    const row = this.db
+      .select()
+      .from(misconceptionTable)
+      .where(eq(misconceptionTable.id, id))
+      .get();
+    if (!row) return undefined;
+    const count = (row.resurfacedCount ?? 0) + 1;
+    this.db
+      .update(misconceptionTable)
+      .set({
+        resurfacedCount: count,
+        lastSeenAt: at,
+        nextDueAt: museumNextDue(at, count),
+      })
+      .where(eq(misconceptionTable.id, id))
+      .run();
+    return {
+      id: row.id,
+      profileId: row.profileId,
+      conceptKey: row.conceptId,
+      rule: row.rule,
+      status: "active",
+      occurrences: row.occurrences,
+      firstSeenAt: row.firstSeenAt,
+      lastSeenAt: at,
+      nextDueAt: museumNextDue(at, count),
+      resurfacedCount: count,
+    };
+  }
+
+  /**
+   * Retire a wrong rule against evidence. This goes through the shared
+   * `markOvercome`, which refuses a wrong or bare answer, so the museum cannot
+   * be emptied by clicking a button.
+   */
+  overcomeMuseum(
+    id: string,
+    evidence: { answer: string; correct: boolean },
+  ): OvercomeResult {
+    const rows = this.db
+      .select({
+        mistake: misconceptionTable,
+        concept: conceptsTable.name,
+      })
+      .from(misconceptionTable)
+      .innerJoin(conceptsTable, eq(conceptsTable.id, misconceptionTable.conceptId))
+      .where(eq(misconceptionTable.id, id))
+      .all();
+    const found = rows[0];
+    if (!found) return { ok: false, problem: "No such mistake." };
+    const current: MuseumRecord = {
+      id: found.mistake.id,
+      profileId: found.mistake.profileId,
+      conceptKey: found.concept,
+      rule: found.mistake.rule,
+      status: found.mistake.status === "active" ? "active" : "overcome",
+      occurrences: found.mistake.occurrences,
+      firstSeenAt: found.mistake.firstSeenAt,
+      lastSeenAt: found.mistake.lastSeenAt,
+      nextDueAt: found.mistake.nextDueAt ?? undefined,
+      resurfacedCount: found.mistake.resurfacedCount ?? 0,
+      overcomeAt: found.mistake.overcomeAt ?? undefined,
+      overcomeEvidence: found.mistake.overcomeEvidence ?? undefined,
+    };
+    const outcome = retireMistake(current, evidence);
+    if (!outcome.ok) return outcome;
+    this.db
+      .update(misconceptionTable)
+      .set({
+        status: "corrected",
+        overcomeAt: outcome.record.overcomeAt,
+        overcomeEvidence: outcome.record.overcomeEvidence,
+        nextDueAt: null,
+      })
+      .where(eq(misconceptionTable.id, id))
+      .run();
+    return outcome;
+  }
+
+  /** Phase 16: what this learner is ready for, from their own evidence. */
+  forecast(profileId: string, limit = 8): Forecast {
+    return predictNextConcepts({ views: this.views(profileId), limit });
+  }
+
   /** Insert or bump a misconception; returns the stored record. */
   recordMisconception(
     profileId: string,
@@ -314,6 +451,7 @@ export class LearnerRepo {
           status: "active",
           source: input.source,
           evidence: input.detail ?? existing.evidence ?? null,
+          nextDueAt: museumNextDue(now, existing.resurfacedCount ?? 0),
         })
         .where(eq(misconceptionTable.id, existing.id))
         .run();

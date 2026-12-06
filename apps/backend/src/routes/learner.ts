@@ -8,6 +8,7 @@
 import type { FastifyInstance } from "fastify";
 
 import {
+  museumSummary,
   confidenceCalibration,
   diagnoseRootCause,
   prerequisitesOf,
@@ -26,6 +27,48 @@ export async function registerLearnerRoutes(app: FastifyInstance, deps: AppDeps)
     const profileId =
       query.profileId ?? session?.profileId ?? deps.profiles.getCurrent() ?? "local";
     return { profileId, learner: deps.learner.snapshot(profileId) };
+  });
+
+  /**
+   * Phase 16: the mistake museum. Retired rules are kept, not deleted: the
+   * record is the evidence that the mistake existed and what retired it.
+   */
+  app.get("/api/learner/museum", async (request) => {
+    const query = request.query as { profileId?: string };
+    const profileId = query.profileId ?? deps.profiles.getCurrent() ?? "local";
+    const records = deps.learner.museum(profileId);
+    return {
+      profileId,
+      records,
+      summary: museumSummary(records),
+    };
+  });
+
+  /**
+   * Phase 16: retire a wrong rule. The answer has to be correct AND show
+   * reasoning; the shared guard refuses anything else, so this cannot become a
+   * "clear the museum" button.
+   */
+  app.post("/api/learner/museum/:id/overcome", async (request) => {
+    const { id } = request.params as { id: string };
+    const body = (request.body ?? {}) as { answer?: unknown; correct?: unknown };
+    if (typeof body.answer !== "string" || body.answer.trim().length === 0) {
+      throw Errors.validation({ answer: "an answer is required" });
+    }
+    const outcome = deps.learner.overcomeMuseum(id, {
+      answer: body.answer,
+      correct: body.correct === true,
+    });
+    if (!outcome.ok) throw Errors.validation({ answer: outcome.problem });
+    return { record: outcome.record };
+  });
+
+  /** Phase 16: what this learner is ready for next, from their own evidence. */
+  app.get("/api/learner/forecast", async (request) => {
+    const query = request.query as { profileId?: string; limit?: string };
+    const profileId = query.profileId ?? deps.profiles.getCurrent() ?? "local";
+    const limit = Math.max(1, Math.min(20, Number(query.limit ?? 8) || 8));
+    return { profileId, forecast: deps.learner.forecast(profileId, limit) };
   });
 
   app.get("/api/sessions/:id/learner", async (request) => {

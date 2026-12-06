@@ -24,6 +24,8 @@ import {
   analyzeWriting,
   WRITING_COACH_PROMPT,
   assessReasoning,
+  assessTeachBack,
+  type TeachBackAssessment,
   classifyAnswerSupport,
   effectiveExplanationLevel,
   interactionContextLine,
@@ -258,6 +260,8 @@ export type TutorTurnResult = {
   studentMessage: Message;
   tutorMessage: Message;
   whiteboardOps: WhiteboardOperation[];
+  /** Phase 16: the six-axis assessment of the student's own explanation. */
+  teachBack?: TeachBackAssessment;
   provider: string;
   model: string;
   fellBackToText: boolean;
@@ -1173,6 +1177,23 @@ export class TutoringService {
       question: pendingQuiz?.question ?? openTask?.prompt,
     });
 
+    // Phase 16: reverse teaching. When the student explains the idea in their
+    // own words, score the six axes and keep the assessment on the lesson. The
+    // accuracy axis is only claimed when the answer was actually graded.
+    const teachBack =
+      session.mode === "teach_back" &&
+      parsedInput.content.trim().split(/\s+/).filter(Boolean).length >= 12
+        ? (() => {
+            const assessment = assessTeachBack({
+              explanation: parsedInput.content,
+              concept: openTask?.concept ?? openTask?.title ?? session.title,
+              answerCorrect: structured.quiz_grading?.correct,
+            });
+            this.deps.lesson.recordTeachBack(sessionId, assessment);
+            return assessment;
+          })()
+        : undefined;
+
     // Phase 1: apply this turn's outcome to the lesson plan. A correct graded
     // answer closes the current TASK (mastery evidence is recorded above).
     let lessonSnapshot = this.deps.lesson.completeTurn(sessionId, {
@@ -1493,6 +1514,7 @@ export class TutoringService {
       studentMessage,
       tutorMessage,
       whiteboardOps: ops,
+      teachBack,
       provider: provider.id,
       model: provider.model,
       fellBackToText,

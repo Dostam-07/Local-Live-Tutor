@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type {
+  Forecast,
+  MuseumRecord,
   LearnerSnapshot,
   MasteryLevel,
   Session,
@@ -50,6 +52,12 @@ export default function ProgressPage() {
   const [error, setError] = useState<string | null>(null);
   /** Phase 12: prerequisites, retention and confidence, from the learner graph. */
   const [graph, setGraph] = useState<Awaited<ReturnType<typeof api.getLearnerGraph>> | null>(null);
+  /** Phase 16: the mistake museum and the readiness forecast. */
+  const [museum, setMuseum] = useState<{
+    records: MuseumRecord[];
+    summary: { active: number; due: number; overcome: number; needsResurfacing: boolean };
+  } | null>(null);
+  const [forecast, setForecast] = useState<Forecast | null>(null);
   const [confirmForget, setConfirmForget] = useState(false);
   const [forgetting, setForgetting] = useState(false);
 
@@ -57,12 +65,16 @@ export default function ProgressPage() {
     setLoading(true);
     setError(null);
     try {
-      const [s, sess, model, knowledge] = await Promise.all([
+      const [s, sess, model, knowledge, mistakes, readiness] = await Promise.all([
         api.getStats().catch(() => null),
         api.listSessions().catch(() => []),
         api.getLearner().catch(() => null),
         api.getLearnerGraph().catch(() => null),
+        api.getMuseum().catch(() => null),
+        api.getForecast().catch(() => null),
       ]);
+      if (mistakes) setMuseum({ records: mistakes.records, summary: mistakes.summary });
+      if (readiness) setForecast(readiness.forecast);
       if (s) setStats(s);
       setSessions(sess);
       if (model) setLearner(model.learner);
@@ -259,6 +271,86 @@ export default function ProgressPage() {
                     </li>
                   );
                 })}
+              </ul>
+            </div>
+          ) : null}
+
+          {/* Phase 16: the mistake museum */}
+          {museum && museum.records.length > 0 ? (
+            <div className="rounded-xl border border-white/10 bg-white/5 p-5">
+              <h3 className="flex items-center gap-2 font-serif text-base font-semibold text-[#f4f7f2]">
+                Mistake museum
+              </h3>
+              <p className="mt-1 text-xs text-[#a8a29a]">
+                {museum.summary.active} open
+                {museum.summary.due > 0 ? `, ${museum.summary.due} due to be tested again` : ""}
+                {museum.summary.overcome > 0 ? `, ${museum.summary.overcome} retired` : ""}.
+                A mistake is only retired by a correct answer that shows the reasoning.
+              </p>
+              <ul className="mt-3 space-y-2">
+                {museum.records
+                  .filter((record) => record.status === "active")
+                  .slice(0, 6)
+                  .map((record) => (
+                    <li
+                      key={record.id}
+                      className="rounded-lg border border-white/10 bg-black/20 px-3 py-2"
+                    >
+                      <p className="text-sm text-[#f4f7f2]">&ldquo;{record.rule}&rdquo;</p>
+                      <p className="mt-0.5 text-[11px] text-[#a8a29a]">
+                        {record.conceptKey} · seen {record.occurrences} time
+                        {record.occurrences === 1 ? "" : "s"}
+                        {record.nextDueAt
+                          ? ` · next check ${new Date(record.nextDueAt).toLocaleDateString()}`
+                          : ""}
+                        {record.resurfacedCount > 0
+                          ? ` · raised ${record.resurfacedCount} time${record.resurfacedCount === 1 ? "" : "s"} since`
+                          : ""}
+                      </p>
+                    </li>
+                  ))}
+              </ul>
+              {museum.records.some((record) => record.status === "overcome") ? (
+                <p className="mt-3 text-[11px] text-[#8fd6b4]">
+                  Retired:{" "}
+                  {museum.records
+                    .filter((record) => record.status === "overcome")
+                    .slice(0, 3)
+                    .map((record) => `"${record.rule}"`)
+                    .join(", ")}
+                  .
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Phase 16: what to work on next, from the learner's own evidence */}
+          {forecast && forecast.entries.length > 0 ? (
+            <div className="rounded-xl border border-white/10 bg-white/5 p-5">
+              <h3 className="flex items-center gap-2 font-serif text-base font-semibold text-[#f4f7f2]">
+                What to work on next
+              </h3>
+              <p className="mt-1 text-xs text-[#a8a29a]">{forecast.summary}</p>
+              <ul className="mt-3 space-y-1.5">
+                {forecast.entries.slice(0, 6).map((entry) => (
+                  <li key={entry.concept} className="flex flex-wrap items-baseline gap-2 text-sm">
+                    <span className="text-[#f4f7f2]">{entry.concept}</span>
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                        entry.readiness === "ready"
+                          ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200"
+                          : entry.readiness === "practise"
+                            ? "border-amber-400/40 bg-amber-400/10 text-amber-200"
+                            : "border-white/15 bg-white/5 text-[#cfc6b8]"
+                      }`}
+                    >
+                      {entry.readiness === "needs-prerequisite"
+                        ? "needs an earlier idea"
+                        : entry.readiness}
+                    </span>
+                    <span className="text-[11px] text-[#a8a29a]">{entry.reason}</span>
+                  </li>
+                ))}
               </ul>
             </div>
           ) : null}

@@ -14,6 +14,7 @@ import type {
   DocumentSummary,
   LessonLanguage,
   LessonControlState,
+  TeachBackAssessment,
   LessonReflection,
   TeachingStyle,
   ExplanationLevel,
@@ -151,6 +152,8 @@ export default function WorkspacePage() {
   const [prerequisiteFocus, setPrerequisiteFocus] = useState<string | undefined>(undefined);
   /** Phase 15: pause / detour / return, and the curiosity trail. */
   const [lessonControl, setLessonControl] = useState<LessonControlState | undefined>(undefined);
+  /** Phase 16: the six-axis assessment of the student's own explanation. */
+  const [teachBack, setTeachBack] = useState<TeachBackAssessment | undefined>(undefined);
   /**
    * Student-inactivity nudge (user spec: patient human tutor, not a timeout).
    * `nudgeFired` marks that the CURRENT nudge was delivered (re-set by any
@@ -350,10 +353,11 @@ export default function WorkspacePage() {
         // verdict, so a reopened lesson still shows what was already tried.
         void api
           .getLesson(sessionId)
-          .then(({ lesson, reflection, explanationLevel, styleSuggestion: suggestion, verification, prerequisite, control }) => {
+          .then(({ lesson, reflection, explanationLevel, styleSuggestion: suggestion, verification, prerequisite, control, teachBack: assessment }) => {
             if (cancelled) return;
             setPrerequisiteFocus(prerequisite?.concept);
             setLessonControl(control);
+            if (assessment) setTeachBack(assessment);
             setResumeAt(lesson.resumeAt);
             setPendingCheck(
               verification ? { level: verification.level, ask: verification.ask } : undefined,
@@ -598,6 +602,8 @@ export default function WorkspacePage() {
       newBadges?: string[];
       /** Ten-point pre-response quality report from the backend. */
       quality?: QualityReport;
+      /** Phase 16: the six-axis assessment of the student's explanation. */
+      teachBack?: TeachBackAssessment;
       /** Live speech already spoke this turn mid-stream (pengi mode). */
       spokenLive?: boolean;
       lesson?: {
@@ -608,6 +614,7 @@ export default function WorkspacePage() {
       };
     }) => {
       if (result.quality) setQualityReport(result.quality);
+      if (result.teachBack) setTeachBack(result.teachBack);
       if (result.lesson) {
         setTeachingMove({
           strategy: result.lesson.state.strategy,
@@ -1546,6 +1553,44 @@ export default function WorkspacePage() {
           <p className="mt-1 text-[11px] leading-snug">{note.body}</p>
         </div>
       )}
+
+      {/* Phase 16: reverse teaching, scored on six axes, never as a grade */}
+      {teachBack ? (
+        <section
+          data-testid="teach-back-card"
+          aria-label="Your explanation"
+          className="absolute right-20 top-48 z-30 w-[min(340px,74vw)] rounded-xl border border-white/15 bg-[#141613]/95 p-3 text-[#f0ead9] shadow-xl"
+        >
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-[#F5B731]">
+            Your explanation
+          </p>
+          <p className="mt-0.5 text-sm font-semibold text-[#f8fafc]">
+            {teachBack.verdict} ({teachBack.shown} of {teachBack.total})
+          </p>
+          <ul className="mt-1.5 space-y-1">
+            {teachBack.axes.map((axis) => (
+              <li key={axis.axis} className="break-words text-[11px] leading-snug">
+                <span className="font-semibold text-[#f8fafc]">{axis.label}</span>{" "}
+                <span
+                  className={
+                    axis.verdict === "shown"
+                      ? "text-[#8fd6b4]"
+                      : axis.verdict === "partial"
+                        ? "text-[#F5B731]"
+                        : "text-[#cfc6b8]"
+                  }
+                >
+                  ({axis.verdict})
+                </span>{" "}
+                <span className="text-[#cfc6b8]">{axis.evidence}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-[11px] leading-snug text-[#FFE066]">
+            Next: {teachBack.nextStep}
+          </p>
+        </section>
+      ) : null}
 
       {/* Transparent conversation: caption plus a typing bar, bottom-left. */}
       <section className="chat-dock glass" aria-label="Talk with your tutor">

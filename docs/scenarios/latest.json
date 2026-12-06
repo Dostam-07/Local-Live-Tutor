@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T11:41:10.462Z",
+  "generatedAt": "2026-12-06T14:45:03.614Z",
   "strict": false,
   "results": [
     {
@@ -609,6 +609,44 @@
           "id": "control-validated",
           "status": "pass",
           "detail": "a detour without a topic is refused"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "R",
+      "title": "Mistake museum, reverse teaching and forecast",
+      "phase": "16",
+      "checks": [
+        {
+          "id": "museum-records",
+          "status": "pass",
+          "detail": "\"Adds numerators and denominators instead of find...\" is open, seen 2 time(s)"
+        },
+        {
+          "id": "museum-guard",
+          "status": "pass",
+          "detail": "a wrong answer and a bare result are both refused"
+        },
+        {
+          "id": "museum-retires",
+          "status": "pass",
+          "detail": "a correct, reasoned answer retires the rule and keeps the evidence"
+        },
+        {
+          "id": "forecast-ranked",
+          "status": "pass",
+          "detail": "8 concepts ranked, next readiness \"ready\""
+        },
+        {
+          "id": "teach-back-axes",
+          "status": "pass",
+          "detail": "6 axes scored and kept on the lesson"
+        },
+        {
+          "id": "accuracy-not-faked",
+          "status": "pass",
+          "detail": "accuracy is \"unverified\" when nothing graded it"
         }
       ],
       "status": "pass"

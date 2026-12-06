@@ -321,3 +321,174 @@ export function confidenceCalibration(input: {
     detail: `showed understanding ${demonstrated} times but only said so ${claims} times`,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Forecast (Phase 16): which concept is next, and what will make it hard
+// ---------------------------------------------------------------------------
+
+const LEVEL_RANK: Record<string, number> = {
+  unseen: 0,
+  introduced: 1,
+  practicing: 2,
+  proficient: 3,
+  mastered: 4,
+};
+
+export type Readiness = "ready" | "practise" | "needs-prerequisite";
+
+export interface ForecastEntry {
+  concept: string;
+  readiness: Readiness;
+  /** The one-line reason a learner would understand. */
+  reason: string;
+  /** Prerequisites that are not solid yet, with their own state. */
+  blockers: Array<{ concept: string; level: string; hasEvidence: boolean }>;
+}
+
+export interface Forecast {
+  entries: ForecastEntry[];
+  /** The single best next thing to work on, when there is one. */
+  next?: ForecastEntry;
+  summary: string;
+}
+
+/**
+ * Rank the seeded curriculum for this learner.
+ *
+ * This is a rule-based forecast over the learner's own evidence, not a trained
+ * model: a concept is "ready" when every prerequisite is at least proficient,
+ * "needs-prerequisite" when one is weaker and evidenced, and "practise" when
+ * the concept itself has evidence but is not solid. An unknown prerequisite is
+ * named as unknown, never called weak.
+ */
+export function predictNextConcepts(input: {
+  views: readonly LearnerConceptView[];
+  limit?: number;
+}): Forecast {
+  const byName = new Map<string, LearnerConceptView>();
+  for (const view of input.views) {
+    byName.set(view.name.toLowerCase().trim(), view);
+  }
+
+  // Every concept that appears in the seeded curriculum, as a story or an
+  // endpoint: the forecast covers the curriculum, not only what was touched.
+  const concepts = new Set<string>();
+  for (const edge of SEEDED_CONCEPT_EDGES) {
+    concepts.add(edge.to);
+    concepts.add(edge.from);
+  }
+
+  const entries: ForecastEntry[] = [];
+  for (const concept of concepts) {
+    const state = byName.get(concept.toLowerCase().trim());
+    if (state && state.level === "mastered") continue;
+
+    const prerequisites = [];
+    for (const hit of prerequisitesOf(concept)) {
+      const prerequisite = hit.concept;
+      const view = byName.get(prerequisite.toLowerCase().trim());
+      prerequisites.push({
+        concept: prerequisite,
+        level: view?.level ?? "unseen",
+        hasEvidence: (view?.evidenceKinds.length ?? 0) > 0,
+        rank: LEVEL_RANK[view?.level ?? "unseen"] ?? 0,
+      });
+    }
+
+    // A prerequisite only blocks when it is BOTH weaker than proficient and has
+    // evidence. No evidence means "unknown", which is not the same thing.
+    const blockers = prerequisites
+      .filter((entry) => entry.rank < 3 && entry.hasEvidence)
+      .map(({ concept: name, level, hasEvidence }) => ({ concept: name, level, hasEvidence }));
+    const unknown = prerequisites.filter((entry) => !entry.hasEvidence && entry.rank === 0);
+    const solid = prerequisites.filter((entry) => entry.rank >= 3);
+
+    if (blockers.length > 0) {
+      entries.push({
+        concept,
+        readiness: "needs-prerequisite",
+        reason: `"${blockers[0]!.concept}" is only ${blockers[0]!.level}; that is the gap to close first`,
+        blockers,
+      });
+      continue;
+    }
+
+    const hasEvidence = (state?.evidenceKinds.length ?? 0) > 0;
+    if (hasEvidence && (LEVEL_RANK[state!.level] ?? 0) < 3) {
+      entries.push({
+        concept,
+        readiness: "practise",
+        reason: `started and ${state!.level}; another pass with reasoning would settle it`,
+        blockers,
+      });
+      continue;
+    }
+
+    if (unknown.length > 0) {
+      entries.push({
+        concept,
+        readiness: "needs-prerequisite",
+        reason: `"${unknown[0]!.concept}" has not been practiced yet, so readiness is unknown`,
+        blockers: unknown.map(({ concept: name, level, hasEvidence }) => ({
+          concept: name,
+          level,
+          hasEvidence,
+        })),
+      });
+      continue;
+    }
+
+    entries.push({
+      concept,
+      readiness: "ready",
+      reason:
+        // Three genuinely different situations, said differently: a concept
+        // that builds on work already shown, a concept with nothing before it,
+        // and a concept whose prerequisites are merely untested-but-unknown.
+        solid.length > 0
+          ? `it builds on ${solid.map((entry) => entry.concept).join(", ")}, which you have already shown`
+          : prerequisites.length === 0
+            ? "a starting point: nothing has to come before it"
+            : "nothing earlier is missing, so this is a fair next step",
+      blockers,
+    });
+  }
+
+  // Ready first (shortest path to progress), then practise, then gaps.
+  const order: Readiness[] = ["ready", "practise", "needs-prerequisite"];
+  // Within "ready", a concept that builds on work already shown is a better
+  // suggestion than one that merely has no prerequisites.
+  const buildsOnShown = (entry: ForecastEntry) =>
+    entry.blockers.length === 0 && entry.reason.startsWith("it builds on") ? 1 : 0;
+  entries.sort(
+    (a, b) =>
+      order.indexOf(a.readiness) - order.indexOf(b.readiness) ||
+      buildsOnShown(b) - buildsOnShown(a) ||
+      a.concept.localeCompare(b.concept),
+  );
+
+  // A forecast that lists eight "ready" starting points hides the interesting
+  // rows, so each bucket is capped before the final trim: the card shows what
+  // can be taken on, what is half-learned, and what is blocked.
+  // A caller that asks for many rows (a test, a debug view) gets them; the
+  // default card keeps a readable mix of the three readiness kinds.
+  const perBucket = Math.max(2, Math.ceil((input.limit ?? 6) / 3));
+  const limited: ForecastEntry[] = [];
+  for (const readiness of order) {
+    limited.push(
+      ...entries.filter((entry) => entry.readiness === readiness).slice(0, perBucket),
+    );
+  }
+  const limit = input.limit ?? 6;
+  limited.length = Math.min(limited.length, limit);
+  const next = limited.find((entry) => entry.readiness === "ready") ?? limited[0];
+  return {
+    entries: limited,
+    next,
+    summary: next
+      ? next.readiness === "ready"
+        ? `"${next.concept}" is the next concept this learner can take on: ${next.reason}.`
+        : `The next useful step is "${next.concept}": ${next.reason}.`
+      : "Every seeded concept is already mastered.",
+  };
+}

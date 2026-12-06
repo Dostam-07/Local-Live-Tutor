@@ -66,6 +66,16 @@ function parseControl(value: string | null | undefined): LessonState["control"] 
   }
 }
 
+/** A JSON column that must never take the lesson down when it is malformed. */
+function parseJson<T>(value: string | null | undefined): T | undefined {
+  if (!value) return undefined;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return undefined;
+  }
+}
+
 function toState(row: StateRow): LessonState {
   return {
     sessionId: row.sessionId,
@@ -86,6 +96,7 @@ function toState(row: StateRow): LessonState {
     verificationLevel: (row.verificationLevel as LessonState["verificationLevel"]) ?? undefined,
     verificationFailures: row.verificationFailures ?? 0,
     control: parseControl(row.control),
+    teachBack: parseJson<LessonState["teachBack"]>(row.teachback),
     updatedAt: row.updatedAt,
   };
 }
@@ -153,6 +164,7 @@ export class LessonRepo {
       verificationLevel: state.verificationLevel ?? null,
       verificationFailures: state.verificationFailures ?? 0,
       control: state.control ? JSON.stringify(state.control) : null,
+      teachback: state.teachBack ? JSON.stringify(state.teachBack) : null,
       updatedAt: state.updatedAt,
     };
     this.db

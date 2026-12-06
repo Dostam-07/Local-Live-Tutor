@@ -1448,6 +1448,99 @@ async function scenarioQ(): Promise<ScenarioResult> {
 }
 
 // ---------------------------------------------------------------------------
+// R - Mistake museum, reverse teaching and forecast (Phase 16)
+// ---------------------------------------------------------------------------
+async function scenarioR(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+
+  // A repeated wrong rule lands in the museum with a schedule.
+  const seed = await createSession({ subject: "math", title: "Equivalent fractions: museum" });
+  await send(seed, "quiz me on fractions");
+  await send(seed, "2/5");
+  await send(seed, "2/5");
+  const museum = await json("GET", "/api/learner/museum");
+  const records = (museum.body?.records ?? []) as Array<{
+    id: string;
+    rule: string;
+    status: string;
+    nextDueAt?: string;
+    occurrences: number;
+  }>;
+  const record = records.find((entry) => entry.rule.includes("common denominator"));
+  checks.push(
+    record?.status === "active" && Boolean(record.nextDueAt)
+      ? pass("museum-records", `"${record!.rule.slice(0, 48)}..." is open, seen ${record!.occurrences} time(s)`)
+      : fail("museum-records", `${records.length} records`),
+  );
+
+  // Only a correct, reasoned answer retires it.
+  const wrong = record
+    ? await json("POST", `/api/learner/museum/${record.id}/overcome`, {
+        answer: "you add the denominators",
+        correct: false,
+      })
+    : { status: 0, body: null };
+  const bare = record
+    ? await json("POST", `/api/learner/museum/${record.id}/overcome`, {
+        answer: "5/6",
+        correct: true,
+      })
+    : { status: 0, body: null };
+  checks.push(
+    wrong.status === 400 && bare.status === 400
+      ? pass("museum-guard", "a wrong answer and a bare result are both refused")
+      : fail("museum-guard", `wrong ${wrong.status}, bare ${bare.status}`),
+  );
+  const retired = record
+    ? await json("POST", `/api/learner/museum/${record.id}/overcome`, {
+        answer: "you need a common denominator because the pieces are different sizes",
+        correct: true,
+      })
+    : { status: 0, body: null };
+  checks.push(
+    retired.status === 200 && retired.body?.record?.status === "overcome"
+      ? pass("museum-retires", "a correct, reasoned answer retires the rule and keeps the evidence")
+      : fail("museum-retires", `status ${retired.status}`),
+  );
+
+  // The forecast names a next concept from the learner's own evidence.
+  const forecast = await json("GET", "/api/learner/forecast");
+  const entries = (forecast.body?.forecast?.entries ?? []) as Array<{ concept: string; readiness: string }>;
+  checks.push(
+    forecast.status === 200 &&
+      entries.length > 0 &&
+      entries.every((entry) => ["ready", "practise", "needs-prerequisite"].includes(entry.readiness))
+      ? pass("forecast-ranked", `${entries.length} concepts ranked, next readiness "${entries[0]?.readiness}"`)
+      : fail("forecast-ranked", `status ${forecast.status}`),
+  );
+
+  // Reverse teaching gets six axes and the assessment stays on the lesson.
+  const teachBack = await createSession({ subject: "science", mode: "teach_back", title: "Photosynthesis" });
+  await send(teachBack, "teach me photosynthesis");
+  const explained = await send(
+    teachBack,
+    "Photosynthesis first captures light in chlorophyll, then uses that energy because it splits water and builds glucose, for example in a leaf.",
+  );
+  const axes = (explained.body?.teachBack?.axes ?? []) as Array<{ axis: string }>;
+  const lesson = await json("GET", `/api/sessions/${teachBack}/lesson`);
+  checks.push(
+    axes.length === 6 && lesson.body?.teachBack?.axes?.length === 6
+      ? pass("teach-back-axes", `${axes.length} axes scored and kept on the lesson`)
+      : fail("teach-back-axes", `${axes.length} axes`),
+  );
+  const accuracy = (explained.body?.teachBack?.axes ?? []).find(
+    (axis: { axis: string }) => axis.axis === "accuracy",
+  );
+  checks.push(
+    accuracy && accuracy.verdict !== "shown"
+      ? pass("accuracy-not-faked", `accuracy is "${accuracy.verdict}" when nothing graded it`)
+      : fail("accuracy-not-faked", `accuracy ${accuracy?.verdict}`),
+  );
+
+  return { id: "R", title: "Mistake museum, reverse teaching and forecast", phase: "16", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -1469,6 +1562,7 @@ const scenarios = [
   scenarioO,
   scenarioP,
   scenarioQ,
+  scenarioR,
 ];
 const args = process.argv.slice(2);
 const strict = args.includes("--strict");

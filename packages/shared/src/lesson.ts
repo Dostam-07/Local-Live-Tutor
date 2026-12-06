@@ -23,6 +23,7 @@ import {
   type ExplanationApproach,
 } from "./reflection.js";
 import type { LessonControlState } from "./director.js";
+import type { TeachBackAssessment } from "./rubric.js";
 import {
   verifierForLevel,
   verificationDirective,
@@ -107,6 +108,8 @@ export interface LessonState {
   verificationFailures?: number;
   /** Phase 15: pause, detour and return, with the curiosity trail. */
   control?: LessonControlState;
+  /** Phase 16: the last six-axis assessment of the student's explanation. */
+  teachBack?: TeachBackAssessment;
   updatedAt: string;
 }
 

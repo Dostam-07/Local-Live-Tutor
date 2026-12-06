@@ -321,6 +321,12 @@ function migrate(sqlite: Database.Database): void {
       ["subject", "TEXT"],
     ],
     concept_state: [["claims", "INTEGER NOT NULL DEFAULT 0"]],
+    misconceptions: [
+      ["next_due_at", "TEXT"],
+      ["resurfaced_count", "INTEGER NOT NULL DEFAULT 0"],
+      ["overcome_at", "TEXT"],
+      ["overcome_evidence", "TEXT"],
+    ],
     lesson_state: [
       ["assistance_rung", "TEXT NOT NULL DEFAULT 'guiding_question'"],
       ["rephrase_count", "INTEGER NOT NULL DEFAULT 0"],
@@ -332,6 +338,7 @@ function migrate(sqlite: Database.Database): void {
       ["verification_level", "TEXT"],
       ["verification_failures", "INTEGER NOT NULL DEFAULT 0"],
       ["control", "TEXT"],
+      ["teachback", "TEXT"],
     ],
     lesson_tasks: [["section", "TEXT"]],
     whiteboard_ops: [

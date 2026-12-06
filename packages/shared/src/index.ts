@@ -27,4 +27,5 @@ export * from "./knowledgeGraph.js";
 export * from "./interactive.js";
 export * from "./simulation.js";
 export * from "./director.js";
+export * from "./museum.js";
 export * from "./figures.js";

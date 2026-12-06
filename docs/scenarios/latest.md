@@ -1,8 +1,8 @@
 # Acceptance scenario baseline (Phase 0)
 
-Generated: 2026-12-06T11:41:10.460Z
+Generated: 2026-12-06T14:45:03.608Z
 
-Scenarios: **17** | pass **17** | gap **0** | fail **0**
+Scenarios: **18** | pass **18** | gap **0** | fail **0**
 
 A `gap` is a capability the master brief requires that the baseline does not have yet.
 It is not a pass. It names the phase that owns the work.
@@ -220,3 +220,16 @@ Owning phase(s): 15
 | detour-keeps-plan | pass | the plan's place and coverage are unchanged by the tangent |
 | return-keeps-trail | pass | returning closes the detour and keeps it on the record |
 | control-validated | pass | a detour without a topic is refused |
+
+## Scenario R: Mistake museum, reverse teaching and forecast (PASS)
+
+Owning phase(s): 16
+
+| Check | Status | Detail |
+|---|---|---|
+| museum-records | pass | "Adds numerators and denominators instead of find..." is open, seen 2 time(s) |
+| museum-guard | pass | a wrong answer and a bare result are both refused |
+| museum-retires | pass | a correct, reasoned answer retires the rule and keeps the evidence |
+| forecast-ranked | pass | 8 concepts ranked, next readiness "ready" |
+| teach-back-axes | pass | 6 axes scored and kept on the lesson |
+| accuracy-not-faked | pass | accuracy is "unverified" when nothing graded it |

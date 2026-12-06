@@ -47,6 +47,9 @@ import type {
   SimulationRun,
   ComparisonRow,
   LessonControlState,
+  MuseumRecord,
+  Forecast,
+  TeachBackAssessment,
 } from "@local-live-tutor/shared";
 
 /** Weekly per-student learning summary (roadmap: parent view). */
@@ -323,6 +326,7 @@ export const api = {
         failures: number;
       };
       control?: LessonControlState;
+      teachBack?: TeachBackAssessment;
     }>("GET", `/api/sessions/${sessionId}/lesson`),
   /** Phase 10: answer a style suggestion. The server decides what it was. */
   respondToStyleSuggestion: (sessionId: string, action: "accept" | "dismiss") =>
@@ -403,6 +407,23 @@ export const api = {
       `/api/sessions/${sessionId}/board/interaction`,
       body,
     ),
+  /** Phase 16: the mistake museum, its resurfacing schedule and retiring a rule. */
+  getMuseum: () =>
+    request<{
+      profileId: string;
+      records: MuseumRecord[];
+      summary: { active: number; due: number; overcome: number; needsResurfacing: boolean };
+    }>("GET", "/api/learner/museum"),
+  overcomeMistake: (id: string, body: { answer: string; correct: boolean }) =>
+    request<{ record: MuseumRecord }>(
+      "POST",
+      `/api/learner/museum/${id}/overcome`,
+      body,
+    ),
+  /** Phase 16: what this learner is ready for next. */
+  getForecast: () =>
+    request<{ profileId: string; forecast: Forecast }>("GET", "/api/learner/forecast"),
+
   /** Phase 15: pause, resume, take a detour or return to the plan. */
   setLessonControl: (
     sessionId: string,

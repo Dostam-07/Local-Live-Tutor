@@ -276,6 +276,11 @@ export const misconceptions = sqliteTable(
     firstSeenAt: text("first_seen_at").notNull(),
     lastSeenAt: text("last_seen_at").notNull(),
     evidence: text("evidence"),
+    /** Phase 16: the mistake museum. Absent nextDueAt means not scheduled. */
+    nextDueAt: text("next_due_at"),
+    resurfacedCount: integer("resurfaced_count").notNull().default(0),
+    overcomeAt: text("overcome_at"),
+    overcomeEvidence: text("overcome_evidence"),
   },
   (table) => ({
     misconceptionsProfileIdx: index("misconceptions_profile_idx").on(
@@ -354,6 +359,8 @@ export const lessonState = sqliteTable("lesson_state", {
   verificationFailures: integer("verification_failures").notNull().default(0),
   /** Phase 15: pause, detour and return, plus the curiosity trail (JSON). */
   control: text("control"),
+  /** Phase 16: the last six-axis assessment of the student's own explanation. */
+  teachback: text("teachback"),
   updatedAt: text("updated_at").notNull(),
 });
 

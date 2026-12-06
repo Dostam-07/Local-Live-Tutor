@@ -520,6 +520,31 @@ proposes a detour, and there is no pause timer.
 
 ---
 
+## Phase 16: Mistake museum, reverse teaching and forecast (shipped)
+
+**Goal.** Make the learner model usable: what to fix, what the student can
+explain, and what to take on next.
+
+- `museum.ts`: spaced resurfacing (1/3/7/14 days), due selection, a retire path
+  that only accepts a correct answer with reasoning, and briefing lines.
+- `assessTeachBack` in `rubric.ts`: six axes with verdicts and evidence, one
+  concrete next step, accuracy `unverified` unless the grader supplied it.
+- `predictNextConcepts` in `knowledgeGraph.ts`: ready / practise /
+  needs-prerequisite, blockers named from evidence, capped per bucket.
+- Persistence: `next_due_at`, `resurfaced_count`, `overcome_at`,
+  `overcome_evidence`; `lesson_state.teachback`. Routes
+  `GET /api/learner/museum`, `POST /api/learner/museum/:id/overcome`,
+  `GET /api/learner/forecast`.
+- UI: mistake museum and "What to work on next" on Progress, "Your
+  explanation" card in the workspace.
+- Proof: scenario R, 18 shared tests, 6 HTTP tests.
+
+**Deliberate limits.** Resurfacing only fires on a lesson about the same
+concept, the axes read wording rather than truth, and the forecast covers the
+seeded curriculum only.
+
+---
+
 ## Non-goals until Phase 8
 
 3D models, virtual labs, maps, timelines and story lessons are deliberately
