@@ -37,6 +37,7 @@ export function EnvironmentPanel({
           <figure
             key={objectId}
             data-testid="environment-panel"
+            data-object-id={objectId}
             style={{
               position: "fixed",
               left: anchor.left,
@@ -44,22 +45,27 @@ export function EnvironmentPanel({
               width: anchor.width,
               height: anchor.height,
             }}
-            className="pointer-events-auto flex flex-col overflow-hidden rounded-lg bg-black/55 p-2 text-[#f0ead9]"
+            className="pointer-events-auto flex flex-col rounded-lg bg-black/55 p-2 text-[#f0ead9]"
           >
-            <figcaption>
+            <figcaption className="shrink-0">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-[#F5B731]">
                 {environment.kind}
               </p>
               <p className="text-sm font-semibold text-[#f8fafc]">{environment.title}</p>
             </figcaption>
-            <div className="min-h-0 flex-1 overflow-hidden">
+            {/* The diagram fills its block. The SVG keeps its own viewBox and
+                `preserveAspectRatio`, so the whole drawing is always visible:
+                the box letterboxes instead of cropping anything. */}
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-visible">
               {environment.kind === "timeline" ? (
                 <Timeline environment={environment} />
               ) : (
                 <Diagram environment={environment} />
               )}
             </div>
-            <p className="mt-1 text-[10px] leading-snug text-[#a8a29a]">{environment.caption}</p>
+            <p className="mt-1 line-clamp-2 shrink-0 text-[10px] leading-snug text-[#a8a29a]">
+              {environment.caption}
+            </p>
           </figure>
         );
       })}
@@ -79,7 +85,7 @@ function Diagram({ environment }: { environment: Environment }) {
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label={`${environment.kind}: ${entries.map((entry) => entry.label).join(", ")}`}
-      className="mt-1 min-h-0 w-full flex-1 rounded-lg bg-black/30"
+      className="mt-1 block h-full max-h-full w-full rounded-lg bg-black/30"
     >
       {cell ? (
         <>

@@ -62,26 +62,40 @@ export function InteractiveBoardPanel({
         const spec = specs[objectId];
         const anchor = anchors[objectId];
         if (!spec || !anchor) return null;
+        // On a short frame (a phone at 200% zoom) the card goes compact rather
+        // than pushing its controls out of view.
+        const compact = anchor.height < 240;
         return (
           <div
             key={objectId}
             data-testid="interactive-object"
+            data-object-id={objectId}
             style={{
               position: "fixed",
               left: anchor.left,
               top: anchor.top,
               width: anchor.width,
-              maxHeight: Math.max(180, anchor.height),
+              // Grow with the controls rather than clipping them: the frame is
+              // sized from the control count, and this is the last resort.
+              minHeight: Math.max(120, anchor.height),
             }}
-            className="pointer-events-auto overflow-auto rounded-lg bg-black/55 p-3 text-[#f0ead9]"
+            className={`pointer-events-auto rounded-lg bg-black/55 text-[#f0ead9] ${
+              compact ? "p-1.5" : "p-2"
+            }`}
           >
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#F5B731]">
+            <p
+              className={`font-semibold uppercase tracking-wide text-[#F5B731] ${
+                compact ? "text-[9px]" : "text-[11px]"
+              }`}
+            >
               {INTERACTIVE_LABELS[spec.kind]}
             </p>
             {spec.title ? (
-              <p className="text-sm font-semibold text-[#F8FAFC]">{spec.title}</p>
+              <p className={`font-semibold text-[#F8FAFC] ${compact ? "text-[11px]" : "text-sm"}`}>
+                {spec.title}
+              </p>
             ) : null}
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
               {computedReadout(spec).map((entry) => (
                 <span key={entry.label} className="text-[11px] text-[#cbd5e1]">
                   {entry.label}:{" "}
@@ -89,7 +103,7 @@ export function InteractiveBoardPanel({
                 </span>
               ))}
             </div>
-            <div className="mt-2 space-y-1.5">
+            <div className="mt-1 space-y-1">
               {INTERACTIVE_CONTROLS[spec.kind]
                 .filter((control) =>
                   // A series switch is a toggle, not a slider.
@@ -146,7 +160,7 @@ export function InteractiveBoardPanel({
                             }));
                           });
                       }}
-                      className="mt-0.5 w-full accent-[#F5B731]"
+                      className="mt-0.5 block w-full accent-[#F5B731]"
                     />
                   </label>
                 ))}

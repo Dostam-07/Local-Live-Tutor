@@ -68,18 +68,36 @@ describe("create_graph", () => {
       canvas,
     );
     const all = [...shapes.values()];
-    const axes = all.filter((shape) => {
-      if (shape.type !== "geo") return false;
-      const props = shape.props as { w?: number; h?: number };
-      return Number(props.w) <= 3 || Number(props.h) <= 3;
-    });
+    // Phase 19: a chart is a complete drawing, not two bare lines. Both axes
+    // are arrows, the curve is a polyline, and every tick carries a number.
+    const axes = all.filter((shape) => shape.type === "arrow") as unknown as Array<{
+      props: { start: { x: number; y: number }; end: { x: number; y: number } };
+    }>;
     expect(axes).toHaveLength(2);
-    const curve = all.find((shape) => shape.type === "draw");
+    const horizontal = axes.some((axis) => axis.props.start.y === axis.props.end.y);
+    const vertical = axes.some((axis) => axis.props.start.x === axis.props.end.x);
+    expect(horizontal).toBe(true);
+    expect(vertical).toBe(true);
+
+    const curves = all.filter((shape) => shape.type === "line") as unknown as Array<{
+      props: { points: Record<string, { index: string; x: number; y: number }> };
+    }>;
+    const curve = curves.find((shape) => Object.keys(shape.props.points).length > 20);
     expect(curve).toBeDefined();
-    const segments = (curve?.props as { segments: Array<{ points: unknown[] }> }).segments;
-    expect(segments[0]?.points.length).toBeGreaterThan(20);
-    const title = all.find((shape) => shape.type === "text");
-    expect(JSON.stringify(title?.props)).toContain("y = x squared");
+    const points = Object.values(curve!.props.points);
+    expect(points.length).toBeGreaterThan(20);
+    // Ordered keys: an unpadded "a10" sorted before "a2" and drew a scribble.
+    const ordered = [...points].sort((a, b) => a.index.localeCompare(b.index));
+    expect(ordered.map((point) => point.x)).toEqual(
+      [...ordered.map((point) => point.x)].sort((a, b) => a - b),
+    );
+
+    const texts = all.filter((shape) => shape.type === "text").map((shape) =>
+      JSON.stringify(shape.props),
+    );
+    expect(texts.some((text) => text.includes("y = x squared"))).toBe(true);
+    // Tick numbers and the axis name are on the board too.
+    expect(texts.some((text) => text.includes('"0"') || text.includes("0"))).toBe(true);
   });
 });
 

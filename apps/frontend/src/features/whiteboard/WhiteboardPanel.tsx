@@ -20,6 +20,7 @@ import {
 import { useWhiteboardStore } from "../../stores/whiteboardStore";
 import {
   applyOpToEditor,
+  onRelayoutRequest,
   panBoard,
   reflowBoard,
   scheduleChalkRelayout,
@@ -160,6 +161,26 @@ export function WhiteboardPanel({
     container.addEventListener("wheel", onWheel, { capture: true, passive: false });
     return () => container.removeEventListener("wheel", onWheel, { capture: true });
   }, [ready]);
+
+  /**
+   * A visual that decodes late (an upload, a GIF, a slow illustration) can leave
+   * the document stacked against a height that has since changed. The renderer
+   * asks for a fresh pass; the camera is left where the learner put it.
+   */
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || !ready) return;
+    onRelayoutRequest(editor, () => {
+      scheduleChalkRelayout(
+        editor,
+        {
+          width: canvasSize.width || window.innerWidth,
+          height: canvasSize.height || window.innerHeight,
+        },
+        { follow: false },
+      );
+    });
+  }, [ready, canvasSize.width, canvasSize.height]);
 
   const handleMount = useCallback(
     (editor: Editor) => {

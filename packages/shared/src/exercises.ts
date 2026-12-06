@@ -353,7 +353,37 @@ function tokenize(expression: string): Token[] {
     }
     throw new Error(`Unsupported character in expression: ${ch}`);
   }
-  return tokens;
+  return withImplicitMultiplication(tokens);
+}
+
+/**
+ * Insert the multiplication a human would assume (Phase 19).
+ *
+ * A tutor writes "12x/(x+3)" or "3(x+1)", not "12*x/(x+3)". Without this the
+ * tokens were rejected and a chart quietly rendered with no curve at all, which
+ * looks like a broken feature rather than a malformed sum.
+ */
+function withImplicitMultiplication(tokens: Token[]): Token[] {
+  const out: Token[] = [];
+  const endsValue = (token: Token | undefined): boolean =>
+    token !== undefined &&
+    (token.type === "num" || token.type === "name" || token.type === "rparen");
+  const startsValue = (token: Token | undefined): boolean =>
+    token !== undefined &&
+    (token.type === "num" || token.type === "name" || token.type === "lparen");
+  const isFunctionCall = (index: number): boolean =>
+    tokens[index]?.type === "name" && tokens[index + 1]?.type === "lparen";
+
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i]!;
+    const previous = tokens[i - 1];
+    if (out.length > 0 && endsValue(previous) && startsValue(token)) {
+      // "f(" is a call, not a product; "2(" and ")(" are products.
+      if (!isFunctionCall(i - 1)) out.push({ type: "op", value: "*" });
+    }
+    out.push(token);
+  }
+  return out;
 }
 
 /**

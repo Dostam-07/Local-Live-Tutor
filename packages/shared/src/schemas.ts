@@ -461,7 +461,13 @@ export const whiteboardOpSchema = z.discriminatedUnion("type", [
     type: z.literal("image"),
     payload: z.object({
       objectId: objId,
-      url: z.string().url().regex(/^https:\/\//),
+      // A remote https illustration, or a file this app serves itself
+      // (an upload, a bundled teaching asset). Protocol-relative "//host"
+      // is still refused, and so is any other scheme.
+      url: z.union([
+        z.string().url().regex(/^https:\/\//),
+        z.string().regex(/^\/(?!\/)[A-Za-z0-9._~!$&'()*+,;=:@%/?#-]*$/),
+      ]),
       x: coord,
       y: coord,
       w: coord,

@@ -21,6 +21,12 @@ export interface BoardBlock {
   aspect?: number;
   /** A media block that may share a row with the text block that follows it. */
   pairWithNext?: boolean;
+  /**
+   * A floor for a visual's height: the room its frame needs for the heading and
+   * caption around the drawing. A one-line diagram must not be squeezed below
+   * its own furniture.
+   */
+  minHeight?: number;
 }
 
 export interface BoardLayoutOptions {
@@ -31,12 +37,20 @@ export interface BoardLayoutOptions {
   maxTextWidth?: number;
   /** How much room a diagram or image may take. */
   maxMediaWidth?: number;
+  /**
+   * The tallest a picture or diagram may be before it is scaled down. A visual
+   * that is complete but taller than the window is not "visible by default", so
+   * media keeps its ratio and gives up width rather than height.
+   */
+  maxMediaHeight?: number;
   /** Gap between two blocks in a row. */
   gutter?: number;
   /** Below this content width, nothing is placed side by side. */
   pairMinWidth?: number;
   /** Vertical gap after a section heading. */
   sectionGap?: number;
+  /** Breathing room between two stacked blocks. */
+  blockGap?: number;
 }
 
 export interface BoardBlockRect {
@@ -60,13 +74,18 @@ const DEFAULTS = {
   // A comfortable reading measure, wide enough to use a laptop screen.
   maxTextWidth: 880,
   maxMediaWidth: 1240,
+  maxMediaHeight: Number.POSITIVE_INFINITY,
   gutter: 32,
   pairMinWidth: 980,
   sectionGap: 34,
+  blockGap: 30,
 };
 
 function contentColumn(width: number, margin: number): number {
-  return Math.max(280, width - margin * 2);
+  // A narrow viewport (a phone, or any window at 200% zoom) gets a narrow
+  // column: the old 280 floor pushed content wider than the screen it was
+  // being shown on.
+  return Math.max(120, width - margin * 2);
 }
 
 /**
@@ -90,10 +109,31 @@ export function flowBoard(
   const config = { ...DEFAULTS, ...options };
   const contentWidth = contentColumn(options.width, config.margin);
   const x0 = config.margin;
+  /**
+   * Media size: as wide as the column allows, but never taller than the
+   * ceiling. When the height limit bites, the width shrinks with the ratio so
+   * the drawing stays whole and undistorted.
+   */
+  const fitMedia = (
+    naturalWidth: number,
+    aspect: number | undefined,
+    measuredHeight: number,
+    minHeight = 0,
+  ): { w: number; h: number } => {
+    let w = naturalWidth;
+    let h = aspect && aspect > 0 ? w / aspect : measuredHeight;
+    h = Math.max(h, minHeight);
+    if (h > config.maxMediaHeight) {
+      h = config.maxMediaHeight;
+      if (aspect && aspect > 0) w = Math.round(h * aspect);
+    }
+    return { w, h };
+  };
 
   const rects: BoardBlockRect[] = [];
   let y = 0;
 
+  let placedAny = false;
   for (let index = 0; index < blocks.length; index += 1) {
     const block = blocks[index]!;
 
@@ -102,9 +142,11 @@ export function flowBoard(
       if (y > 0) y += config.sectionGap;
       rects.push({ id: block.id, x: x0, y, w, h: block.height });
       y += block.height;
+      placedAny = true;
       continue;
     }
 
+    if (placedAny) y += config.blockGap;
     const next = blocks[index + 1];
     const canPair =
       block.kind === "media" &&
@@ -120,30 +162,36 @@ export function flowBoard(
         Math.round(contentWidth * 0.58),
         config.maxMediaWidth,
       );
+      const fitted = fitMedia(mediaWidth, block.aspect, block.height, block.minHeight);
       const textWidth = Math.max(
         280,
-        Math.min(config.maxTextWidth, contentWidth - mediaWidth - config.gutter),
+        Math.min(config.maxTextWidth, contentWidth - fitted.w - config.gutter),
       );
-      const mediaHeight =
-        block.aspect && block.aspect > 0 ? mediaWidth / block.aspect : block.height;
-      rects.push({ id: block.id, x: x0, y, w: mediaWidth, h: mediaHeight });
+      const mediaHeight = fitted.h;
+      rects.push({ id: block.id, x: x0, y, w: fitted.w, h: mediaHeight });
       rects.push({
         id: next.id,
-        x: x0 + mediaWidth + config.gutter,
+        x: x0 + fitted.w + config.gutter,
         y,
         w: textWidth,
         h: next.height,
       });
       y += Math.max(mediaHeight, next.height);
+      placedAny = true;
       index += 1;
       continue;
     }
 
     if (block.kind === "media") {
-      const w = Math.min(contentWidth, config.maxMediaWidth);
-      const h = block.aspect && block.aspect > 0 ? w / block.aspect : block.height;
-      rects.push({ id: block.id, x: x0, y, w, h });
-      y += h;
+      const fitted = fitMedia(
+        Math.min(contentWidth, config.maxMediaWidth),
+        block.aspect,
+        block.height,
+        block.minHeight,
+      );
+      rects.push({ id: block.id, x: x0, y, w: fitted.w, h: fitted.h });
+      y += fitted.h;
+      placedAny = true;
       continue;
     }
 
@@ -152,6 +200,7 @@ export function flowBoard(
     const w = Math.min(contentWidth, config.maxTextWidth);
     rects.push({ id: block.id, x: x0, y, w, h: block.height });
     y += block.height;
+    placedAny = true;
   }
 
   return { blocks: rects, height: y, contentWidth };

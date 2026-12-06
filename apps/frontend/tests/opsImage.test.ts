@@ -31,6 +31,15 @@ function makeFakeEditor() {
     createAssets: (list: Array<{ id: string }>) => {
       for (const a of list) assets.set(a.id, a);
     },
+    getAsset: (id: string) => assets.get(id),
+    updateAssets: (list: Array<{ id: string; props?: Record<string, unknown> }>) => {
+      for (const asset of list) {
+        const existing = assets.get(asset.id) as { props?: Record<string, unknown> } | undefined;
+        if (existing?.props) {
+          existing.props = { ...existing.props, ...asset.props };
+        }
+      }
+    },
     deleteShapes: (ids: string[]) => {
       for (const id of ids) {
         shapes.delete(id);

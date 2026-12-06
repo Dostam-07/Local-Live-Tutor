@@ -124,3 +124,76 @@ describe("board flow layout", () => {
     ).toBe(false);
   });
 });
+
+describe("visual sizing in the flow", () => {
+  const visual = (id: string, aspect: number, extra: Partial<BoardBlock> = {}): BoardBlock => ({
+    id,
+    kind: "media",
+    height: 300,
+    aspect,
+    ...extra,
+  });
+
+  it("keeps a picture inside a height ceiling and gives up width instead", () => {
+    const layout = flowBoard([visual("tall", 0.667)], {
+      width: 1440,
+      maxMediaHeight: 500,
+    });
+    const block = layout.blocks[0]!;
+    expect(block.h).toBeLessThanOrEqual(500);
+    // The ratio survives: a 600x900 photo stays a portrait.
+    expect(block.w / block.h).toBeCloseTo(0.667, 2);
+  });
+
+  it("leaves a short picture at its natural width", () => {
+    const layout = flowBoard([visual("wide", 16 / 9)], {
+      width: 1440,
+      maxMediaHeight: 500,
+    });
+    const block = layout.blocks[0]!;
+    // The ceiling bites before the width does, so it is capped at 500 tall and
+    // keeps its 16:9 shape rather than being stretched to the full column.
+    expect(block.h).toBeLessThanOrEqual(500);
+    expect(block.w / block.h).toBeCloseTo(16 / 9, 2);
+    expect(block.w).toBeGreaterThan(800);
+  });
+
+  it("never squeezes a visual below the room its frame needs", () => {
+    const layout = flowBoard([visual("cell", 4)], {
+      width: 320,
+      maxMediaHeight: 200,
+      minHeight: 56,
+    });
+    expect(layout.blocks[0]!.h).toBeGreaterThanOrEqual(56);
+  });
+
+  it("leaves breathing room between stacked blocks", () => {
+    const layout = flowBoard([visual("a", 4), visual("b", 4)], { width: 1200 });
+    const [first, second] = layout.blocks;
+    expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.h + 29);
+    expect(findOverlaps(layout)).toEqual([]);
+  });
+
+  it("keeps a side-by-side row out of the document height twice", () => {
+    const layout = flowBoard([media("img"), text("explanation"), text("next")], {
+      width: 1440,
+    });
+    const [image, prose, next] = layout.blocks;
+    expect(image!.y).toBe(prose!.y);
+    expect(next!.y).toBeGreaterThanOrEqual(Math.max(image!.y + image!.h, prose!.y + prose!.h));
+    expect(findOverlaps(layout)).toEqual([]);
+  });
+
+  it("fits any visual inside a narrow phone column", () => {
+    const layout = flowBoard(
+      [visual("portrait", 0.667), visual("gif", 1.25), visual("square", 1)],
+      { width: 390, maxMediaHeight: 420 },
+    );
+    expect(layout.contentWidth).toBeGreaterThan(100);
+    for (const block of layout.blocks) {
+      expect(block.w).toBeLessThanOrEqual(layout.contentWidth + 0.5);
+      expect(block.h).toBeLessThanOrEqual(420 + 0.5);
+    }
+    expect(findOverlaps(layout)).toEqual([]);
+  });
+});

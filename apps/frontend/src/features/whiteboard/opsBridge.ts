@@ -12,6 +12,7 @@ import {
   type TLDefaultColorStyle,
 } from "tldraw";
 import {
+  INTERACTIVE_CONTROLS,
   flowBoard,
   figureGeometry,
   graphGeometry,
@@ -143,8 +144,33 @@ interface BoardBlockRecord {
   id: string;
   kind: BoardBlockKind;
   pair: boolean;
+  /**
+   * Intrinsic width / height of a visual block that can scale to the column
+   * (an environment diagram, an interactive card). The layout uses it to give
+   * the block its natural height instead of a fixed one, which is what used to
+   * crop a diagram inside a frame that was too short for it.
+   */
+  aspect?: number;
 }
 const blockRegistry = new WeakMap<Editor, BoardBlockRecord[]>();
+/**
+ * A picture's true height is only known once it decodes, which can be after the
+ * blocks below it were placed. This hook lets the renderer ask the panel for a
+ * fresh pass, so a late-arriving size can never leave two blocks overlapping.
+ */
+const relayoutHooks = new WeakMap<Editor, () => void>();
+
+export function onRelayoutRequest(editor: Editor, handler: () => void): void {
+  relayoutHooks.set(editor, handler);
+}
+
+function requestRelayout(editor: Editor): void {
+  try {
+    relayoutHooks.get(editor)?.();
+  } catch {
+    // A layout hint must never break the op that asked for it.
+  }
+}
 let blockSequence = 0;
 const lastZoom = new WeakMap<Editor, number>();
 /** Screen space reserved for the fixed app header above the board. */
@@ -152,6 +178,25 @@ const TOP_CHROME = 124;
 /** Screen space reserved for the chat dock below the lesson. */
 const BOTTOM_CHROME = 250;
 const BOTTOM_CHROME_COMPACT = 240;
+
+/**
+ * The part of the window a lesson may use: below the app header and above the
+ * chat dock. Everything that has to be visible at once (a whole picture, a
+ * whole diagram) is sized against this, and the verification script reads the
+ * same numbers from the board report instead of guessing its own.
+ */
+export function readingArea(canvas: { width: number; height: number }): {
+  top: number;
+  bottom: number;
+  height: number;
+  width: number;
+} {
+  const compact = canvas.width < 900;
+  const dock = Math.min(compact ? BOTTOM_CHROME_COMPACT : BOTTOM_CHROME, canvas.height * 0.28);
+  const top = TOP_CHROME;
+  const bottom = Math.max(top + 60, canvas.height - dock);
+  return { top, bottom, height: bottom - top, width: canvas.width };
+}
 /** Height of the laid-out document, so scrolling stops at the lesson end. */
 const lastLayout = new WeakMap<Editor, { height: number; blocks: BoardDebugBlock[] }>();
 
@@ -172,6 +217,25 @@ function blockKindFor(op: WhiteboardOperation): BoardBlockKind {
     default:
       return "text";
   }
+}
+
+/**
+ * The intrinsic shape of a visual block (Phase 19).
+ *
+ * An environment diagram and an interactive card are drawn to a known ratio,
+ * so their block can be sized from its width instead of guessed at a fixed
+ * height. Undefined means "measure the shapes and keep their own height".
+ */
+function visualAspectFor(op: WhiteboardOperation): number | undefined {
+  if (op.type === "create_environment") {
+    const kind = String(op.payload.kind ?? "cell");
+    if (kind === "map") return 16 / 9;
+    if (kind === "timeline") return undefined;
+    return 3 / 2;
+  }
+  // An interactive card is UI, not a picture: its height comes from the number
+  // of controls it carries (see create_interactive), never from a ratio.
+  return undefined;
 }
 
 /** Media that reads better with the explanation that follows it beside it. */
@@ -265,6 +329,12 @@ export function onBoardViewChange(
   return unsubscribe;
 }
 
+export interface BoardDebugReport {
+  height: number;
+  blocks: BoardDebugBlock[];
+  readingArea: { top: number; bottom: number; height: number; width: number };
+}
+
 export interface BoardDebugBlock {
   id: string;
   kind: string;
@@ -299,7 +369,7 @@ interface BlockGeometry {
 export function reflowBoard(
   editor: Editor,
   canvasSize: { width: number; height: number },
-): { height: number; blocks: BoardDebugBlock[] } {
+): BoardDebugReport {
   const registry = blockRegistry.get(editor) ?? [];
   const byBlock = new Map<string, TLShapeId[]>();
   for (const id of editor.getCurrentPageShapeIds()) {
@@ -344,32 +414,61 @@ export function reflowBoard(
     });
   }
 
-  if (geometry.length === 0) return { height: 0, blocks: [] };
+  if (geometry.length === 0) {
+    return { height: 0, blocks: [], readingArea: readingArea(canvasSize) };
+  }
+
+  /**
+   * A picture's ratio comes from the ASSET, not from the shape's current size: a
+   * shape once placed at the wrong height would otherwise teach the layout its
+   * own distortion and keep it forever.
+   */
+  const intrinsicAspect = (shapeId: TLShapeId): number | undefined => {
+    const shape = editor.getShape(shapeId);
+    if (!shape || shape.type !== "image") return undefined;
+    const recorded = shape.meta as { naturalW?: number; naturalH?: number };
+    if ((recorded.naturalW ?? 0) > 0 && (recorded.naturalH ?? 0) > 0) {
+      return recorded.naturalW! / recorded.naturalH!;
+    }
+    const props = shape.props as { assetId?: unknown; w?: number; h?: number };
+    const asset = props.assetId
+      ? (editor.getAsset(props.assetId as never) as { props?: { w?: number; h?: number } } | undefined)
+      : undefined;
+    const assetWidth = asset?.props?.w ?? 0;
+    const assetHeight = asset?.props?.h ?? 0;
+    if (assetWidth > 0 && assetHeight > 0) return assetWidth / assetHeight;
+    const shapeWidth = props.w ?? 0;
+    const shapeHeight = props.h ?? 0;
+    return shapeWidth > 0 && shapeHeight > 0 ? shapeWidth / shapeHeight : undefined;
+  };
 
   const blocks: BoardBlock[] = geometry.map((entry) => {
     const aspect =
       entry.record.kind === "media" && entry.imageIds.length > 0
-        ? entry.w / Math.max(1, entry.h)
-        : undefined;
+        ? intrinsicAspect(entry.imageIds[0]!)
+        : entry.record.aspect;
     return {
       id: entry.record.id,
       kind: entry.record.kind,
       height: entry.h,
       aspect,
+      // 56 units: the panel's heading and its two-line caption.
+      minHeight: entry.record.aspect ? 56 : undefined,
       // Only a single-image block is safe to pair: a figure or table keeps its
       // internal geometry, so squeezing it beside prose would overlap.
       pairWithNext: entry.record.pair && entry.imageIds.length > 0,
     };
   });
 
+  // Widths come from the engine's own defaults: one source of truth for the
+  // reading measure and the media ceiling (a local override here silently
+  // defeated the widths the rest of the board was created at).
   const layout = flowBoard(blocks, {
-    width: Math.max(320, canvasSize.width),
-    margin: 48,
-    maxTextWidth: 720,
-    maxMediaWidth: 1120,
-    gutter: 32,
-    pairMinWidth: 980,
-    sectionGap: 34,
+    width: Math.max(180, canvasSize.width),
+    // A visual may be complete yet taller than the window, and a visual taller
+    // than the reading area is not visible by default. Cap it there; it keeps
+    // its ratio and gives up width instead of losing its bottom.
+    maxMediaHeight: readingArea(canvasSize).height,
   });
   const targets = new Map(layout.blocks.map((block) => [block.id, block]));
 
@@ -384,9 +483,11 @@ export function reflowBoard(
       const imageId = entry.imageIds[0]!;
       const bounds = editor.getShapePageBounds(imageId);
       if (bounds && bounds.w > 0) {
-        const aspect = bounds.w / Math.max(1, bounds.h);
+        // Use BOTH numbers the engine decided: when the height ceiling bit, the
+        // width shrank with the ratio, and deriving one from the other would
+        // put the picture back at a height the block below did not reserve.
         const width = target.w;
-        const height = Math.round(width / aspect);
+        const height = target.h;
         editor.updateShapes([
           { id: imageId, type: "image", props: { w: width, h: height } },
         ] as never);
@@ -406,6 +507,22 @@ export function reflowBoard(
         }
         offsetY = height - (entry.y + entry.h - (entry.y + entry.h));
         offsetY = 0;
+      }
+    }
+
+    // A visual with a declared ratio (a cell, a map) is scaled to the width the
+    // layout gave it, so the frame and the block agree on height.
+    if (entry.record.aspect && entry.otherIds.length === 1) {
+      const frameId = entry.otherIds[0]!;
+      const frame = editor.getShape(frameId);
+      if (frame && frame.type === "geo") {
+        editor.updateShapes([
+          {
+            id: frameId,
+            type: "geo",
+            props: { w: target.w, h: target.h },
+          },
+        ] as never);
       }
     }
 
@@ -435,6 +552,7 @@ export function reflowBoard(
 
   return {
     height: layout.height,
+    readingArea: readingArea(canvasSize),
     blocks: layout.blocks.map((block) => {
       const record = geometry.find((entry) => entry.record.id === block.id)?.record;
       return {
@@ -658,7 +776,7 @@ function chalkColumn(
   // moved the old 86%-of-canvas strip to these two widths so the layout engine
   // and the shapes agree on where a block starts.
   const marginX = scale(48, size);
-  const contentW = Math.max(280, canvasSize.width - marginX * 2);
+  const contentW = Math.max(140, canvasSize.width - marginX * 2);
   // These caps must match packages/shared/src/boardLayout.ts (maxTextWidth /
   // maxMediaWidth), or a block is created at one width and laid out at another.
   const w =
@@ -866,11 +984,17 @@ export function applyOpToEditor(
     id: `blk-${(blockSequence += 1).toString(36)}`,
     kind: blockKindFor(op),
     pair: pairsWithNext(op),
+    aspect: visualAspectFor(op),
   };
   const registry = blockRegistry.get(editor) ?? [];
   registry.push(block);
   blockRegistry.set(editor, registry);
 
+  // The op's own objectId goes on every shape it created too, so an image or a
+  // table is as addressable as a frame (reveal, hide, annotate, focus).
+  const objectId =
+    op.objectId ??
+    (typeof op.payload.objectId === "string" ? op.payload.objectId : undefined);
   const tagged = fresh.flatMap((id) => {
     const shape = editor.getShape(id);
     if (!shape) return [];
@@ -882,6 +1006,7 @@ export function applyOpToEditor(
           ...shape.meta,
           blockId: block.id,
           blockKind: block.kind,
+          ...(objectId ? { objectId } : {}),
         },
       },
     ];
@@ -932,6 +1057,309 @@ function nudgeRow(
  * camera pans to the newest chalk; erasing happens only via the explicit
  * Clear orb or the end-of-lesson ritual.
  */
+/** Chart proportions: the same box for every graph, so charts line up. */
+function chartGeometryFor(width: number): {
+  width: number;
+  height: number;
+  marginLeft: number;
+  marginRight: number;
+  marginTop: number;
+  marginBottom: number;
+  titleHeight: number;
+  plotWidth: number;
+  plotHeight: number;
+} {
+  const marginLeft = 54;
+  const marginRight = 20;
+  const marginTop = 14;
+  const marginBottom = 40;
+  const titleHeight = 34;
+  const height = Math.round(width * 0.62);
+  return {
+    width,
+    height,
+    marginLeft,
+    marginRight,
+    marginTop,
+    marginBottom,
+    titleHeight,
+    plotWidth: Math.max(80, width - marginLeft - marginRight),
+    plotHeight: Math.max(60, height - titleHeight - marginTop - marginBottom),
+  };
+}
+
+/** Compact number for a tick label: 0, 2.5, 10 (never 2.5000000001). */
+function tickText(value: number): string {
+  if (Math.abs(value) >= 100) return String(Math.round(value));
+  const rounded = Math.round(value * 100) / 100;
+  return String(rounded);
+}
+
+/**
+ * Draw a complete chart (Phase 19).
+ *
+ * A chart is not "a title and two lines": the learner needs the axes with their
+ * numbers, both axis labels and the curve itself, all inside the frame. The old
+ * version drew two bare axis rectangles, no ticks, a combined "x / y" caption
+ * under the plot, and a `draw` curve that tldraw never rendered. This builds
+ * every part with real shapes and returns the height it actually used.
+ */
+function drawChart(
+  editor: Editor,
+  input: {
+    geometry: ReturnType<typeof graphGeometry>;
+    x: number;
+    y: number;
+    width: number;
+    color: TLDefaultColorStyle;
+  },
+): { y: number; height: number; shapes: TLShape[] } {
+  const { geometry, x, y, color } = input;
+  const box = chartGeometryFor(input.width);
+  const shapes: TLShape[] = [];
+  const keep = (id: TLShapeId) => {
+    const shape = editor.getShape(id);
+    if (shape) shapes.push(shape);
+    return shape;
+  };
+
+  const plotLeft = x + box.marginLeft;
+  const plotTop = y + box.titleHeight + box.marginTop;
+  const toX = (u: number) => plotLeft + u * box.plotWidth;
+  const toY = (v: number) => plotTop + v * box.plotHeight;
+  const axisX = toX(geometry.axes.x0);
+  const axisY = toY(geometry.axes.y0);
+
+  if (geometry.title) {
+    const titleId = newId();
+    editor.createShapes([
+      {
+        id: titleId,
+        type: "text",
+        x,
+        y,
+        props: {
+          richText: toRichText(geometry.title),
+          color,
+          autoSize: false,
+          w: box.width,
+          scale: CHALK_SCALE,
+        },
+      },
+    ]);
+    keep(titleId);
+  }
+
+  // The two axes, drawn as arrows so each one shows its direction.
+  const xAxisId = newId();
+  editor.createShapes([
+    {
+      id: xAxisId,
+      type: "arrow",
+      x: toX(0),
+      y: axisY,
+      props: {
+        start: { x: 0, y: 0 },
+        end: { x: box.plotWidth, y: 0 },
+        color,
+        arrowheadEnd: "arrow",
+        arrowheadStart: "none",
+      },
+    },
+  ]);
+  keep(xAxisId);
+  const yAxisId = newId();
+  editor.createShapes([
+    {
+      id: yAxisId,
+      type: "arrow",
+      x: axisX,
+      y: plotTop,
+      props: {
+        // From the bottom of the plot up to the top, arrowhead at the top.
+        start: { x: 0, y: box.plotHeight },
+        end: { x: 0, y: 0 },
+        color,
+        arrowheadEnd: "arrow",
+        arrowheadStart: "none",
+      },
+    },
+  ]);
+  keep(yAxisId);
+
+  // Tick marks with their numbers, so the reader can name a value.
+  for (const tick of geometry.xTicks) {
+    const tickX = toX(tick.position);
+    if (tickX < plotLeft - 1 || tickX > plotLeft + box.plotWidth + 1) continue;
+    const markId = newId();
+    editor.createShapes([
+      {
+        id: markId,
+        type: "line",
+        x: tickX,
+        y: axisY,
+        props: {
+          color,
+          dash: "solid",
+          size: "s",
+          spline: "line",
+          scale: 1,
+          points: {
+            a: { id: "a", index: "a1" as never, x: 0, y: 0 },
+            b: { id: "b", index: "a2" as never, x: 0, y: 6 },
+          },
+        },
+      },
+    ]);
+    keep(markId);
+    const textId = newId();
+    editor.createShapes([
+      {
+        id: textId,
+        type: "text",
+        x: tickX - 30,
+        y: axisY + 8,
+        props: {
+          richText: toRichText(tickText(tick.value)),
+          color,
+          autoSize: false,
+          w: 60,
+          scale: CHALK_SCALE * 0.55,
+        },
+      },
+    ]);
+    keep(textId);
+  }
+  for (const tick of geometry.yTicks) {
+    const tickY = toY(tick.position);
+    if (tickY < plotTop - 1 || tickY > plotTop + box.plotHeight + 1) continue;
+    const markId = newId();
+    editor.createShapes([
+      {
+        id: markId,
+        type: "line",
+        x: axisX - 6,
+        y: tickY,
+        props: {
+          color,
+          dash: "solid",
+          size: "s",
+          spline: "line",
+          scale: 1,
+          points: {
+            a: { id: "a", index: "a1" as never, x: 0, y: 0 },
+            b: { id: "b", index: "a2" as never, x: 6, y: 0 },
+          },
+        },
+      },
+    ]);
+    keep(markId);
+    const textId = newId();
+    editor.createShapes([
+      {
+        id: textId,
+        type: "text",
+        x: plotLeft - box.marginLeft - 2,
+        y: tickY - 9,
+        props: {
+          richText: toRichText(tickText(tick.value)),
+          color,
+          autoSize: false,
+          w: box.marginLeft + 4,
+          scale: CHALK_SCALE * 0.55,
+        },
+      },
+    ]);
+    keep(textId);
+  }
+
+  // The curve: one polyline per unbroken run, in the plot's own coordinates.
+  let run: Array<{ x: number; y: number }> = [];
+  const flush = () => {
+    if (run.length < 2) {
+      run = [];
+      return;
+    }
+    const minX = Math.min(...run.map((point) => point.x));
+    const minY = Math.min(...run.map((point) => point.y));
+    const curveId = newId();
+    const points: Record<string, { id: string; index: never; x: number; y: number }> = {};
+    run.forEach((point, index) => {
+      // The index key is what orders the polyline: "a10" sorts before "a2", so
+      // unpadded keys joined the samples out of order and drew a scribble
+      // instead of a curve.
+      const key = String(index + 1).padStart(4, "0");
+      points[`p${key}`] = {
+        id: `p${key}`,
+        index: `a${key}` as never,
+        x: point.x - minX,
+        y: point.y - minY,
+      };
+    });
+    editor.createShapes([
+      {
+        id: curveId,
+        type: "line",
+        x: minX,
+        y: minY,
+        props: { color, dash: "solid", size: "m", spline: "line", scale: 1, points },
+      },
+    ]);
+    keep(curveId);
+    run = [];
+  };
+  for (const point of geometry.points) {
+    if (!point.valid) {
+      flush();
+      continue;
+    }
+    run.push({ x: toX(point.x), y: toY(point.y) });
+  }
+  flush();
+
+  // Axis names, beside the axis each one belongs to.
+  if (geometry.xLabel) {
+    const labelId = newId();
+    editor.createShapes([
+      {
+        id: labelId,
+        type: "text",
+        x: plotLeft,
+        y: plotTop + box.plotHeight + 22,
+        props: {
+          richText: toRichText(geometry.xLabel),
+          color,
+          autoSize: false,
+          w: box.plotWidth,
+          scale: CHALK_SCALE * 0.6,
+        },
+      },
+    ]);
+    keep(labelId);
+  }
+  if (geometry.yLabel) {
+    const labelId = newId();
+    editor.createShapes([
+      {
+        id: labelId,
+        type: "text",
+        x,
+        y: plotTop - 16,
+        props: {
+          richText: toRichText(geometry.yLabel),
+          color,
+          autoSize: false,
+          w: box.marginLeft + 40,
+          scale: CHALK_SCALE * 0.6,
+        },
+      },
+    ]);
+    keep(labelId);
+  }
+
+  return { y, height: box.height + 24, shapes };
+}
+
 function applyOpToEditorUnlaid(
   editor: Editor,
   op: WhiteboardOperation,
@@ -1369,18 +1797,29 @@ function applyOpToEditorUnlaid(
       // asset first, then the shape. Sits in the chalk flow like text so it
       // never overlaps other chalk; caption chalked under the picture.
       const url = String(props.url ?? "");
-      if (!/^https:\/\//.test(url)) break;
+      // Phase 19: a remote https illustration, an uploaded file served by this
+      // app, or a bundled asset. A protocol-relative "//host" is still refused.
+      if (!/^https:\/\//.test(url) && !/^\/(?!\/)/.test(url)) break;
+      const mime = /\.gif(?:$|\?)/i.test(url)
+        ? "image/gif"
+        : /\.jpe?g(?:$|\?)/i.test(url)
+          ? "image/jpeg"
+          : /\.webp(?:$|\?)/i.test(url)
+            ? "image/webp"
+            : /\.svg(?:$|\?)/i.test(url)
+              ? "image/svg+xml"
+              : "image/png";
+      const animated = mime === "image/gif" || mime === "image/webp";
       const { x, w: colW } = chalkColumn(canvasSize, size, "media");
-      // Spec §7: the visual is a meaningful part of the lesson — show it
-      // LARGE (most of the chalk column, never a tiny stamp) while staying
-      // inside the usable board (0.2 top margin → 0.66 answer-bar zone).
-      const imgW = Math.min(
-        Math.max(scale(Number(props.w ?? 320), size), 200),
-        Math.round(colW * 0.85),
+      // Phase 19: an educational picture uses the whole media column and keeps
+      // its own aspect ratio. The old code also capped the height by a fraction
+      // of the VIEWPORT, which shrank a tall picture to a stamp for no reason;
+      // the document now grows instead.
+      const imgW = Math.round(colW);
+      const declared = Number(props.aspect);
+      const imgH = Math.round(
+        imgW / (Number.isFinite(declared) && declared > 0 ? declared : 4 / 3),
       );
-      const usableH = canvasSize.height * (BOTTOM_FRACTION - 0.2);
-      const maxImgH = Math.round(usableH * 0.85);
-      const imgH = Math.min(Math.round(imgW * 0.75), maxImgH); // placeholder until the real aspect ratio loads
       const y = flowY(editor, size, canvasSize);
       const placeY = placeAtCursor(y);
       // tldraw v3.15 has no createAssetId export — ids are the plain
@@ -1396,8 +1835,8 @@ function applyOpToEditorUnlaid(
             name: "tutor illustration",
             w: imgW,
             h: imgH,
-            mimeType: "image/png",
-            isAnimated: false,
+            mimeType: mime,
+            isAnimated: animated,
           },
           meta: {},
         } as never,
@@ -1430,11 +1869,35 @@ function applyOpToEditorUnlaid(
       };
       probe.onload = () => {
         try {
+          // Decode before the shape counts as ready, so a half-painted image is
+          // never shown as finished artwork.
           const natural = probe.naturalWidth || 1;
           const naturalH = probe.naturalHeight || 1;
-          const realH = Math.min(Math.round((imgW * naturalH) / natural), maxImgH);
-          const realW = Math.round((realH * natural) / naturalH);
-          editor.updateShapes([{ id, type: "image", props: { w: realW, h: realH } }]);
+          const realW = imgW;
+          const realH = Math.max(1, Math.round((imgW * naturalH) / natural));
+          const current = editor.getShape(id);
+          editor.updateShapes([
+            {
+              id,
+              type: "image",
+              props: { w: realW, h: realH },
+              // The intrinsic size is the reference the layout trusts from now
+              // on, whatever the shape is later scaled to.
+              meta: { ...current?.meta, naturalW: natural, naturalH },
+            },
+          ] as never);
+          // Keep the asset honest too, so tldraw's own placeholder box matches.
+          const asset = editor.getAsset(assetId as never) as
+            | { id: unknown; type: "image"; typeName: "asset"; props: Record<string, unknown>; meta: unknown }
+            | undefined;
+          if (asset) {
+            editor.updateAssets([
+              {
+                ...asset,
+                props: { ...asset.props, w: natural, h: naturalH },
+              },
+              ] as never);
+          }
           const b = editor.getShapePageBounds(id);
           if (b) {
             advanceCursor(editor, b.y + b.h + 30);
@@ -1442,6 +1905,7 @@ function applyOpToEditorUnlaid(
               editor.updateShapes([{ id: captionId, type: "text", y: b.y + b.h + 10 }]);
             }
           }
+          requestRelayout(editor);
           drawFocusRing(editor, id, props.focus);
         } catch {
           // Never let resize/cleanup crash the caller.
@@ -1536,8 +2000,14 @@ function applyOpToEditorUnlaid(
       // renders inside that frame (see getObjectScreenRect).
       const { x, w } = chalkColumn(canvasSize, size, "media");
       const y = flowY(editor, size, canvasSize);
-      const title = String(props.title ?? "Environment");
-      const height = props.kind === "timeline" ? scale(190, size) : scale(260, size);
+      const kind = String(props.kind ?? "cell");
+      // The frame reserves the height the diagram actually needs at this
+      // width (a fixed 260 units cropped every cell that was drawn larger).
+      const entries = Array.isArray(props.entries) ? props.entries.length : 0;
+      const height =
+        kind === "timeline"
+          ? Math.max(scale(190, size), scale(96, size) + entries * scale(26, size))
+          : Math.round(w / (kind === "map" ? 16 / 9 : 3 / 2));
       const id = newId();
       editor.createShapes([
         {
@@ -1582,9 +2052,17 @@ function applyOpToEditorUnlaid(
     case "create_interactive": {
       // Same contract as an environment: a frame in the flow, with the live
       // controls rendered inside it.
+      const kind = String(props.kind ?? "force_diagram");
       const { x, w } = chalkColumn(canvasSize, size, "media");
       const y = flowY(editor, size, canvasSize);
-      const height = scale(210, size);
+      // Content-sized frame: title + readouts + one row per control, so the
+      // controls inside can never be clipped by a guessed height.
+      const controlRows = INTERACTIVE_CONTROLS[kind as keyof typeof INTERACTIVE_CONTROLS]?.length ?? 2;
+      const height = Math.min(
+        Math.round(scale(132 + controlRows * 46, size)),
+        // Never taller than the space a learner can actually see at once.
+        readingArea(canvasSize).height,
+      );
       const id = newId();
       editor.createShapes([
         {
@@ -1743,128 +2221,22 @@ function applyOpToEditorUnlaid(
         yLabel: typeof props.yLabel === "string" ? props.yLabel : undefined,
       });
       const { x: columnX, w: columnW } = chalkColumn(canvasSize, size, "media");
-      const boxW = Math.min(columnW, 560);
-      const boxH = Math.min(340, size * 0.45);
-      const originY = structuralY(editor, canvasSize);
-      const originX = columnX;
-
-      if (geometry.title) {
-        const titleId = newId();
-        editor.createShapes([
-          {
-            id: titleId,
-            type: "text",
-            x: originX,
-            y: originY,
-            props: {
-              richText: toRichText(geometry.title),
-              color,
-              autoSize: false,
-              w: boxW,
-              scale: CHALK_SCALE,
-            },
-          },
+      const chart = drawChart(editor, {
+        geometry,
+        x: columnX,
+        y: structuralY(editor, canvasSize),
+        // The chart scales with the column, and its height follows its own
+        // ratio instead of a fraction of a stale canvas size.
+        width: Math.min(columnW, 760),
+        color,
+      });
+      for (const shape of chart.shapes) {
+        editor.updateShapes([
+          { id: shape.id, type: shape.type, meta: { ...shape.meta, structural: true } } as never,
         ]);
-        const titleShape = editor.getShape(titleId);
-        if (titleShape) created.push(titleShape);
       }
-
-      const plotY = originY + (geometry.title ? 48 : 0);
-      const axisId = newId();
-      editor.createShapes([
-        {
-          id: axisId,
-          type: "geo",
-          x: originX,
-          y: plotY + geometry.axes.y0 * boxH,
-          props: { geo: "rectangle", w: boxW, h: 2, color, fill: "solid", dash: "solid" },
-        },
-      ]);
-      const yAxisId = newId();
-      editor.createShapes([
-        {
-          id: yAxisId,
-          type: "geo",
-          x: originX + geometry.axes.x0 * boxW,
-          y: plotY + geometry.axes.y0 * boxH - boxH,
-          props: { geo: "rectangle", w: 2, h: boxH, color, fill: "solid", dash: "solid" },
-        },
-      ]);
-
-      let run: Array<{ x: number; y: number }> = [];
-      const flushRun = () => {
-        if (run.length < 2) {
-          run = [];
-          return;
-        }
-        const minX = Math.min(...run.map((point) => point.x));
-        const minY = Math.min(...run.map((point) => point.y));
-        const curveId = newId();
-        editor.createShapes([
-          {
-            id: curveId,
-            type: "draw",
-            x: originX + minX,
-            y: plotY + minY,
-            props: {
-              segments: [
-                {
-                  type: "free",
-                  points: run.map((point) => ({
-                    x: point.x - minX,
-                    y: point.y - minY,
-                    z: 0.5,
-                  })),
-                },
-              ],
-              color,
-              size: "m",
-              fill: "none",
-            },
-          },
-        ]);
-        const curve = editor.getShape(curveId);
-        if (curve) created.push(curve);
-        run = [];
-      };
-      for (const point of geometry.points) {
-        if (!point.valid) {
-          flushRun();
-          continue;
-        }
-        run.push({ x: point.x * boxW, y: point.y * boxH });
-      }
-      flushRun();
-
-      const labelId = newId();
-      editor.createShapes([
-        {
-          id: labelId,
-          type: "text",
-          x: originX,
-          y: plotY + boxH + 6,
-          props: {
-            richText: toRichText(
-              [geometry.xLabel, geometry.yLabel].filter(Boolean).join(" / ") ||
-                `${geometry.xRange.min} to ${geometry.xRange.max}`,
-            ),
-            color,
-            autoSize: false,
-            w: boxW,
-            scale: CHALK_SCALE * 0.7,
-          },
-        },
-      ]);
-      advanceCursor(editor, plotY + boxH + 70);
-      commitPanel(editor, plotY + boxH + 90);
-      for (const id of [axisId, yAxisId, labelId]) {
-        const shape = editor.getShape(id);
-        if (shape) {
-          editor.updateShapes([
-            { id, type: shape.type, meta: { ...shape.meta, structural: true } } as never,
-          ]);
-        }
-      }
+      advanceCursor(editor, chart.y + chart.height);
+      commitPanel(editor, chart.y + chart.height + 16);
       break;
     }
 
@@ -1903,11 +2275,21 @@ function applyOpToEditorUnlaid(
         if (editor.getShape(titleId)) enqueueChalk(editor, titleId);
       }
       const plotTop = top + (geometry.title ? 44 : 0);
+      // The figure's own coordinates are fractions of a plot area. That area
+      // used to be a hard-coded 160 units tall with 64-unit boxes, so a long
+      // flowchart's last row fell outside it and a wrapped label spilled out of
+      // its box. The area now grows with the number of rows the geometry asks
+      // for, and every box takes its own share of it.
+      const largestY = Math.max(...geometry.parts.map((part) => part.y));
+      const plotH = Math.round(
+        Math.max(240, ((largestY + 0.26) / 0.62) * 240),
+      );
       const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
       for (const part of geometry.parts) {
         const px = x + part.x * w;
-        const py = plotTop + part.y * 160;
+        const py = plotTop + part.y * plotH;
         const pw = Math.max(90, part.w * w);
+        const ph = Math.max(64, Math.round(part.h * plotH));
         const boxId = newId();
         editor.createShapes([
           {
@@ -1918,7 +2300,7 @@ function applyOpToEditorUnlaid(
             props: {
               geo: "rectangle",
               w: pw,
-              h: 64,
+              h: ph,
               color,
               fill: "none",
               dash: "solid",
@@ -1930,7 +2312,7 @@ function applyOpToEditorUnlaid(
             },
           },
         ]);
-        placed.push({ x: px, y: py, w: pw, h: 64 });
+        placed.push({ x: px, y: py, w: pw, h: ph });
         const shape = editor.getShape(boxId);
         if (shape) {
           editor.updateShapes([
@@ -1966,8 +2348,8 @@ function applyOpToEditorUnlaid(
           }
         }
       }
-      advanceCursor(editor, plotTop + 300);
-      commitPanel(editor, plotTop + 320);
+      advanceCursor(editor, plotTop + plotH + 24);
+      commitPanel(editor, plotTop + plotH + 40);
       break;
     }
 

@@ -130,14 +130,19 @@ function niceTicks(min: number, max: number, count = 5): number[] {
 export function graphGeometry(data: GraphData, samples = 80): GraphGeometry {
   const xMin = data.xMin ?? DEFAULT_RANGE.xMin;
   const xMax = data.xMax ?? DEFAULT_RANGE.xMax;
-  const yMin = data.yMin ?? DEFAULT_RANGE.yMin;
+  const requestedYMin = data.yMin;
   const yMax = data.yMax ?? DEFAULT_RANGE.yMax;
-  const width = xMax - xMin || 1;
-  const height = yMax - yMin || 1;
 
   let raw: Array<{ x: number; y: number; valid: boolean }> = [];
   if (data.expression) {
-    raw = sampleGraph(data.expression, {}, { xMin, xMax, yMin, yMax }, samples);
+    // Sampled against a provisional range only to discover the values; the
+    // shape of the curve below is the same either way.
+    raw = sampleGraph(
+      data.expression,
+      {},
+      { xMin, xMax, yMin: requestedYMin ?? DEFAULT_RANGE.yMin, yMax },
+      samples,
+    );
   } else if (data.points?.length) {
     raw = data.points.map((point) => ({
       x: point.x,
@@ -145,6 +150,18 @@ export function graphGeometry(data: GraphData, samples = 80): GraphGeometry {
       valid: Number.isFinite(point.x) && Number.isFinite(point.y),
     }));
   }
+
+  /**
+   * A chart of a quantity that cannot be negative (a rate, a price, a count)
+   * gets a zero baseline unless the caller asked otherwise. The default range
+   * started at -5, which spent half the plot on values the lesson never has and
+   * left the axes in the middle of the frame.
+   */
+  const values = raw.filter((point) => point.valid).map((point) => point.y);
+  const nonNegative = values.length > 0 && values.every((value) => value >= 0);
+  const yMin = requestedYMin ?? (nonNegative ? 0 : DEFAULT_RANGE.yMin);
+  const width = xMax - xMin || 1;
+  const height = yMax - yMin || 1;
 
   const points: GraphPoint[] = raw.map((point) => ({
     x: (point.x - xMin) / width,

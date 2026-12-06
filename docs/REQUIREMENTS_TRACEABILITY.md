@@ -309,7 +309,22 @@ not built.
 | A20 | Predictive learning from the prerequisite graph | Fully implemented as a rule-based forecast | `predictNextConcepts`: ready / practise / needs-prerequisite per seeded concept, blockers named with their evidence, exposed at `GET /api/learner/forecast` and shown as "What to work on next". It is deterministic rules, not a trained model, and covers only the seeded curriculum | 16 |
 | A21 | Layers stay independent; orchestrator coordinates; persona never changes pedagogy | Fully implemented | `decidePedagogy` has no persona input; `persona-parity.test.ts` + benchmark parity; reflection is persona-blind | - |
 | A22 | No arbitrary LLM code, validated actions, deterministic maths | Fully implemented | zod board ops, deterministic graders, composed decisions | - |
-| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to S (19), 827 tests, benchmark floor, and the measured board-layout check (`scripts/verify-board-layout.mjs`) | ongoing |
+| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to S (19), 841 tests, benchmark floor, plus two measured browser checks: board layout (`scripts/verify-board-layout.mjs`) and visual rendering (`scripts/verify-visual-rendering.mjs`, 1456 assertions) | ongoing |
+
+### Phase 19 verification (this phase's exit)
+
+| Claim | How it is proven |
+|---|---|
+| No educational visual is clipped, at any viewport or zoom | `scripts/verify-visual-rendering.mjs`: 1456 checks over 7 viewports x 4 zoom levels, all passing |
+| Pictures keep their intrinsic aspect ratio and are never stretched | per-image ratio compared with `naturalWidth/naturalHeight` (within 2%) in the same run |
+| Every picture decodes before it counts as rendered | `decoded` assertion per image, per viewport |
+| Diagrams are sized to what they draw | cell frame `906x604` with an `890x535` drawing inside it; `packages/shared/tests/boardLayout.test.ts` ceiling/floor cases |
+| Charts are complete: axes, ticks, labels, curve | `drawChart` + `packages/shared/tests/graph-charts.test.ts`, `apps/frontend/tests/opsFigures.test.ts` |
+| A tutor-style expression plots | implicit multiplication in `evaluateExpression`, 80/80 samples in the same tests |
+| Panels sit inside their block and never cover other content | `useBoardAnchors`, `getObjectScreenRect`, `drawing inside its frame` assertions |
+| A late-decoding image cannot leave blocks overlapping | `onRelayoutRequest` after decode; overlap count 0 in both board checks |
+| Nothing existing regressed | shared 415, backend 318, frontend 108; scenarios 19/0/0; `verify-board-layout.mjs` still passes |
+| Deliberate limits | whole-first/zoom-second scaling, fixed chat dock overlay, closed function set - `docs/PHASE19_VISUAL_RENDERING.md` section 6 |
 
 ### Phase 18 verification (this phase's exit)
 
