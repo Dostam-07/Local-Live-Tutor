@@ -5,6 +5,7 @@ export * from "./turnState.js";
 export * from "./endpointing.js";
 export * from "./interruption.js";
 export * from "./board.js";
+export * from "./boardLayout.js";
 export * from "./dialogue.js";
 export * from "./mathSpeech.js";
 export * from "./languageDetect.js";

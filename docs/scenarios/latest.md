@@ -1,6 +1,6 @@
 # Acceptance scenario baseline (Phase 0)
 
-Generated: 2026-12-06T15:09:11.053Z
+Generated: 2026-12-06T16:21:08.177Z
 
 Scenarios: **19** | pass **19** | gap **0** | fail **0**
 
@@ -30,8 +30,8 @@ Owning phase(s): 1, 3, 5
 
 | Check | Status | Detail |
 |---|---|---|
-| explains | pass | 284 chars, 6 board ops |
-| uses-board | pass | chalked 6 op(s) |
+| explains | pass | 284 chars, 5 board ops |
+| uses-board | pass | chalked 5 op(s) |
 | strategy-change | pass | third confusion request switched to demonstrate via visual (rung similar_example) |
 | stays-in-lesson | pass | every hint turn returned to the same plan task |
 

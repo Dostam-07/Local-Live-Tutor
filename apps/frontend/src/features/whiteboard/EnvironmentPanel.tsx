@@ -5,41 +5,64 @@
  * adds one entry at a time, and this panel replays the board log into the same
  * picture for the student. The markers are schematic and the caption says so.
  */
+import type { Editor } from "tldraw";
 import {
   environmentFromOps,
   type Environment,
 } from "@local-live-tutor/shared";
 
+import { useBoardAnchors } from "./useBoardAnchors";
+
 export function EnvironmentPanel({
+  editor,
   ops,
 }: {
+  /** The board editor, so the panel can follow its block while scrolling. */
+  editor: Editor | null;
   ops: ReadonlyArray<{ type: string; payload: Record<string, unknown> }>;
 }) {
   const environments = environmentFromOps(ops);
+  const anchors = useBoardAnchors(
+    editor,
+    environments.map((entry) => entry.objectId),
+  );
   if (environments.length === 0) return null;
 
   return (
-    <div className="pointer-events-auto absolute bottom-72 right-28 z-30 w-[min(300px,70vw)] space-y-2">
-      {environments.map(({ objectId, environment }) => (
-        <figure
-          key={objectId}
-          data-testid="environment-panel"
-          className="rounded-xl border border-white/15 bg-black/60 p-3 text-[#f0ead9] backdrop-blur-sm"
-        >
-          <figcaption>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#F5B731]">
-              {environment.kind}
-            </p>
-            <p className="text-sm font-semibold text-[#f8fafc]">{environment.title}</p>
-          </figcaption>
-          {environment.kind === "timeline" ? (
-            <Timeline environment={environment} />
-          ) : (
-            <Diagram environment={environment} />
-          )}
-          <p className="mt-1 text-[10px] leading-snug text-[#a8a29a]">{environment.caption}</p>
-        </figure>
-      ))}
+    <div className="pointer-events-none absolute inset-0 z-20">
+      {environments.map(({ objectId, environment }) => {
+        const anchor = anchors[objectId];
+        if (!anchor) return null;
+        return (
+          <figure
+            key={objectId}
+            data-testid="environment-panel"
+            style={{
+              position: "fixed",
+              left: anchor.left,
+              top: anchor.top,
+              width: anchor.width,
+              height: anchor.height,
+            }}
+            className="pointer-events-auto flex flex-col overflow-hidden rounded-lg bg-black/55 p-2 text-[#f0ead9]"
+          >
+            <figcaption>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#F5B731]">
+                {environment.kind}
+              </p>
+              <p className="text-sm font-semibold text-[#f8fafc]">{environment.title}</p>
+            </figcaption>
+            <div className="min-h-0 flex-1 overflow-hidden">
+              {environment.kind === "timeline" ? (
+                <Timeline environment={environment} />
+              ) : (
+                <Diagram environment={environment} />
+              )}
+            </div>
+            <p className="mt-1 text-[10px] leading-snug text-[#a8a29a]">{environment.caption}</p>
+          </figure>
+        );
+      })}
     </div>
   );
 }
@@ -53,9 +76,10 @@ function Diagram({ environment }: { environment: Environment }) {
   return (
     <svg
       viewBox="0 0 300 160"
+      preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label={`${environment.kind}: ${entries.map((entry) => entry.label).join(", ")}`}
-      className="mt-1 w-full rounded-lg bg-black/30"
+      className="mt-1 min-h-0 w-full flex-1 rounded-lg bg-black/30"
     >
       {cell ? (
         <>

@@ -309,7 +309,19 @@ not built.
 | A20 | Predictive learning from the prerequisite graph | Fully implemented as a rule-based forecast | `predictNextConcepts`: ready / practise / needs-prerequisite per seeded concept, blockers named with their evidence, exposed at `GET /api/learner/forecast` and shown as "What to work on next". It is deterministic rules, not a trained model, and covers only the seeded curriculum | 16 |
 | A21 | Layers stay independent; orchestrator coordinates; persona never changes pedagogy | Fully implemented | `decidePedagogy` has no persona input; `persona-parity.test.ts` + benchmark parity; reflection is persona-blind | - |
 | A22 | No arbitrary LLM code, validated actions, deterministic maths | Fully implemented | zod board ops, deterministic graders, composed decisions | - |
-| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to S, 818 tests, benchmark floor | ongoing |
+| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to S (19), 827 tests, benchmark floor, and the measured board-layout check (`scripts/verify-board-layout.mjs`) | ongoing |
+
+### Phase 18 verification (this phase's exit)
+
+| Claim | How it is proven |
+|---|---|
+| One engine owns every board position; prose keeps a measure and media uses the width | `packages/shared/tests/boardLayout.test.ts` (9) |
+| Nothing overlaps on the real board at four widths | `scripts/verify-board-layout.mjs`: block rectangles 0 overlaps, shape rectangles 0 overlaps across blocks |
+| Content fills the width and the lesson is one document | width share 0.78 / 0.88 / 0.88 / 0.75, screenshots `docs/images/board-layout-*-{top,bottom}.png` |
+| The board scrolls continuously and the camera stops at the lesson ends | camera-start and camera-end assertions in the same script |
+| Panels sit inside their block; no duplicated titles or cropped diagrams | `useBoardAnchors`, `getObjectScreenRect`, `EnvironmentPanel` / `InteractiveBoardPanel` |
+| Nothing existing regressed | shared 401, backend 318, frontend 108; scenarios 19 / 0 / 0; placeholder guard clean |
+| Deliberate limits | no free-form reflow of a dragged shape, dock is a fixed overlay, text width fixed at creation, mobile toolbar overflow - all in `docs/PHASE18_BOARD_LAYOUT.md` section 6 |
 
 ### Phase 17 verification (this phase's exit)
 

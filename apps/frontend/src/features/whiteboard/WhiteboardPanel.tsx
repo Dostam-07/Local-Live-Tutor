@@ -18,7 +18,13 @@ import {
   UndoIcon,
 } from "../../components/Icons";
 import { useWhiteboardStore } from "../../stores/whiteboardStore";
-import { applyOpToEditor, scheduleChalkRelayout } from "./opsBridge";
+import {
+  applyOpToEditor,
+  panBoard,
+  reflowBoard,
+  scheduleChalkRelayout,
+  scrollToStart,
+} from "./opsBridge";
 import { InteractiveBoardPanel } from "./InteractiveBoardPanel";
 import { EnvironmentPanel } from "./EnvironmentPanel";
 
@@ -51,11 +57,14 @@ export function WhiteboardPanel({
   /** True while the student has drawn a stroke recently (quiet-detection). */
   onDrawingChange?: (drawing: boolean) => void;
 }) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<Editor | null>(null);
   const appliedIdsRef = useRef<Set<string>>(new Set());
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [ready, setReady] = useState(false);
   const [tool, setTool] = useState<"select" | "draw" | "eraser">("select");
+  /** The mounted editor, as state so the anchored panels render after mount. */
+  const [boardEditor, setBoardEditor] = useState<Editor | null>(null);
 
   const ops = useWhiteboardStore((s) => s.ops);
   const loadSession = useWhiteboardStore((s) => s.loadSession);
@@ -107,17 +116,55 @@ export function WhiteboardPanel({
     // async + again after the webfont loads — bounds-at-creation collide).
     // Restore batches keep everything and pan to the latest chalk; live
     // batches erase the oldest chalk to stay inside the board.
-    scheduleChalkRelayout(editor, canvasSize.width > 0 ? canvasSize : size, {
+    const target = canvasSize.width > 0 ? canvasSize : size;
+    scheduleChalkRelayout(editor, target, {
+      // A reload shows the beginning of the lesson; live content follows.
+      follow: !isRestore,
       rolling: !isRestore,
       // Keep the whole session framed as new chalk lands (user spec: every
       // question/steps stay on the board until a new session).
       frameAll: true,
     });
+    if (isRestore) {
+      // The restore pass lays the whole document out; start at the top.
+      requestAnimationFrame(() => {
+        try {
+          scrollToStart(editor, reflowBoard(editor, target));
+        } catch {
+          // Cosmetic only.
+        }
+      });
+    }
   }, [ops, ready, canvasSize]);
+
+  /**
+   * Phase 18: the board is a vertically scrolling document. The panel owns the
+   * wheel in the capture phase so one rule applies everywhere on the surface,
+   * including over an anchored diagram: the wheel moves the lesson, never a
+   * hidden inner scrollbox. Ctrl/cmd + wheel keeps tldraw's zoom.
+   */
+  useEffect(() => {
+    if (!ready) return;
+    const editor = editorRef.current;
+    const container = rootRef.current;
+    if (!editor || !container) return;
+
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      // tldraw's own wheel handler inverts the sign for trackpad-style panning;
+      // a wheel-down must reveal later content, so pan by the raw delta.
+      panBoard(editor, event.deltaX, event.deltaY);
+    };
+    container.addEventListener("wheel", onWheel, { capture: true, passive: false });
+    return () => container.removeEventListener("wheel", onWheel, { capture: true });
+  }, [ready]);
 
   const handleMount = useCallback(
     (editor: Editor) => {
       editorRef.current = editor;
+      setBoardEditor(editor);
       setReady(true);
       onEditorReady?.(editor);
       // Dark board (ADR-0005): run tldraw's dark color scheme so chalk-white
@@ -195,9 +242,35 @@ export function WhiteboardPanel({
     appliedIdsRef.current.clear();
   }, [sessionId]);
 
+  // Layout verification hook: returns the block rectangles the engine produced,
+  // so a browser test can assert "nothing overlaps" instead of eyeballing it.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { __tutorBoard?: () => unknown }).__tutorBoard = () => {
+      const editor = editorRef.current;
+      if (!editor) return { blocks: [], height: 0 };
+      (window as unknown as { __tutorEditor?: unknown }).__tutorEditor = editor;
+      return reflowBoard(editor, {
+        width: canvasSize.width || window.innerWidth,
+        height: canvasSize.height || window.innerHeight,
+      });
+    };
+  }, [canvasSize.height, canvasSize.width]);
+
   return (
-    <div className="relative h-full min-h-0" data-testid="chalkboard-surface">
-      <Tldraw key={sessionId} onMount={handleMount} hideUi />
+    <div
+      ref={rootRef}
+      className="relative h-full min-h-0"
+      data-testid="chalkboard-surface"
+    >
+      <Tldraw
+        key={sessionId}
+        onMount={handleMount}
+        hideUi
+        // Phase 18: the board is a long document, so the wheel scrolls it
+        // vertically instead of only zooming.
+        cameraOptions={{ wheelBehavior: "pan", panSpeed: 1, zoomSpeed: 1 }}
+      />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 top-0 z-10">
         {/* Chalk toolbar (top-left overlay, tldraw UI hidden). */}
         <div className="pointer-events-auto absolute left-3 top-28 flex items-center gap-1 rounded-full border border-white/15 bg-black/35 px-2 py-1 backdrop-blur-sm lg:top-16">
@@ -230,8 +303,8 @@ export function WhiteboardPanel({
             <TrashIcon size={16} />
           </ToolbarButton>
         </div>
-        <InteractiveBoardPanel sessionId={sessionId} ops={ops} />
-        <EnvironmentPanel ops={ops} />
+        <InteractiveBoardPanel sessionId={sessionId} editor={boardEditor} ops={ops} />
+        <EnvironmentPanel editor={boardEditor} ops={ops} />
       </div>
       {!ready && (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-board text-sm text-chalk-dim">

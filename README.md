@@ -44,7 +44,8 @@ You *say* it, *type* it, or *upload a photo/PDF* of your homework — and the tu
 
 ## The interface at a glance
 
-- **Full-screen chalkboard.** No stacked toolbars eating the lesson. The board fills the viewport on both the welcome page and every lesson, and the camera frames the whole session between the floating header and chat dock.
+- **Full-screen chalkboard.** No stacked toolbars eating the lesson. The board fills the viewport on both the welcome page and every lesson.
+- **The lesson is one document.** Headings, prose, diagrams, tables, equations and live widgets are laid out by a single engine (`packages/shared/src/boardLayout.ts`): prose keeps a readable measure, media uses up to 1240 units of width, a diagram can sit beside the explanation that follows it, and a narrow screen falls back to one column. The board scrolls continuously, earlier work stays put, and nothing ever overlaps. Measured at four widths: zero collisions, 75-88% of the viewport width in use (`scripts/verify-board-layout.mjs`).
 - **One action rail.** Voice, Hint, Explain, Quiz, Cards, Write, Upload, Save and Clear live in a vertical glass dock on the right (a scrollable strip on phones).
 - **Floating conversation.** The tutor's live caption, full transcript link and the ask-anything input sit in a translucent dock, so the board stays visible while you talk.
 - **Five ways in.** The welcome board opens with four starter topics (eight more under *More ideas*), plus voice, typing, photo/PDF upload and study-link import.

@@ -7,6 +7,7 @@
  * the board log stays append-only.
  */
 import { useEffect, useState } from "react";
+import type { Editor } from "tldraw";
 import {
   INTERACTIVE_CONTROLS,
   INTERACTIVE_LABELS,
@@ -16,15 +17,23 @@ import {
 } from "@local-live-tutor/shared";
 
 import { api } from "../../lib/api";
+import { useBoardAnchors } from "./useBoardAnchors";
 
 export function InteractiveBoardPanel({
   sessionId,
+  editor,
   ops,
 }: {
   sessionId: string;
+  /** The board editor, so the controls sit inside their own block. */
+  editor: Editor | null;
   ops: ReadonlyArray<{ type: string; payload: Record<string, unknown> }>;
 }) {
   const objects = interactiveObjectsFromOps(ops);
+  const anchors = useBoardAnchors(
+    editor,
+    objects.map((entry) => entry.objectId),
+  );
   const [specs, setSpecs] = useState<Record<string, InteractiveSpec>>({});
   const [error, setError] = useState<string | null>(null);
 
@@ -48,15 +57,23 @@ export function InteractiveBoardPanel({
   if (objects.length === 0) return null;
 
   return (
-    <div className="pointer-events-auto absolute bottom-20 right-14 z-20 w-[min(320px,86vw)] space-y-2">
+    <div className="pointer-events-none absolute inset-0 z-20">
       {objects.map(({ objectId }) => {
         const spec = specs[objectId];
-        if (!spec) return null;
+        const anchor = anchors[objectId];
+        if (!spec || !anchor) return null;
         return (
           <div
             key={objectId}
             data-testid="interactive-object"
-            className="rounded-xl border border-white/15 bg-black/60 p-3 text-[#f0ead9] backdrop-blur-sm"
+            style={{
+              position: "fixed",
+              left: anchor.left,
+              top: anchor.top,
+              width: anchor.width,
+              maxHeight: Math.max(180, anchor.height),
+            }}
+            className="pointer-events-auto overflow-auto rounded-lg bg-black/55 p-3 text-[#f0ead9]"
           >
             <p className="text-[11px] font-semibold uppercase tracking-wide text-[#F5B731]">
               {INTERACTIVE_LABELS[spec.kind]}

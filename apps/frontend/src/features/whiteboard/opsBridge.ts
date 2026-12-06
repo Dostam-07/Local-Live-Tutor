@@ -11,8 +11,17 @@ import {
   type TLShapeId,
   type TLDefaultColorStyle,
 } from "tldraw";
-import { isRtlLanguage, type LessonLanguage, type WhiteboardOperation } from "@local-live-tutor/shared";
-import { figureGeometry, graphGeometry, tableGeometry } from "@local-live-tutor/shared";
+import {
+  flowBoard,
+  figureGeometry,
+  graphGeometry,
+  isRtlLanguage,
+  tableGeometry,
+  type BoardBlock,
+  type BoardBlockKind,
+  type LessonLanguage,
+  type WhiteboardOperation,
+} from "@local-live-tutor/shared";
 
 /**
  * The lesson language for board rendering (roadmap: RTL board layout). The
@@ -124,6 +133,49 @@ const CHALK_CHAR_PX = 11.5; // conservative estimate until real bounds are read
 const BOTTOM_FRACTION = 0.66;
 
 const layoutCursors = new WeakMap<Editor, number>();
+
+/**
+ * Phase 18: the board is one document. Every shape created by an op belongs to
+ * a BLOCK, and `reflowBoard` owns where blocks go. The registry keeps them in
+ * teaching order, which is what makes the sequence unbreakable.
+ */
+interface BoardBlockRecord {
+  id: string;
+  kind: BoardBlockKind;
+  pair: boolean;
+}
+const blockRegistry = new WeakMap<Editor, BoardBlockRecord[]>();
+let blockSequence = 0;
+const lastZoom = new WeakMap<Editor, number>();
+/** Screen space reserved for the fixed app header above the board. */
+const TOP_CHROME = 124;
+/** Height of the laid-out document, so scrolling stops at the lesson end. */
+const lastLayout = new WeakMap<Editor, { height: number; blocks: BoardDebugBlock[] }>();
+
+function blockKindFor(op: WhiteboardOperation): BoardBlockKind {
+  switch (op.type) {
+    case "create_section":
+      return "section";
+    case "image":
+    case "create_table":
+    case "create_graph":
+    case "create_figure":
+    case "create_environment":
+    case "create_interactive":
+    case "rectangle":
+      return "media";
+    case "draw_equation":
+      return "equation";
+    default:
+      return "text";
+  }
+}
+
+/** Media that reads better with the explanation that follows it beside it. */
+function pairsWithNext(op: WhiteboardOperation): boolean {
+  return op.type === "image" || op.type === "create_figure" || op.type === "create_graph";
+}
+
 void BOTTOM_FRACTION; // kept for the clear_region ritual geometry
 /** Created chalk ids (oldest first) per editor, in board order. */
 const chalkQueue = new WeakMap<Editor, TLShapeId[]>();
@@ -173,6 +225,315 @@ function estimateChalkHeight(text: string, w: number): number {
  */
 function placeAtCursor(y: number): number {
   return y;
+}
+
+/**
+ * Where a board object currently is on SCREEN. Panels (environment, interactive)
+ * use this so they sit inside their own block and scroll with the document
+ * instead of floating over unrelated content.
+ */
+export function getObjectScreenRect(
+  editor: Editor,
+  objectId: string,
+): { left: number; top: number; width: number; height: number } | undefined {
+  for (const id of editor.getCurrentPageShapeIds()) {
+    const shape = editor.getShape(id);
+    if ((shape?.meta as { objectId?: string } | undefined)?.objectId !== objectId) continue;
+    const b = editor.getShapePageBounds(id);
+    if (!b) continue;
+    const topLeft = editor.pageToScreen({ x: b.x, y: b.y });
+    const zoom = editor.getZoomLevel();
+    return {
+      left: topLeft.x,
+      top: topLeft.y,
+      width: b.w * zoom,
+      height: b.h * zoom,
+    };
+  }
+  return undefined;
+}
+
+/** Subscribe a panel to camera and shape changes (used by the two panels). */
+export function onBoardViewChange(
+  editor: Editor,
+  listener: () => void,
+): () => void {
+  const unsubscribe = editor.store.listen(listener, { scope: "session" });
+  return unsubscribe;
+}
+
+export interface BoardDebugBlock {
+  id: string;
+  kind: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface BlockGeometry {
+  record: BoardBlockRecord;
+  ids: TLShapeId[];
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  imageIds: TLShapeId[];
+  otherIds: TLShapeId[];
+}
+
+/**
+ * Phase 18: the one layout pass.
+ *
+ * Measures each block (its shapes already exist), asks the shared engine where
+ * every block belongs for this viewport, then moves the block's shapes together.
+ * Because the engine returns a non-overlapping document, the board cannot end up
+ * with content on top of content — no matter what order the model chalked it in.
+ *
+ * Media that can keep its proportions (a single image) is resized to the width
+ * the engine assigns; everything else is translated, never distorted.
+ */
+export function reflowBoard(
+  editor: Editor,
+  canvasSize: { width: number; height: number },
+): { height: number; blocks: BoardDebugBlock[] } {
+  const registry = blockRegistry.get(editor) ?? [];
+  const byBlock = new Map<string, TLShapeId[]>();
+  for (const id of editor.getCurrentPageShapeIds()) {
+    const meta = editor.getShape(id)?.meta as { blockId?: string } | undefined;
+    const blockId = meta?.blockId;
+    if (!blockId) continue;
+    const list = byBlock.get(blockId) ?? [];
+    list.push(id);
+    byBlock.set(blockId, list);
+  }
+
+  const geometry: BlockGeometry[] = [];
+  for (const record of registry) {
+    const ids = byBlock.get(record.id) ?? [];
+    if (ids.length === 0) continue;
+    let minX = Number.POSITIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    const imageIds: TLShapeId[] = [];
+    const otherIds: TLShapeId[] = [];
+    for (const id of ids) {
+      const bounds = editor.getShapePageBounds(id);
+      if (!bounds) continue;
+      minX = Math.min(minX, bounds.x);
+      minY = Math.min(minY, bounds.y);
+      maxX = Math.max(maxX, bounds.x + bounds.w);
+      maxY = Math.max(maxY, bounds.y + bounds.h);
+      if (editor.getShape(id)?.type === "image") imageIds.push(id);
+      else otherIds.push(id);
+    }
+    if (!Number.isFinite(minX) || maxX <= minX) continue;
+    geometry.push({
+      record,
+      ids,
+      x: minX,
+      y: minY,
+      w: maxX - minX,
+      h: Math.max(1, maxY - minY),
+      imageIds,
+      otherIds,
+    });
+  }
+
+  if (geometry.length === 0) return { height: 0, blocks: [] };
+
+  const blocks: BoardBlock[] = geometry.map((entry) => {
+    const aspect =
+      entry.record.kind === "media" && entry.imageIds.length > 0
+        ? entry.w / Math.max(1, entry.h)
+        : undefined;
+    return {
+      id: entry.record.id,
+      kind: entry.record.kind,
+      height: entry.h,
+      aspect,
+      // Only a single-image block is safe to pair: a figure or table keeps its
+      // internal geometry, so squeezing it beside prose would overlap.
+      pairWithNext: entry.record.pair && entry.imageIds.length > 0,
+    };
+  });
+
+  const layout = flowBoard(blocks, {
+    width: Math.max(320, canvasSize.width),
+    margin: 48,
+    maxTextWidth: 720,
+    maxMediaWidth: 1120,
+    gutter: 32,
+    pairMinWidth: 980,
+    sectionGap: 34,
+  });
+  const targets = new Map(layout.blocks.map((block) => [block.id, block]));
+
+  const updates: Array<{ id: TLShapeId; type: string; x: number; y: number }> = [];
+  for (const entry of geometry) {
+    const target = targets.get(entry.record.id);
+    if (!target) continue;
+
+    let offsetY = 0;
+    // A picture can be resized to the width the layout gave it.
+    if (entry.imageIds.length > 0) {
+      const imageId = entry.imageIds[0]!;
+      const bounds = editor.getShapePageBounds(imageId);
+      if (bounds && bounds.w > 0) {
+        const aspect = bounds.w / Math.max(1, bounds.h);
+        const width = target.w;
+        const height = Math.round(width / aspect);
+        editor.updateShapes([
+          { id: imageId, type: "image", props: { w: width, h: height } },
+        ] as never);
+        // The caption (any non-image shape in the same block) sits under the
+        // resized picture, not where the old height left it.
+        const newBottom = target.y + height;
+        for (const otherId of entry.otherIds) {
+          const otherBounds = editor.getShapePageBounds(otherId);
+          const shape = editor.getShape(otherId);
+          if (!otherBounds || !shape) continue;
+          updates.push({
+            id: otherId,
+            type: shape.type,
+            x: target.x + (otherBounds.x - entry.x),
+            y: newBottom + 10,
+          });
+        }
+        offsetY = height - (entry.y + entry.h - (entry.y + entry.h));
+        offsetY = 0;
+      }
+    }
+
+    const dx = target.x - entry.x;
+    const dy = target.y - entry.y;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+    for (const id of entry.ids) {
+      if (entry.imageIds.length > 0 && id === entry.imageIds[0]) {
+        const shape = editor.getShape(id);
+        if (shape) updates.push({ id, type: shape.type, x: target.x, y: target.y });
+        continue;
+      }
+      // Shapes already repositioned above (captions) are not moved twice.
+      if (updates.some((update) => update.id === id)) continue;
+      const shape = editor.getShape(id);
+      const bounds = editor.getShapePageBounds(id);
+      if (!shape || !bounds) continue;
+      updates.push({ id, type: shape.type, x: bounds.x + dx, y: bounds.y + dy });
+    }
+  }
+
+  if (updates.length > 0) editor.updateShapes(updates as never);
+
+  // The next append starts below the whole document.
+  layoutCursors.set(editor, layout.height + 40);
+  panelCursors.set(editor, layout.height + 40);
+
+  return {
+    height: layout.height,
+    blocks: layout.blocks.map((block) => {
+      const record = geometry.find((entry) => entry.record.id === block.id)?.record;
+      return {
+        id: block.id,
+        kind: record?.kind ?? "text",
+        x: block.x,
+        y: block.y,
+        w: block.w,
+        h: block.h,
+      };
+    }),
+  };
+}
+
+/**
+ * Keep the newest teaching step in view without shrinking the lesson: the board
+ * scrolls, it does not zoom out to a thumbnail. The zoom is set once from the
+ * content width and then left alone, so a learner who zooms keeps their zoom.
+ */
+/** Put the start of the lesson at the top of the viewport (on load). */
+export function scrollToStart(
+  editor: Editor,
+  layout: { height: number; blocks: BoardDebugBlock[] },
+): void {
+  if (layout.blocks.length === 0) return;
+  const screen = editor.getViewportScreenBounds();
+  const sideRail = screen.width < 900 ? 16 : 168;
+  const usableWidth = Math.max(240, screen.width - sideRail - 24);
+  const contentWidth = Math.max(
+    1,
+    Math.max(...layout.blocks.map((block) => block.x + block.w)),
+  );
+  const zoom = Math.min(1, Math.max(0.55, usableWidth / (contentWidth + 96)));
+  lastZoom.set(editor, zoom);
+  lastLayout.set(editor, { height: layout.height, blocks: layout.blocks });
+  // Start below the fixed app header rather than under it.
+  editor.setCamera({ x: 24 / zoom, y: TOP_CHROME / zoom, z: zoom });
+}
+
+/**
+ * Pan the lens by a screen-space delta (Phase 18).
+ *
+ * The whole board is one vertically scrolling document: a wheel turn moves the
+ * lesson, and the camera is clamped to it so a learner can never scroll into
+ * endless blank space above or below the teaching content.
+ */
+export function panBoard(editor: Editor, dxScreen: number, dyScreen: number): void {
+  const camera = editor.getCamera();
+  const zoom = camera.z || 1;
+  const screen = editor.getViewportScreenBounds();
+  const layout = lastLayout.get(editor);
+  const bottomChrome = 250;
+  const visible = Math.max(200, screen.height - bottomChrome) / zoom;
+  // tldraw maps a page point to the screen as `(page + camera) * zoom`, so the
+  // document's top sits at `TOP_CHROME` when the camera is positive, and
+  // scrolling towards later content DECREASES the camera.
+  const maxY = TOP_CHROME / zoom;
+  const minY = layout ? Math.min(maxY, visible - (layout.height + 48)) : Number.NEGATIVE_INFINITY;
+  const nextY = Math.min(Math.max(camera.y - dyScreen / zoom, minY), maxY);
+  const nextX = camera.x - dxScreen / zoom;
+  if (Math.abs(nextY - camera.y) < 0.5 && Math.abs(nextX - camera.x) < 0.5) return;
+  editor.setCamera({ x: nextX, y: nextY, z: zoom });
+}
+
+export function scrollToNewest(
+  editor: Editor,
+  layout: { height: number; blocks: BoardDebugBlock[] },
+): void {
+  if (layout.blocks.length === 0) return;
+  const screen = editor.getViewportScreenBounds();
+  const compact = screen.width < 900;
+  const sideRail = compact ? 16 : 168;
+  const usableWidth = Math.max(240, screen.width - sideRail - 24);
+  const contentWidth = Math.max(
+    1,
+    Math.max(...layout.blocks.map((block) => block.x + block.w)),
+  );
+  const fitZoom = Math.min(1, Math.max(0.55, usableWidth / (contentWidth + 96)));
+  const zoom = lastZoom.get(editor) ?? fitZoom;
+  lastZoom.set(editor, zoom);
+
+  const bottomChrome = compact ? 240 : 250;
+  const visible = Math.max(200, screen.height - bottomChrome) / zoom;
+  // Bottom-align the document: the newest block sits just above the bottom
+  // chrome, and the camera is clamped so the lesson never scrolls past its end.
+  lastLayout.set(editor, { height: layout.height, blocks: layout.blocks });
+  const documentBottom = layout.height + 48;
+  const targetY = Math.min(TOP_CHROME / zoom, visible - documentBottom);
+  editor.setCamera({
+    x: 24 / zoom,
+    y: Math.max(-documentBottom, targetY),
+    z: zoom,
+  });
+}
+
+export interface BoardDebugBlock {
+  id: string;
+  kind: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 /** Next free y in the chalk column; initializes below existing chalk so a
@@ -280,11 +641,25 @@ function enqueueChalk(editor: Editor, id: TLShapeId): void {
  * lessons — roadmap: right-to-left chalk flow for Arabic/Hebrew), width
  * capped to the canvas.
  */
-function chalkColumn(canvasSize: { width: number }, size: number): { x: number; w: number; rtl: boolean } {
-  const marginX = scale(56, size);
-  const w = Math.min(canvasSize.width - marginX * 2, Math.round(canvasSize.width * 0.86));
-  const rtl = boardIsRtl();
-  return { x: rtl ? canvasSize.width - marginX - w : marginX, w, rtl };
+function chalkColumn(
+  canvasSize: { width: number },
+  size: number,
+  mode: "text" | "media" = "text",
+): { x: number; w: number; rtl: boolean } {
+  // The board is a document, not a column: prose keeps a readable measure
+  // (~720 units, centred) and media may use the whole content width. Phase 18
+  // moved the old 86%-of-canvas strip to these two widths so the layout engine
+  // and the shapes agree on where a block starts.
+  const marginX = scale(48, size);
+  const contentW = Math.max(280, canvasSize.width - marginX * 2);
+  // These caps must match packages/shared/src/boardLayout.ts (maxTextWidth /
+  // maxMediaWidth), or a block is created at one width and laid out at another.
+  const w =
+    mode === "media"
+      ? Math.min(contentW, scale(1240, size))
+      : Math.min(contentW, scale(880, size));
+  // Everything shares one left margin, so the lesson reads as one document.
+  return { x: marginX, w, rtl: boardIsRtl() };
 }
 
 // ---- Post-render chalk relayout (the real no-overlap guarantee).
@@ -441,12 +816,14 @@ function frameAllChalk(editor: Editor): void {
 export function scheduleChalkRelayout(
   editor: Editor,
   canvasSize: { width: number; height: number },
-  opts: { rolling?: boolean; frameAll?: boolean } = {},
+  opts: { rolling?: boolean; frameAll?: boolean; follow?: boolean } = {},
 ): void {
   const run = () => {
     try {
-      relayoutChalk(editor, canvasSize, opts.rolling !== false);
-      if (opts.frameAll !== false) frameAllChalk(editor);
+      const layout = reflowBoard(editor, canvasSize);
+      // On a reload the learner starts at the top of the lesson; new teaching
+      // content scrolls into view as it lands.
+      if (opts.follow !== false) scrollToNewest(editor, layout);
     } catch {
       // Layout is cosmetic — never let it take the board down.
     }
@@ -457,6 +834,53 @@ export function scheduleChalkRelayout(
   }
   window.setTimeout(run, 400);
   window.setTimeout(run, 1100);
+}
+
+/**
+ * Applies one validated op, then records everything it created as ONE block in
+ * teaching order. Blocks - not individual shapes - are what the layout engine
+ * moves, so a figure's boxes, arrows and caption can never drift apart.
+ */
+export function applyOpToEditor(
+  editor: Editor,
+  op: WhiteboardOperation,
+  canvasSize: { width: number; height: number },
+  opts: { rolling?: boolean } = {},
+): TLShape[] {
+  const before = new Set(editor.getCurrentPageShapeIds());
+  const created = applyOpToEditorUnlaid(editor, op, canvasSize, opts);
+
+  // Every shape the op added belongs to this block, including frames, focus
+  // rings, table rules and figure arrows that the op creates internally.
+  const fresh = Array.from(editor.getCurrentPageShapeIds()).filter((id) => !before.has(id));
+  if (fresh.length === 0) return created;
+
+  const block: BoardBlockRecord = {
+    id: `blk-${(blockSequence += 1).toString(36)}`,
+    kind: blockKindFor(op),
+    pair: pairsWithNext(op),
+  };
+  const registry = blockRegistry.get(editor) ?? [];
+  registry.push(block);
+  blockRegistry.set(editor, registry);
+
+  const tagged = fresh.flatMap((id) => {
+    const shape = editor.getShape(id);
+    if (!shape) return [];
+    return [
+      {
+        id,
+        type: shape.type,
+        meta: {
+          ...shape.meta,
+          blockId: block.id,
+          blockKind: block.kind,
+        },
+      },
+    ];
+  });
+  if (tagged.length > 0) editor.updateShapes(tagged as never);
+  return created;
 }
 
 /**
@@ -501,7 +925,7 @@ function nudgeRow(
  * camera pans to the newest chalk; erasing happens only via the explicit
  * Clear orb or the end-of-lesson ritual.
  */
-export function applyOpToEditor(
+function applyOpToEditorUnlaid(
   editor: Editor,
   op: WhiteboardOperation,
   canvasSize: { width: number; height: number },
@@ -939,7 +1363,7 @@ export function applyOpToEditor(
       // never overlaps other chalk; caption chalked under the picture.
       const url = String(props.url ?? "");
       if (!/^https:\/\//.test(url)) break;
-      const { x, w: colW } = chalkColumn(canvasSize, size);
+      const { x, w: colW } = chalkColumn(canvasSize, size, "media");
       // Spec §7: the visual is a meaningful part of the lesson — show it
       // LARGE (most of the chalk column, never a tiny stamp) while staying
       // inside the usable board (0.2 top margin → 0.66 answer-bar zone).
@@ -1099,8 +1523,103 @@ export function applyOpToEditor(
       break;
     }
     // ---- Phase 5: semantic protocol v2 ----
+    case "create_environment": {
+      // Phase 18: an environment is a BLOCK in the document, not a fixed
+      // overlay. A chalk frame reserves its space in the flow; the live panel
+      // renders inside that frame (see getObjectScreenRect).
+      const { x, w } = chalkColumn(canvasSize, size, "media");
+      const y = flowY(editor, size, canvasSize);
+      const title = String(props.title ?? "Environment");
+      const height = props.kind === "timeline" ? scale(190, size) : scale(260, size);
+      const id = newId();
+      editor.createShapes([
+        {
+          id,
+          type: "geo",
+          x,
+          y,
+          props: {
+            geo: "rectangle",
+            w,
+            h: height,
+            color,
+            fill: "none",
+            dash: "dashed",
+            // The live panel inside the frame owns the heading, so the frame
+            // itself stays blank (no duplicated title).
+            richText: toRichText(""),
+            labelColor: color,
+            align: "start",
+            verticalAlign: "start",
+            size: "s",
+          },
+        },
+      ]);
+      const shape = editor.getShape(id);
+      if (shape) {
+        editor.updateShapes([
+          {
+            id,
+            type: shape.type,
+            meta: { ...shape.meta, structural: true, objectId: op.objectId },
+          },
+        ]);
+        push(shape);
+        const b = editor.getShapePageBounds(id);
+        if (b) advanceCursor(editor, b.y + b.h + 24);
+        commitPanel(editor, b ? b.y + b.h + 24 : y + height);
+      }
+      break;
+    }
+
+    case "create_interactive": {
+      // Same contract as an environment: a frame in the flow, with the live
+      // controls rendered inside it.
+      const { x, w } = chalkColumn(canvasSize, size, "media");
+      const y = flowY(editor, size, canvasSize);
+      const height = scale(210, size);
+      const id = newId();
+      editor.createShapes([
+        {
+          id,
+          type: "geo",
+          x,
+          y,
+          props: {
+            geo: "rectangle",
+            w,
+            h: height,
+            color,
+            fill: "none",
+            dash: "dotted",
+            // The anchored controls inside the frame render the heading.
+            richText: toRichText(""),
+            labelColor: color,
+            align: "start",
+            verticalAlign: "start",
+            size: "s",
+          },
+        },
+      ]);
+      const shape = editor.getShape(id);
+      if (shape) {
+        editor.updateShapes([
+          {
+            id,
+            type: shape.type,
+            meta: { ...shape.meta, structural: true, objectId: op.objectId },
+          },
+        ]);
+        push(shape);
+        const b = editor.getShapePageBounds(id);
+        if (b) advanceCursor(editor, b.y + b.h + 24);
+        commitPanel(editor, b ? b.y + b.h + 24 : y + height);
+      }
+      break;
+    }
+
     case "create_section": {
-      const { x, w } = chalkColumn(canvasSize, size);
+      const { x, w } = chalkColumn(canvasSize, size, "media");
       const y = placeAtCursor(flowY(editor, size, canvasSize));
       const title = String(props.title ?? "Section");
       const id = newId();
@@ -1165,7 +1684,7 @@ export function applyOpToEditor(
           : [],
       });
       if (geometry.columns.length === 0) break;
-      const { x, w } = chalkColumn(canvasSize, size);
+      const { x, w } = chalkColumn(canvasSize, size, "media");
       const y = structuralY(editor, canvasSize);
       const lines = [
         geometry.title ? geometry.title.toUpperCase() : "",
@@ -1216,7 +1735,7 @@ export function applyOpToEditor(
         xLabel: typeof props.xLabel === "string" ? props.xLabel : undefined,
         yLabel: typeof props.yLabel === "string" ? props.yLabel : undefined,
       });
-      const { x: columnX, w: columnW } = chalkColumn(canvasSize, size);
+      const { x: columnX, w: columnW } = chalkColumn(canvasSize, size, "media");
       const boxW = Math.min(columnW, 560);
       const boxH = Math.min(340, size * 0.45);
       const originY = structuralY(editor, canvasSize);
@@ -1355,7 +1874,7 @@ export function applyOpToEditor(
           : [],
       });
       if (geometry.parts.length === 0) break;
-      const { x, w } = chalkColumn(canvasSize, size);
+      const { x, w } = chalkColumn(canvasSize, size, "media");
       const top = structuralY(editor, canvasSize);
       if (geometry.title) {
         const titleId = newId();
