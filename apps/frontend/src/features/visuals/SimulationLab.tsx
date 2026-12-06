@@ -53,10 +53,12 @@ function LinePlot({ points, xLabel, yLabel, height = 150 }: { points: Array<{ x:
         );
       })}
       <path d={path} fill="none" stroke="#F5B731" strokeWidth="2.2" strokeLinejoin="round" />
-      <text x={width - padding.right} y={height - 3} fontSize="8" textAnchor="end" fill="#94A3B8">
+      {/* Axis names sit clear of the ticks: the x name at the right end of the
+          axis, the y name above the plot instead of on top of a tick. */}
+      <text x={width - padding.right} y={height - 2} fontSize="8" textAnchor="end" fill="#94A3B8">
         {xLabel}
       </text>
-      <text x={4} y={padding.top + 2} fontSize="8" fill="#94A3B8">
+      <text x={padding.left} y={9} fontSize="8" fill="#94A3B8">
         {yLabel}
       </text>
     </svg>
