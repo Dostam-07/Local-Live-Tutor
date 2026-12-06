@@ -146,6 +146,8 @@ export default function WorkspacePage() {
   const [pendingCheck, setPendingCheck] = useState<{ level: string; ask: string } | undefined>(
     undefined,
   );
+  /** Phase 12: the earlier concept the tutor is working on first. */
+  const [prerequisiteFocus, setPrerequisiteFocus] = useState<string | undefined>(undefined);
   /**
    * Student-inactivity nudge (user spec: patient human tutor, not a timeout).
    * `nudgeFired` marks that the CURRENT nudge was delivered (re-set by any
@@ -345,8 +347,9 @@ export default function WorkspacePage() {
         // verdict, so a reopened lesson still shows what was already tried.
         void api
           .getLesson(sessionId)
-          .then(({ lesson, reflection, explanationLevel, styleSuggestion: suggestion, verification }) => {
+          .then(({ lesson, reflection, explanationLevel, styleSuggestion: suggestion, verification, prerequisite }) => {
             if (cancelled) return;
+            setPrerequisiteFocus(prerequisite?.concept);
             setResumeAt(lesson.resumeAt);
             setPendingCheck(
               verification ? { level: verification.level, ask: verification.ask } : undefined,
@@ -613,7 +616,8 @@ export default function WorkspacePage() {
         // turn so the move chip reflects the engine, not the model's prose.
         void api
           .getLesson(sessionId)
-          .then(({ lesson, reflection, explanationLevel, styleSuggestion: suggestion, verification }) => {
+          .then(({ lesson, reflection, explanationLevel, styleSuggestion: suggestion, verification, prerequisite }) => {
+            setPrerequisiteFocus(prerequisite?.concept);
             setPendingCheck(
               verification ? { level: verification.level, ask: verification.ask } : undefined,
             );
@@ -1380,6 +1384,7 @@ export default function WorkspacePage() {
               levelInForce={levelInForce ?? undefined}
               styleSuggestion={styleSuggestion}
               pendingCheck={pendingCheck}
+              prerequisiteFocus={prerequisiteFocus}
               onStyleSuggestion={(action) => {
                 void api
                   .respondToStyleSuggestion(sessionId, action)

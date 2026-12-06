@@ -1,8 +1,8 @@
 # Acceptance scenario baseline (Phase 0)
 
-Generated: 2026-12-06T09:09:10.567Z
+Generated: 2026-12-06T09:32:13.795Z
 
-Scenarios: **13** | pass **13** | gap **0** | fail **0**
+Scenarios: **14** | pass **14** | gap **0** | fail **0**
 
 A `gap` is a capability the master brief requires that the baseline does not have yet.
 It is not a pass. It names the phase that owns the work.
@@ -166,3 +166,16 @@ Owning phase(s): 11
 | check-cleared | pass | answering the check cleared it |
 | explanation-counts | pass | the explanation recorded comprehension evidence |
 | no-mastery-by-claim | pass | six claims left the concept at "introduced" |
+
+## Scenario N: Learner knowledge model (PASS)
+
+Owning phase(s): 12
+
+| Check | Status | Detail |
+|---|---|---|
+| prerequisite-first | pass | redirected to "Equivalent fractions" before teaching fraction addition |
+| reason-recorded | pass | the decision records why the earlier concept came first |
+| checks-not-lectures | pass | the turn asks about the earlier idea instead of teaching over the gap |
+| no-invented-gap | pass | an untouched prerequisite produced no redirect |
+| graph-has-evidence | pass | equivalent fractions: level introduced, 100% retained |
+| graph-separates-unknown | pass | untouched prerequisites are marked unknown, not weak |

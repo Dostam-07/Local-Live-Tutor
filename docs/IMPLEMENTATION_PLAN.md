@@ -424,6 +424,30 @@ depend on demonstrated understanding rather than on a fluent answer.
 (the Phase 7 coverage guarantee); the verification gate applies to the concept's
 mastery, and a self-report closes neither. See the phase document, section 5.
 
+
+---
+
+## Phase 12: Learner twin, prerequisites and controls (shipped)
+
+**Goal.** Answer "is the idea underneath this one there?" before teaching the
+hard one, and give the learner control over the record.
+
+- `knowledgeGraph.ts`: ~40 seeded prerequisite edges across four subjects, a
+  cycle-safe walk, `diagnoseRootCause` that picks the deepest weak prerequisite
+  and cites the evidence, retention decay and confidence calibration.
+- The orchestrator runs the diagnosis before a task is first taught; a weak,
+  evidenced prerequisite turns the turn into a check about the earlier idea and
+  records why. An explicit "just tell me" still overrides; the plan is untouched.
+- `claims` is counted separately from evidence (Phase 11), so confidence can be
+  compared with what the learner could show.
+- API: `GET /api/learner/graph`, `DELETE /api/learner/history?confirm=true`.
+- UI: "What this builds on" card with unknown-vs-weak chips, and a two-step
+  forget control.
+- Proof: scenario N, 13 shared tests, 6 HTTP tests.
+
+**Deliberate deviation.** No `concept_edges` table: the graph is curriculum
+content versioned in code, and learner-specific strength is derived, not stored.
+
 ---
 
 ## Non-goals until Phase 8

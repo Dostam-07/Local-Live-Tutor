@@ -48,19 +48,25 @@ export default function ProgressPage() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Phase 12: prerequisites, retention and confidence, from the learner graph. */
+  const [graph, setGraph] = useState<Awaited<ReturnType<typeof api.getLearnerGraph>> | null>(null);
+  const [confirmForget, setConfirmForget] = useState(false);
+  const [forgetting, setForgetting] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [s, sess, model] = await Promise.all([
+      const [s, sess, model, knowledge] = await Promise.all([
         api.getStats().catch(() => null),
         api.listSessions().catch(() => []),
         api.getLearner().catch(() => null),
+        api.getLearnerGraph().catch(() => null),
       ]);
       if (s) setStats(s);
       setSessions(sess);
       if (model) setLearner(model.learner);
+      if (knowledge) setGraph(knowledge);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load progress data.");
     } finally {
@@ -254,6 +260,111 @@ export default function ProgressPage() {
                   );
                 })}
               </ul>
+            </div>
+          ) : null}
+
+          {/* Phase 12: what this builds on */}
+          {graph && graph.chains.some((chain) => chain.prerequisites.length > 0) ? (
+            <div className="rounded-xl border border-white/10 bg-white/5 p-5">
+              <h3 className="flex items-center gap-2 font-serif text-base font-semibold text-[#f4f7f2]">
+                What this builds on
+              </h3>
+              <p className="mt-1 text-xs text-[#cfc6b8]">
+                Earlier ideas these concepts depend on. A gap here is worth fixing before the
+                harder one, and a concept you have never touched is shown as unknown, not weak.
+              </p>
+              <ul className="mt-3 space-y-3">
+                {graph.chains
+                  .filter((chain) => chain.prerequisites.length > 0)
+                  .slice(0, 6)
+                  .map((chain) => (
+                    <li key={chain.concept}>
+                      <p className="text-sm font-semibold text-[#f4f7f2]">{chain.concept}</p>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {chain.prerequisites.map((prereq) => (
+                          <span
+                            key={`${chain.concept}-${prereq.concept}`}
+                            title={
+                              prereq.hasEvidence
+                                ? "Your own work covers this"
+                                : "No evidence yet: unknown, not a gap"
+                            }
+                            className={`rounded-full border px-2 py-0.5 text-[11px] ${
+                              !prereq.hasEvidence
+                                ? "border-white/10 bg-white/5 text-[#cfc6b8]/70"
+                                : prereq.level === "mastered" || prereq.level === "proficient"
+                                  ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+                                  : "border-amber-400/30 bg-amber-400/10 text-amber-200"
+                            }`}
+                          >
+                            {prereq.concept}
+                            {prereq.hasEvidence ? ` · ${prereq.level}` : " · unknown"}
+                            {prereq.retention.retained > 0
+                              ? ` · ${Math.round(prereq.retention.retained * 100)}% retained`
+                              : ""}
+                          </span>
+                        ))}
+                      </div>
+                      {chain.rootCause ? (
+                        <p className="mt-1 text-[11px] leading-snug text-amber-200">
+                          Likely earlier gap: {chain.rootCause.concept}. {chain.rootCause.why}
+                        </p>
+                      ) : null}
+                    </li>
+                  ))}
+              </ul>
+              {graph.calibration.filter((entry) => entry.label !== "unknown").length > 0 ? (
+                <p className="mt-3 border-t border-white/10 pt-2 text-[11px] text-[#cfc6b8]">
+                  Self-report vs evidence:{" "}
+                  {graph.calibration
+                    .filter((entry) => entry.label !== "unknown")
+                    .map((entry) => `${entry.concept} (${entry.label})`)
+                    .join(", ")}
+                  .
+                </p>
+              ) : null}
+              <div className="mt-3 border-t border-white/10 pt-3">
+                {confirmForget ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-[#cfc6b8]">
+                      Delete every concept, evidence record and mistake for this profile?
+                    </span>
+                    <button
+                      type="button"
+                      disabled={forgetting}
+                      onClick={() => {
+                        setForgetting(true);
+                        void api
+                          .deleteLearnerHistory()
+                          .then(() => {
+                            setConfirmForget(false);
+                            return loadData();
+                          })
+                          .catch(() => setError("Could not delete the learning history."))
+                          .finally(() => setForgetting(false));
+                      }}
+                      className="rounded-md border border-red-400/40 bg-red-500/15 px-2 py-1 text-xs font-semibold text-red-200"
+                    >
+                      {forgetting ? "Deleting…" : "Yes, delete it"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmForget(false)}
+                      className="rounded-md border border-white/15 px-2 py-1 text-xs text-[#cfc6b8]"
+                    >
+                      Keep it
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmForget(true)}
+                    className="text-xs text-[#cfc6b8] underline decoration-white/30 underline-offset-2"
+                  >
+                    Forget my learning history
+                  </button>
+                )}
+              </div>
             </div>
           ) : null}
 

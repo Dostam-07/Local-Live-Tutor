@@ -283,6 +283,13 @@ export async function registerStudyRoutes(
     return {
       lesson,
       reflection,
+      // Phase 12: when the tutor is working on an earlier concept first, say so.
+      prerequisite: lesson.state.prerequisiteFocus
+        ? {
+            concept: lesson.state.prerequisiteFocus,
+            reason: lesson.state.lastDecisionReason,
+          }
+        : undefined,
       verification,
       teachingStyle: session.teachingStyle,
       explanationLevel: {

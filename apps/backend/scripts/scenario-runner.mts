@@ -1104,6 +1104,85 @@ async function scenarioM(): Promise<ScenarioResult> {
 }
 
 // ---------------------------------------------------------------------------
+// N. Learner knowledge model and prerequisites (Phase 12)
+// ---------------------------------------------------------------------------
+
+/**
+ * A learner who is weak at equivalent fractions is asked to add fractions. The
+ * tutor must check the earlier idea first, and the reason must be auditable.
+ */
+async function scenarioN(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+
+  // Two wrong attempts at the fraction quiz leave evidence of a weak idea.
+  const weak = await createSession({ subject: "math", title: "Equivalent fractions" });
+  await send(weak, "Quiz me on fractions");
+  await send(weak, "2/5");
+  await send(weak, "2/5");
+
+  const advanced = await createSession({ subject: "math", title: "Fraction addition" });
+  const opened = await send(advanced, "Teach me how to add fractions.");
+  const lesson = await json("GET", `/api/sessions/${advanced}/lesson`);
+  const prerequisite = lesson.body?.prerequisite;
+  checks.push(
+    opened.status === 201 &&
+      String(prerequisite?.concept ?? "").toLowerCase() === "equivalent fractions"
+      ? pass(
+          "prerequisite-first",
+          `redirected to "${prerequisite.concept}" before teaching fraction addition`,
+        )
+      : gap(
+          "prerequisite-first",
+          `no prerequisite redirect (${prerequisite?.concept ?? "none"})`,
+        ),
+  );
+  checks.push(
+    String(prerequisite?.reason ?? "").toLowerCase().includes("weak") ||
+      String(prerequisite?.reason ?? "").toLowerCase().includes("prerequisite")
+      ? pass("reason-recorded", "the decision records why the earlier concept came first")
+      : gap("reason-recorded", `reason: ${prerequisite?.reason ?? "none"}`),
+  );
+  checks.push(
+    lesson.body?.lesson?.state?.strategy === "question"
+      ? pass("checks-not-lectures", "the turn asks about the earlier idea instead of teaching over the gap")
+      : fail("checks-not-lectures", `strategy ${lesson.body?.lesson?.state?.strategy}`),
+  );
+
+  // A concept nobody has touched must stay unknown, never "weak".
+  const untouched = await createSession({ subject: "science", title: "Balancing equations" });
+  await send(untouched, "Teach me to balance equations.");
+  const untouchedLesson = await json("GET", `/api/sessions/${untouched}/lesson`);
+  checks.push(
+    untouchedLesson.body?.prerequisite === undefined
+      ? pass("no-invented-gap", "an untouched prerequisite produced no redirect")
+      : fail("no-invented-gap", `redirected to ${untouchedLesson.body.prerequisite.concept}`),
+  );
+
+  // The graph exposes the chain with evidence flags and retention estimates.
+  const graph = await json("GET", "/api/learner/graph?concept=Fraction%20addition");
+  const chain = graph.body?.chains?.[0];
+  const equivalent = chain?.prerequisites?.find(
+    (entry: { concept: string }) =>
+      entry.concept.toLowerCase() === "equivalent fractions",
+  );
+  checks.push(
+    equivalent?.hasEvidence === true && typeof equivalent?.retention?.retained === "number"
+      ? pass(
+          "graph-has-evidence",
+          `equivalent fractions: level ${equivalent.level}, ${Math.round(equivalent.retention.retained * 100)}% retained`,
+        )
+      : gap("graph-has-evidence", "the graph did not report evidence for the prerequisite"),
+  );
+  checks.push(
+    chain?.prerequisites?.some((entry: { hasEvidence: boolean }) => !entry.hasEvidence)
+      ? pass("graph-separates-unknown", "untouched prerequisites are marked unknown, not weak")
+      : gap("graph-separates-unknown", "everything looked evidenced"),
+  );
+
+  return { id: "N", title: "Learner knowledge model", phase: "12", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -1121,6 +1200,7 @@ const scenarios = [
   scenarioK,
   scenarioL,
   scenarioM,
+  scenarioN,
 ];
 const args = process.argv.slice(2);
 const strict = args.includes("--strict");

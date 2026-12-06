@@ -89,6 +89,8 @@ export interface LessonState {
   modality?: PedagogyModality;
   /** Phase 9: the approach used by the last teaching action. */
   approach?: ExplanationApproach;
+  /** Phase 12: the prerequisite the tutor is working on instead of the task. */
+  prerequisiteFocus?: string;
   /** Phase 11: the check that is waiting for an answer. */
   verificationKind?: VerifierKind;
   verificationLevel?: UnderstandingLevel;
@@ -162,6 +164,8 @@ export interface LessonDecision {
   diagnostic?: boolean;
   /** Phase 11: the understanding check this turn poses. */
   verification?: VerificationTask;
+  /** Phase 12: the prerequisite to address before this task. */
+  prerequisite?: { concept: string; why: string };
   reason: string;
 }
 
@@ -317,6 +321,9 @@ export function renderLessonBriefing(
           }.`,
     );
   }
+  if (state.prerequisiteFocus) {
+    lines.push(`- Working on prerequisite first: ${state.prerequisiteFocus}.`);
+  }
   if (state.verificationKind) {
     const task = state.verificationLevel
       ? verifierForLevel(state.verificationLevel)
@@ -342,6 +349,16 @@ export function renderLessonBriefing(
 
   lines.push("");
   lines.push("What to do now:");
+  // Phase 12: the prerequisite comes before the advanced concept. The chain and
+  // the evidence are printed so the reason is auditable, not asserted.
+  if (decision.prerequisite) {
+    lines.push(`PREREQUISITE FIRST: ${decision.prerequisite.concept}.`);
+    lines.push(`- Why: ${decision.prerequisite.why}`);
+    lines.push(
+      "- Ask ONE question that checks that earlier idea, teach it if it is missing, and only then return to this task.",
+    );
+    return lines.join("\n");
+  }
   // Phase 11: a check replaces the teaching instruction entirely. The claim was
   // not evidence, so this turn asks the question and nothing else.
   if (decision.verification) {

@@ -124,6 +124,7 @@ export function LessonControlPopover({
   styleSuggestion,
   onStyleSuggestion,
   pendingCheck,
+  prerequisiteFocus,
   updateSettings,
 }: {
   subject: Subject;
@@ -150,6 +151,8 @@ export function LessonControlPopover({
   onStyleSuggestion?: (action: "accept" | "dismiss") => void;
   /** Phase 11: the understanding check waiting for an answer. */
   pendingCheck?: { level: string; ask: string };
+  /** Phase 12: the earlier concept being taught first. */
+  prerequisiteFocus?: string;
   /** Current tutor persona (per-session memory, roadmap). */
   persona: TutorPersona;
   /** Current tutor voice preference (per-session memory, roadmap). */
@@ -416,6 +419,11 @@ export function LessonControlPopover({
               <p className="mt-0.5 text-[10px] leading-snug text-[#f0ead9]">
                 {reflection?.summary ?? "Nothing to judge yet."}
               </p>
+              {prerequisiteFocus ? (
+                <p className="mt-1 text-[10px] leading-snug text-[#cfc6b8]">
+                  Working on the prerequisite first: {prerequisiteFocus}.
+                </p>
+              ) : null}
               {pendingCheck ? (
                 <p className="mt-1 text-[10px] leading-snug text-[#F5B731]">
                   Next check ({pendingCheck.level.replace(/_/g, " ")}): {pendingCheck.ask}.

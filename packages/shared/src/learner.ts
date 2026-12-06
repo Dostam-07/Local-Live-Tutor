@@ -52,6 +52,8 @@ export interface ConceptState {
   attemptCount: number;
   /** Distinct sessions that produced evidence. */
   sessionCount: number;
+  /** Phase 12: self-reports of understanding, counted apart from evidence. */
+  claims?: number;
   lastPracticedAt?: string;
   lastRecalledAt?: string;
   /** A delayed recall failed after mastery; the level was capped. */

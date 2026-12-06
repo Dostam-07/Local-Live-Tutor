@@ -27,6 +27,8 @@ import {
   type MisconceptionStatus,
 } from "@local-live-tutor/shared";
 
+import type { LearnerConceptView } from "@local-live-tutor/shared";
+
 import type { Db } from "../client.js";
 import {
   concepts as conceptsTable,
@@ -199,6 +201,51 @@ export class LearnerRepo {
     }, [...sessionIds]);
   }
 
+  /**
+   * Phase 12: every tracked concept in the shape the knowledge graph reads.
+   * Kept here so the routes and the orchestrator cannot drift apart.
+   */
+  views(profileId: string): LearnerConceptView[] {
+    return this.snapshot(profileId).concepts.map((entry) => ({
+      name: entry.concept.name,
+      level: entry.state.level,
+      evidenceKinds: entry.state.evidenceKinds,
+      correctCount: entry.state.correctCount,
+      attemptCount: entry.state.attemptCount,
+      claims: entry.state.claims ?? 0,
+      activeMisconceptions: entry.misconceptions.filter((m) => m.status === "active").length,
+      lastPracticedAt: entry.state.lastPracticedAt,
+      lastRecalledAt: entry.state.lastRecalledAt,
+      downgradedAt: entry.state.downgradedAt,
+    }));
+  }
+
+  /**
+   * Phase 12: count a self-report of understanding. This is NOT evidence and is
+   * never read by computeMastery; it exists only so confidence can be compared
+   * with what the learner could actually show.
+   */
+  recordClaim(profileId: string, conceptId: string): void {
+    const existing = this.stateFor(profileId, conceptId);
+    if (!existing) return;
+    this.saveState(
+      { ...existing, claims: (existing.claims ?? 0) + 1, updatedAt: new Date().toISOString() },
+      this.sessionIdsFor(profileId, conceptId),
+    );
+  }
+
+  /**
+   * Phase 12: forget everything this profile has shown. Evidence first, then
+   * the derived state, then misconceptions and concepts, so no orphan remains.
+   */
+  reset(profileId: string): number {
+    const evidence = this.db.delete(evidenceTable).where(eq(evidenceTable.profileId, profileId)).run();
+    this.db.delete(stateTable).where(eq(stateTable.profileId, profileId)).run();
+    this.db.delete(misconceptionTable).where(eq(misconceptionTable.profileId, profileId)).run();
+    this.db.delete(conceptsTable).run();
+    return Number(evidence.changes ?? 0);
+  }
+
   private sessionIdsFor(profileId: string, conceptId: string): string[] {
     const row = this.db
       .select()
@@ -217,6 +264,7 @@ export class LearnerRepo {
       correctCount: state.correctCount,
       attemptCount: state.attemptCount,
       sessionIds: JSON.stringify(sessionIds),
+      claims: state.claims ?? 0,
       lastPracticedAt: state.lastPracticedAt ?? null,
       lastRecalledAt: state.lastRecalledAt ?? null,
       downgradedAt: state.downgradedAt ?? null,

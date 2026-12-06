@@ -97,6 +97,8 @@ export interface PedagogyState {
   shownLevel?: UnderstandingLevel;
   /** Phase 11: failed checks in a row, so a check never loops forever. */
   verificationFailures?: number;
+  /** Phase 12: an earlier concept the learner's own record shows is weak. */
+  prerequisite?: { concept: string; why: string };
 }
 
 export interface PedagogyDecision {
@@ -117,6 +119,8 @@ export interface PedagogyDecision {
   diagnostic?: boolean;
   /** Phase 11: the understanding check this turn must pose. */
   verification?: VerificationTask;
+  /** Phase 12: the prerequisite to teach before this task. */
+  prerequisite?: { concept: string; why: string };
   reason: string;
 }
 
@@ -388,6 +392,22 @@ export function decidePedagogy(
       hintLevel: 0,
       reason:
         "test mode: ask for the student's own attempt; hints, explanations and reveals are disabled",
+    };
+  }
+
+  // 2b. Phase 12: a weak prerequisite outranks teaching the advanced concept.
+  // It fires before any generic "teach me" request, and only when the learner's
+  // own evidence says the earlier idea is missing (never on a guess). An
+  // explicit "just tell me the answer" still overrides it.
+  if (state.prerequisite && state.taskStatus === "pending" && !signals.forceDirect) {
+    return {
+      ...base,
+      stage: "check",
+      strategy: "question",
+      rung: "guiding_question",
+      approach: "guided_discovery",
+      prerequisite: state.prerequisite,
+      reason: `the learner's record shows "${state.prerequisite.concept}" is weak; check that before teaching this task`,
     };
   }
 

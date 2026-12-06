@@ -228,6 +228,8 @@ export const conceptState = sqliteTable(
     correctCount: integer("correct_count").notNull().default(0),
     attemptCount: integer("attempt_count").notNull().default(0),
     sessionIds: text("session_ids").notNull().default("[]"),
+    /** Phase 12: self-reports of understanding, kept apart from evidence. */
+    claims: integer("claims").notNull().default(0),
     lastPracticedAt: text("last_practiced_at"),
     lastRecalledAt: text("last_recalled_at"),
     downgradedAt: text("downgraded_at"),
@@ -344,6 +346,8 @@ export const lessonState = sqliteTable("lesson_state", {
   modality: text("modality").notNull().default("verbal"),
   /** Phase 9: the explanation approach used by the last teaching action. */
   approach: text("approach"),
+  /** Phase 12: the prerequisite being worked on instead of the open task. */
+  prerequisiteFocus: text("prerequisite_focus"),
   /** Phase 11: the understanding check waiting for an answer. */
   verificationKind: text("verification_kind"),
   verificationLevel: text("verification_level"),

@@ -297,6 +297,7 @@ export const api = {
         twist?: ExplanationTwist;
       };
       styleSuggestion?: TeachingStyle;
+      prerequisite?: { concept: string; reason?: string };
       verification?: {
         kind: string;
         level: string;
@@ -315,6 +316,36 @@ export const api = {
   /** Phase 4: evidence-backed mastery, never XP. */
   getLearner: () =>
     request<{ profileId: string; learner: LearnerSnapshot }>("GET", "/api/learner"),
+  /** Phase 12: prerequisites, retention and confidence for the learner. */
+  getLearnerGraph: () =>
+    request<{
+      profileId: string;
+      chains: Array<{
+        concept: string;
+        prerequisites: Array<{
+          concept: string;
+          depth: number;
+          strength: string;
+          level: string;
+          hasEvidence: boolean;
+          retention: { retained: number; dueForReview: boolean; basedOn: string };
+        }>;
+        rootCause?: { concept: string; chain: string[]; why: string; evidence: string[] };
+      }>;
+      calibration: Array<{
+        concept: string;
+        label: string;
+        claims: number;
+        demonstrated: number;
+        detail: string;
+      }>;
+    }>("GET", "/api/learner/graph"),
+  /** Phase 12: erase this learner's history (requires explicit confirmation). */
+  deleteLearnerHistory: () =>
+    request<{ profileId: string; removedEvidence: number }>(
+      "DELETE",
+      "/api/learner/history?confirm=true",
+    ),
   getSessionLearner: (sessionId: string) =>
     request<{ profileId: string; learner: LearnerSnapshot }>(
       "GET",

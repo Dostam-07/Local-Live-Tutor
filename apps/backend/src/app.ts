@@ -53,7 +53,7 @@ export async function createApp(): Promise<FastifyInstance> {
   const lessonRepo = new LessonRepo(db);
   const learner = new LearnerRepo(db);
   const reflections = new ReflectionRepo(db);
-  const lesson = new LessonOrchestrator(lessonRepo, reflections);
+  const lesson = new LessonOrchestrator(lessonRepo, reflections, learner);
   const documents = new DocumentCache(env.uploadDir);
   const registry = new ProviderRegistry(
     () => settings.get(),

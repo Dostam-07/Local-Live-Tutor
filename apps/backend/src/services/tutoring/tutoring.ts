@@ -746,6 +746,12 @@ export class TutoringService {
           previousTurn?.responseType === "partial_step" ||
           previousTurn?.responseType === "diagnostic",
       });
+    // Phase 12: a claim is counted (never as evidence) so confidence can be
+    // compared with what the learner can actually show.
+    if (claimsUnderstanding && this.deps.learner && learnerConceptKey) {
+      const concept = this.deps.learner.ensureConcept(learnerConceptKey, session.subject);
+      this.deps.learner.recordClaim(learnerProfileId, concept.id);
+    }
     const lessonTurn = this.deps.lesson.prepareForTurn(
       session,
       {

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T09:09:10.569Z",
+  "generatedAt": "2026-12-06T09:32:13.798Z",
   "strict": false,
   "results": [
     {
@@ -447,6 +447,44 @@
           "id": "no-mastery-by-claim",
           "status": "pass",
           "detail": "six claims left the concept at \"introduced\""
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "N",
+      "title": "Learner knowledge model",
+      "phase": "12",
+      "checks": [
+        {
+          "id": "prerequisite-first",
+          "status": "pass",
+          "detail": "redirected to \"Equivalent fractions\" before teaching fraction addition"
+        },
+        {
+          "id": "reason-recorded",
+          "status": "pass",
+          "detail": "the decision records why the earlier concept came first"
+        },
+        {
+          "id": "checks-not-lectures",
+          "status": "pass",
+          "detail": "the turn asks about the earlier idea instead of teaching over the gap"
+        },
+        {
+          "id": "no-invented-gap",
+          "status": "pass",
+          "detail": "an untouched prerequisite produced no redirect"
+        },
+        {
+          "id": "graph-has-evidence",
+          "status": "pass",
+          "detail": "equivalent fractions: level introduced, 100% retained"
+        },
+        {
+          "id": "graph-separates-unknown",
+          "status": "pass",
+          "detail": "untouched prerequisites are marked unknown, not weak"
         }
       ],
       "status": "pass"

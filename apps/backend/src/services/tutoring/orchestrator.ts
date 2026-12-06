@@ -16,6 +16,7 @@ import {
   defaultRung,
   nextRung,
   preferredApproaches,
+  diagnoseRootCause,
   reflectOnTurn,
   type AssistanceRung,
   type ExplanationApproach,
@@ -39,6 +40,7 @@ import {
 } from "@local-live-tutor/shared";
 
 import type { LessonRepo, NewLessonTask } from "../../db/repos/lesson.js";
+import type { LearnerRepo } from "../../db/repos/learner.js";
 import type { ReflectionRepo } from "../../db/repos/reflection.js";
 
 /** A teaching move as the reflection ledger stores it (Phase 9). */
@@ -91,6 +93,8 @@ export interface DecisionSignal {
   claimsUnderstanding?: boolean;
   /** Phase 11: the concept a check would verify. */
   concept?: string;
+  /** Phase 12: an earlier concept the learner's own evidence says is weak. */
+  prerequisite?: { concept: string; why: string };
 }
 
 export interface DecisionLimits {
@@ -146,6 +150,8 @@ export function decideFromSnapshot(
       // Phase 11: what a check would verify, and how many checks already failed.
       concept: signal.concept ?? current?.concept ?? current?.title,
       verificationFailures: state.verificationFailures ?? 0,
+      // Phase 12: the prerequisite the learner's evidence points at, if any.
+      prerequisite: signal.prerequisite,
       // Phase 9: the ledger can only ban an approach, never pick the strategy.
       reflection: reflection
         ? {
@@ -186,6 +192,7 @@ export function decideFromSnapshot(
     bannedApproaches: reflection?.tried,
     diagnostic: decision.diagnostic,
     verification: decision.verification,
+    prerequisite: decision.prerequisite,
     reason: decision.reason,
   };
 }
@@ -233,6 +240,7 @@ export class LessonOrchestrator {
   constructor(
     private readonly repo: LessonRepo,
     private readonly reflections?: ReflectionRepo,
+    private readonly learner?: LearnerRepo,
   ) {}
 
   snapshot(sessionId: string): LessonPlanSnapshot {
@@ -388,9 +396,28 @@ export class LessonOrchestrator {
       probeAnswer: signal.probeAnswer,
     });
 
+    // Phase 12: before teaching a task for the first time, ask whether an
+    // earlier concept is the real problem. Evidence only, so a prerequisite
+    // nobody has touched stays unknown.
+    const prerequisite =
+      this.learner &&
+      before.current &&
+      before.current.status === "pending" &&
+      before.current.attempts === 0
+        ? (() => {
+            const rootCause = diagnoseRootCause({
+              concept: before.current!.concept ?? before.current!.title,
+              states: this.learner!.views(session.profileId ?? "local"),
+            });
+            return rootCause
+              ? { concept: rootCause.concept, why: rootCause.why }
+              : undefined;
+          })()
+        : undefined;
+
     const decision = decideFromSnapshot(
       before,
-      { ...signal, teachingStyle: styleSignal },
+      { ...signal, teachingStyle: styleSignal, prerequisite },
       limits,
       reflection,
     );
@@ -437,6 +464,7 @@ export class LessonOrchestrator {
       assistanceRung: decision.rung ?? state.assistanceRung,
       modality: decision.modality ?? state.modality,
       approach: nextApproach,
+      prerequisiteFocus: decision.prerequisite?.concept,
       verificationKind: decision.verification?.kind ?? state.verificationKind,
       verificationLevel: decision.verification?.level ?? state.verificationLevel,
       rephraseCount: decision.rephraseCount ?? state.rephraseCount,

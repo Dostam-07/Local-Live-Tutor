@@ -292,7 +292,7 @@ not built.
 | A3 | Never repeat the explanation that failed; change analogy, example or representation | Fully implemented | `decidePedagogy` refuses a banned approach (`reflection` input), and the gate's `no_repeat_explanation` check repairs a reworded copy | 9 |
 | A4 | Select an approach by subject and need (analogy, story, visual, step-by-step, real-world, guided discovery, direct) | Fully implemented (approach taxonomy + deterministic priority) | `EXPLANATION_APPROACHES`, `PRIORITY_BY_FAILURE`, `approachInstruction` | 9 |
 | A5 | Stop explaining and diagnose after repeated failure | Fully implemented | `escalateToDiagnostic` after three distinct approaches; decision becomes a diagnostic question | 9 |
-| A6 | Learner model: concepts, prerequisite graph, misconceptions, retention, confidence | Partial | concepts/state/evidence/misconceptions + delayed recall exist; the prerequisite GRAPH and confidence calibration do not | 12 |
+| A6 | Learner model: concepts, prerequisite graph, misconceptions, retention, confidence | Fully implemented | Phase 4 evidence ledger plus `knowledgeGraph.ts`: seeded prerequisite graph, evidence-only root-cause diagnosis, retention decay and confidence calibration; the learner can view and delete it all | 12 |
 | A7 | Living interactive blackboard (object manipulation, dynamic feedback) | Partial | structured ops, student chalk/eraser and board snapshot in context exist; object-level manipulation (drag a vertex, change a value) does not | 13 |
 | A8 | What-if scenario engine (predict, simulate, compare) | Not implemented | only an `explore` mode that answers one tangent | 14 |
 | A9 | Autonomous experiment generation with validated simulation | Not implemented | no engine registry; deliberately out of scope until the deterministic runner exists | 14 |
@@ -310,6 +310,18 @@ not built.
 | A21 | Layers stay independent; orchestrator coordinates; persona never changes pedagogy | Fully implemented | `decidePedagogy` has no persona input; `persona-parity.test.ts` + benchmark parity; reflection is persona-blind | - |
 | A22 | No arbitrary LLM code, validated actions, deterministic maths | Fully implemented | zod board ops, deterministic graders, composed decisions | - |
 | A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to K, 648 tests, benchmark floor | ongoing |
+
+### Phase 12 verification (this phase's exit)
+
+| Claim | How it is proven |
+|---|---|
+| Seeded graph, cycle-safe walk, deepest weak prerequisite | `packages/shared/tests/knowledge-graph.test.ts` (13) |
+| No evidence means unknown, never weak | same file plus scenario N `no-invented-gap` |
+| The prerequisite is taught before the advanced concept | `phase12-knowledge-graph.test.ts`, scenario N |
+| Retention decays and is capped after a failed recall | knowledge-graph tests |
+| Confidence needs two claims and is compared with evidence | knowledge-graph tests |
+| The learner can view the graph and delete their history | graph API, confirmed delete, ProgressPage card (`docs/images/phase12-prerequisites.png`) |
+| Deviation recorded: graph is seeded in code, not a table | `docs/PHASE12_KNOWLEDGE_GRAPH.md` section 1 |
 
 ### Phase 11 verification (this phase's exit)
 
