@@ -26,8 +26,10 @@ import {
   assessReasoning,
   classifyAnswerSupport,
   effectiveExplanationLevel,
+  interactionContextLine,
   isUnderstandingClaim,
   judgeVerification,
+  type InteractiveSpec,
   verifierForLevel,
   type UnderstandingLevel,
   conceptIdFor,
@@ -671,6 +673,22 @@ export class TutoringService {
       };
     });
 
+    // Phase 13: if the student just changed an interactive object, its new
+    // values are in the context. The server computed them; the model only
+    // explains them.
+    let contextWithBoard = contextPack;
+    const newestOp = this.deps.ops.listBySession(sessionId, 12).at(-1);
+    if (newestOp?.type === "interact") {
+      const target = String(
+        (newestOp.payload as { targetObjectId?: unknown }).targetObjectId ?? "",
+      );
+      const object = this.deps.ops
+        .getSnapshot(sessionId)
+        .objects.find((entry) => entry.objectId === target);
+      const spec = (object?.data as { interactive?: InteractiveSpec } | undefined)?.interactive;
+      if (spec) contextWithBoard = `${contextPack}\n\n${interactionContextLine(spec)}`;
+    }
+
     // Explain intent (user spec: "when it is explain, you don't have to ask me
     // what I know because I have asked to explain"): the student (or the
     // Explain orb) explicitly asking for an explanation must get the full
@@ -780,7 +798,7 @@ export class TutoringService {
     );
     const baseMessages: ChatMessage[] = [
       { role: "system", content: systemPrompt },
-      { role: "system", content: contextPack },
+      { role: "system", content: contextWithBoard },
       { role: "system", content: lessonTurn.briefing },
       ...history,
       {

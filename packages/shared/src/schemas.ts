@@ -269,6 +269,23 @@ export const annotatePayloadSchema = z.object({
   kind: chalkKindSchema.optional(),
 });
 
+/** Phase 13: an interactive object the student can change. */
+export const interactivePayloadSchema = z.object({
+  objectId: objId,
+  sectionId: objId,
+  kind: z.enum(["triangle", "number_line", "fraction_model", "force_diagram", "circuit"]),
+  title: z.string().max(80).optional(),
+  x: optionalCoord,
+  y: optionalCoord,
+  params: z.record(z.number()).optional(),
+});
+
+export const interactPayloadSchema = z.object({
+  targetObjectId: z.string().min(1).max(64),
+  property: z.string().min(1).max(40),
+  value: z.number().finite(),
+});
+
 export const reorderPayloadSchema = z.object({
   sectionId: z.string().min(1).max(64),
   targetObjectId: z.string().min(1).max(64),
@@ -439,6 +456,8 @@ export const whiteboardOpSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("hide"), payload: revealPayloadSchema }),
   z.object({ type: z.literal("annotate"), payload: annotatePayloadSchema }),
   z.object({ type: z.literal("reorder"), payload: reorderPayloadSchema }),
+  z.object({ type: z.literal("create_interactive"), payload: interactivePayloadSchema }),
+  z.object({ type: z.literal("interact"), payload: interactPayloadSchema }),
 ]);
 export type WhiteboardOp = z.infer<typeof whiteboardOpSchema>;
 

@@ -19,6 +19,7 @@ import {
 } from "../../components/Icons";
 import { useWhiteboardStore } from "../../stores/whiteboardStore";
 import { applyOpToEditor, scheduleChalkRelayout } from "./opsBridge";
+import { InteractiveBoardPanel } from "./InteractiveBoardPanel";
 
 /** Chalkboard canvas background (ADR-0005) — dark slate-green, chalk-friendly. */
 const BOARD_BACKGROUND = "#243B35";
@@ -228,6 +229,7 @@ export function WhiteboardPanel({
             <TrashIcon size={16} />
           </ToolbarButton>
         </div>
+        <InteractiveBoardPanel sessionId={sessionId} ops={ops} />
       </div>
       {!ready && (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-board text-sm text-chalk-dim">

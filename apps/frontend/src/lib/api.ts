@@ -41,6 +41,7 @@ import type {
   ExplanationTwist,
   LearnerSnapshot,
   LessonDecision,
+  InteractiveSpec,
 } from "@local-live-tutor/shared";
 
 /** Weekly per-student learning summary (roadmap: parent view). */
@@ -345,6 +346,16 @@ export const api = {
     request<{ profileId: string; removedEvidence: number }>(
       "DELETE",
       "/api/learner/history?confirm=true",
+    ),
+  /** Phase 13: change one control on an interactive board object. */
+  interactWithBoard: (
+    sessionId: string,
+    body: { objectId: string; property: string; value: number },
+  ) =>
+    request<{ objectId: string; spec: InteractiveSpec; summary: string; revision: number }>(
+      "POST",
+      `/api/sessions/${sessionId}/board/interaction`,
+      body,
     ),
   getSessionLearner: (sessionId: string) =>
     request<{ profileId: string; learner: LearnerSnapshot }>(

@@ -43,6 +43,39 @@ function buildScriptedResponse(messages: ChatRequest["messages"]): Record<string
   const studentText = lastStudentText(messages).toLowerCase();
   const turn = countStudentTurns(messages);
 
+  // A student just moved something on the board and asks what happened. The
+  // values are computed server-side and arrive in the context; the mock only
+  // repeats them, which is exactly what a scripted provider should do.
+  const boardLine = messages
+    .map((m) => m.content)
+    .reverse()
+    .find((content) => content.includes("[Board interaction]"));
+  if (
+    boardLine &&
+    /what happened|why|explain|what changed|does that mean/i.test(studentText)
+  ) {
+    const detail =
+      boardLine.slice(boardLine.indexOf("[Board interaction]")).split(".")[0] ?? "The board changed";
+    return {
+      message: `${detail}. That is the new value on the board: the numbers came from the rule, not from me. Tell me which quantity changed most, and why you think that is.`,
+      response_type: "question",
+      hint_level: 1,
+      should_draw: true,
+      whiteboard_operations: [
+        {
+          type: "write",
+          payload: {
+            objectId: "obj-interaction-note",
+            text: detail.slice(0, 160),
+            kind: "fact",
+          },
+        },
+      ],
+      answer_revealed: false,
+      detected_progress: "explaining_interaction",
+    };
+  }
+
   // --- ADR-0006 conversational study features ---
 
   // Flashcards on request.
@@ -255,6 +288,56 @@ function buildScriptedResponse(messages: ChatRequest["messages"]): Record<string
       whiteboard_operations: [],
       answer_revealed: false,
       student_action: "Try a similar problem on your own.",
+    };
+  }
+
+  // A plain "explain X" request must be answered about X. Without this, the
+  // scripted fallback below (a fractions walkthrough) answered photosynthesis
+  // questions with denominators, which is exactly the kind of mismatch a mock
+  // must never show: the fixtures are what the screenshots and the scenarios
+  // are built from.
+  // The tutoring layer may append a directive after a blank line; the topic is
+  // still whatever the student named in their own words.
+  const studentPlain = studentText.split("\n")[0] ?? studentText;
+  const explainMatch = /\bexplain\s+(?:about\s+)?(.{3,80}?)(?:\s+to me)?[.?!]*$/i.exec(
+    studentPlain,
+  );
+  if (
+    explainMatch &&
+    !/fraction|denominator|numerator|3\/4|1\/2/.test(studentText)
+  ) {
+    const topic = (explainMatch[1] ?? "this idea").replace(/[.?!]+$/, "").trim();
+    const title = topic.charAt(0).toUpperCase() + topic.slice(1);
+    return {
+      message:
+        `Let's take ${topic} one step at a time. The big idea is a process with three parts: what starts it, what changes, and what you end up with. I have written those three parts on the board. Which of them do you already know something about?`,
+      response_type: "explanation",
+      student_action: "Say which part you already know.",
+      hint_level: 1,
+      should_draw: true,
+      whiteboard_operations: [
+        { type: "write", payload: { objectId: "obj-topic-title", x: 120, y: 120, text: title, kind: "fact" } },
+        {
+          type: "write",
+          payload: { objectId: "obj-topic-1", x: 120, y: 220, text: "1. what starts it", kind: "fact" },
+        },
+        {
+          type: "write",
+          payload: { objectId: "obj-topic-2", x: 120, y: 300, text: "2. what changes", kind: "fact" },
+        },
+        {
+          type: "write",
+          payload: {
+            objectId: "obj-topic-3",
+            x: 120,
+            y: 380,
+            text: "3. what you end up with",
+            kind: "fact",
+          },
+        },
+      ],
+      answer_revealed: false,
+      detected_progress: "explaining_topic",
     };
   }
 

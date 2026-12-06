@@ -19,6 +19,8 @@ import {
   type WhiteboardOpType,
 } from "@local-live-tutor/shared";
 
+import { applyInteraction, createInteractive, type InteractiveSpec } from "@local-live-tutor/shared";
+
 import type { Db } from "../client.js";
 import { boardRevisions as revTable, whiteboardOps as opsTable } from "../schema.js";
 
@@ -228,6 +230,77 @@ function applySingleOpToObjects(
         updatedRevision: revision,
       };
       return [...objects, obj];
+    }
+
+    case "create_interactive": {
+      // Phase 13: the object's numbers are computed here, from its parameters.
+      // A model supplies the starting values, never the results.
+      const spec = createInteractive(
+        String(p.kind) as Parameters<typeof createInteractive>[0],
+        (p.params ?? {}) as Record<string, number>,
+        typeof p.title === "string" ? p.title : undefined,
+      );
+      const obj: BoardObject = {
+        objectId: op.objectId,
+        type: op.type,
+        actor: op.actor,
+        sectionId: typeof p.sectionId === "string" ? p.sectionId : undefined,
+        text: spec.title,
+        role: spec.kind,
+        x: typeof p.x === "number" ? p.x : undefined,
+        y: typeof p.y === "number" ? p.y : undefined,
+        data: { interactive: spec } as Record<string, unknown>,
+        createdRevision: revision,
+        updatedRevision: revision,
+      };
+      return [...objects, obj];
+    }
+
+    case "interact": {
+      const targetId = String(p.targetObjectId ?? "");
+      const idx = objects.findIndex((o) => o.objectId === targetId);
+      if (idx === -1) {
+        throw new TxRollbackError(
+          "unknown_object_id",
+          revision - 1,
+          revision - 1,
+          `Cannot interact with unknown board object "${targetId}".`,
+          `I couldn't find that object on the board.`,
+        );
+      }
+      const existing = objects[idx]!;
+      const spec = (existing.data as { interactive?: InteractiveSpec } | undefined)?.interactive;
+      if (!spec) {
+        throw new TxRollbackError(
+          "validation_error",
+          revision - 1,
+          revision - 1,
+          `Board object "${targetId}" is not interactive.`,
+          `That is not something you can drag.`,
+        );
+      }
+      const applied = applyInteraction(spec, String(p.property ?? ""), p.value);
+      if (!applied.ok) {
+        throw new TxRollbackError(
+          "validation_error",
+          revision - 1,
+          revision - 1,
+          applied.problem,
+          applied.problem,
+        );
+      }
+      const next: BoardObject = {
+        ...existing,
+        data: { ...(existing.data ?? {}), interactive: applied.spec } as Record<string, unknown>,
+        annotations: [
+          ...(existing.annotations ?? []),
+          { text: applied.summary.slice(0, 300), kind: "interaction" },
+        ].slice(-4),
+        updatedRevision: revision,
+      };
+      const copy = [...objects];
+      copy[idx] = next;
+      return copy;
     }
 
     case "reveal":

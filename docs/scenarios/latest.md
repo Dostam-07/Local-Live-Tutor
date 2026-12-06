@@ -1,8 +1,8 @@
 # Acceptance scenario baseline (Phase 0)
 
-Generated: 2026-12-06T09:32:13.795Z
+Generated: 2026-12-06T10:05:04.820Z
 
-Scenarios: **14** | pass **14** | gap **0** | fail **0**
+Scenarios: **15** | pass **15** | gap **0** | fail **0**
 
 A `gap` is a capability the master brief requires that the baseline does not have yet.
 It is not a pass. It names the phase that owns the work.
@@ -30,8 +30,8 @@ Owning phase(s): 1, 3, 5
 
 | Check | Status | Detail |
 |---|---|---|
-| explains | pass | 104 chars, 2 board ops |
-| uses-board | pass | chalked 2 op(s) |
+| explains | pass | 284 chars, 6 board ops |
+| uses-board | pass | chalked 6 op(s) |
 | strategy-change | pass | third confusion request switched to demonstrate via visual (rung similar_example) |
 | stays-in-lesson | pass | every hint turn returned to the same plan task |
 
@@ -179,3 +179,16 @@ Owning phase(s): 12
 | no-invented-gap | pass | an untouched prerequisite produced no redirect |
 | graph-has-evidence | pass | equivalent fractions: level introduced, 100% retained |
 | graph-separates-unknown | pass | untouched prerequisites are marked unknown, not weak |
+
+## Scenario O: Interactive blackboard (PASS)
+
+Owning phase(s): 13
+
+| Check | Status | Detail |
+|---|---|---|
+| object-placed | pass | the tutor placed a force diagram |
+| computed-on-server | pass | 20 N on 5 kg gives 4 m/s squared, computed by the server |
+| student-change-recomputes | pass | doubling the force to 40 N doubled the acceleration to 8 |
+| append-only-log | pass | the change is a new student op; the original object is untouched |
+| refuses-impossible-value | pass | 5000 kg is refused and the object keeps its value |
+| tutor-reads-new-values | pass | the tutor explains the recomputed value, crediting the rule |

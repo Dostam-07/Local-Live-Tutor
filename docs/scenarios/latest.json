@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T09:32:13.798Z",
+  "generatedAt": "2026-12-06T10:05:04.823Z",
   "strict": false,
   "results": [
     {
@@ -68,12 +68,12 @@
         {
           "id": "explains",
           "status": "pass",
-          "detail": "104 chars, 2 board ops"
+          "detail": "284 chars, 6 board ops"
         },
         {
           "id": "uses-board",
           "status": "pass",
-          "detail": "chalked 2 op(s)"
+          "detail": "chalked 6 op(s)"
         },
         {
           "id": "strategy-change",
@@ -485,6 +485,44 @@
           "id": "graph-separates-unknown",
           "status": "pass",
           "detail": "untouched prerequisites are marked unknown, not weak"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "O",
+      "title": "Interactive blackboard",
+      "phase": "13",
+      "checks": [
+        {
+          "id": "object-placed",
+          "status": "pass",
+          "detail": "the tutor placed a force diagram"
+        },
+        {
+          "id": "computed-on-server",
+          "status": "pass",
+          "detail": "20 N on 5 kg gives 4 m/s squared, computed by the server"
+        },
+        {
+          "id": "student-change-recomputes",
+          "status": "pass",
+          "detail": "doubling the force to 40 N doubled the acceleration to 8"
+        },
+        {
+          "id": "append-only-log",
+          "status": "pass",
+          "detail": "the change is a new student op; the original object is untouched"
+        },
+        {
+          "id": "refuses-impossible-value",
+          "status": "pass",
+          "detail": "5000 kg is refused and the object keeps its value"
+        },
+        {
+          "id": "tutor-reads-new-values",
+          "status": "pass",
+          "detail": "the tutor explains the recomputed value, crediting the rule"
         }
       ],
       "status": "pass"

@@ -450,6 +450,31 @@ content versioned in code, and learner-specific strength is derived, not stored.
 
 ---
 
+## Phase 13: Interactive blackboard (shipped)
+
+**Goal.** Let the student change something on the board and have the tutor see a
+correct, server-computed result.
+
+- `interactive.ts`: five kinds (`triangle`, `number_line`, `fraction_model`,
+  `force_diagram`, `circuit`), declared controls, deterministic `recompute`,
+  `applyInteraction` with visible refusals, `interactiveObjectsFromOps`.
+- Ops `create_interactive` and `interact` in the shared schema; the whiteboard
+  repo computes and stores the spec, and a student change is an ordinary
+  append-only op.
+- `POST /api/sessions/:id/board/interaction`; the tutor's next context carries
+  the new values with an instruction not to recompute them.
+- UI: `InteractiveBoardPanel` overlay with readouts, sliders and a series
+  switch; optimistic change replaced by the server's answer.
+- The scripted provider now answers the named topic instead of the fractions
+  fallback, which is what made "Explain photosynthesis" show denominators.
+- Proof: scenario O, 13 shared tests, 6 HTTP tests.
+
+**Deliberate limit.** Manipulation is by declared controls, not free-form
+dragging on the canvas; free drag needs a hit-test bridge and a different
+conflict model, and is not built.
+
+---
+
 ## Non-goals until Phase 8
 
 3D models, virtual labs, maps, timelines and story lessons are deliberately

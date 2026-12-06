@@ -24,4 +24,5 @@ export * from "./teachingStyle.js";
 export * from "./verification.js";
 export * from "./learner.js";
 export * from "./knowledgeGraph.js";
+export * from "./interactive.js";
 export * from "./figures.js";

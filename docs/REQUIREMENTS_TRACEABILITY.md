@@ -293,7 +293,7 @@ not built.
 | A4 | Select an approach by subject and need (analogy, story, visual, step-by-step, real-world, guided discovery, direct) | Fully implemented (approach taxonomy + deterministic priority) | `EXPLANATION_APPROACHES`, `PRIORITY_BY_FAILURE`, `approachInstruction` | 9 |
 | A5 | Stop explaining and diagnose after repeated failure | Fully implemented | `escalateToDiagnostic` after three distinct approaches; decision becomes a diagnostic question | 9 |
 | A6 | Learner model: concepts, prerequisite graph, misconceptions, retention, confidence | Fully implemented | Phase 4 evidence ledger plus `knowledgeGraph.ts`: seeded prerequisite graph, evidence-only root-cause diagnosis, retention decay and confidence calibration; the learner can view and delete it all | 12 |
-| A7 | Living interactive blackboard (object manipulation, dynamic feedback) | Partial | structured ops, student chalk/eraser and board snapshot in context exist; object-level manipulation (drag a vertex, change a value) does not | 13 |
+| A7 | Living interactive blackboard (object manipulation, dynamic feedback) | Fully implemented for declared controls | `interactive.ts` + `create_interactive`/`interact` ops: five object kinds, server-side recompute, refusals with reasons, student change in the tutor's next context. Manipulation is by declared controls (sliders, a switch), not free-form dragging; see `docs/PHASE13_INTERACTIVE_BOARD.md` section 7 | 13 |
 | A8 | What-if scenario engine (predict, simulate, compare) | Not implemented | only an `explore` mode that answers one tangent | 14 |
 | A9 | Autonomous experiment generation with validated simulation | Not implemented | no engine registry; deliberately out of scope until the deterministic runner exists | 14 |
 | A10 | Understanding verification levels (recognition to mastery) | Fully implemented | `verification.ts`: six levels, a verifier per level, claim detection, deterministic judging into the Phase 4 evidence ledger; mastery stays a cross-session rule | 11 |
@@ -309,7 +309,20 @@ not built.
 | A20 | Predictive learning from the prerequisite graph | Not implemented | no graph | 16 |
 | A21 | Layers stay independent; orchestrator coordinates; persona never changes pedagogy | Fully implemented | `decidePedagogy` has no persona input; `persona-parity.test.ts` + benchmark parity; reflection is persona-blind | - |
 | A22 | No arbitrary LLM code, validated actions, deterministic maths | Fully implemented | zod board ops, deterministic graders, composed decisions | - |
-| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to K, 648 tests, benchmark floor | ongoing |
+| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to O, 737 tests, benchmark floor | ongoing |
+
+### Phase 13 verification (this phase's exit)
+
+| Claim | How it is proven |
+|---|---|
+| Five interactive kinds, each with controls, recompute and a summary | `packages/shared/tests/interactive.test.ts` (9) |
+| Maths is deterministic and computed server-side, never by the model | same file; whiteboard repo calls `createInteractive`/`applyInteraction` |
+| An unknown property, an out-of-range value or a contradiction is refused with a reason | shared tests plus `phase13-interactive.test.ts` |
+| The change is a new student op; the create op survives | `phase13-interactive.test.ts`, scenario O `append-only-log` |
+| The tutor's next turn carries the new values and credits the rule | `phase13-interactive.test.ts`, scenario O `tutor-reads-new-values` |
+| The scripted tutor teaches the topic the student named, not a fractions script | `phase13-interactive.test.ts` topic-coherence test |
+| A learner can actually operate it | `docs/images/phase13-interactive-board.png` |
+| Limit recorded: declared controls, not free-form canvas dragging | `docs/PHASE13_INTERACTIVE_BOARD.md` section 7 |
 
 ### Phase 12 verification (this phase's exit)
 

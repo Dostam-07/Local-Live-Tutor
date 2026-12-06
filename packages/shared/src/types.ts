@@ -230,6 +230,9 @@ export const WHITEBOARD_OP_TYPES = [
   "hide",
   "annotate",
   "reorder",
+  // Phase 13: interactive objects the student can change.
+  "create_interactive",
+  "interact",
 ] as const;
 export type WhiteboardOpType = (typeof WHITEBOARD_OP_TYPES)[number];
 

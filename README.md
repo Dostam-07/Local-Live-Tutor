@@ -144,7 +144,14 @@ The tutor now describes what to draw as data, and the board renders it: sections
 - **Rearrange without rewriting history.** `reorder` moves an item inside its section while the append-only log keeps every revision.
 - **No arbitrary code on the board.** Every op is a validated shape in one discriminated union; unknown ops are dropped, not executed.
 
-Details: [`docs/PHASE5_BLACKBOARD.md`](docs/PHASE5_BLACKBOARD.md).
+<div align="center">
+<img src="docs/images/phase13-interactive-board.png" alt="A force diagram on the chalkboard with Mass and Force sliders and server-computed acceleration and weight" width="85%"/>
+</div>
+
+- **Interactive objects.** Five kinds (`triangle`, `number_line`, `fraction_model`, `force_diagram`, `circuit`) with declared controls. The student moves a control; the server recomputes and appends an ordinary `interact` op; the tutor's next turn is told the new values and forbidden from inventing its own.
+- **Refusals with a reason.** Out-of-range values, unknown properties and contradictions ("you cannot shade 6 of 4 parts") are rejected, not snapped.
+
+Details: [`docs/PHASE5_BLACKBOARD.md`](docs/PHASE5_BLACKBOARD.md), [`docs/PHASE13_INTERACTIVE_BOARD.md`](docs/PHASE13_INTERACTIVE_BOARD.md).
 
 ---
 
@@ -314,6 +321,7 @@ And the core principle, always: **it guides you to the answer — it doesn't han
 
 - 🗣️ **Talk it out** — continuous voice conversation with automatic turn detection (~1.2s of silence sends your turn), live captions, echo control (the mic pauses while the tutor speaks), and barge-in (interrupt anytime). Interject with questions mid-explanation — it's a conversation, not messages.
 - 🖍️ **A chalkboard that remembers** — every question, fact, answer, and explanation is chalked in its own color. Text wraps and scrolls like a real blackboard. Your words land in pink before the tutor responds, with a ✓/✗ why-line when graded.
+- 🖐️ **Objects you can change, not just read** — ask about forces, fractions, angles, number lines or circuits and the board carries a live object: drag a slider and the value is recomputed on the server (20 N on 5 kg is 4 m/s²; double the force and the tutor talks about 8). The model picks the object, never the result, an impossible value is refused with a reason, and the change lands in the append-only board log so the next turn explains the same number you just saw.
 - 📸 **Photo & PDF homework** — snap your worksheet, upload it, confirm what the tutor read (nothing starts without your OK), and learn from it. Free vision models do the reading.
 - 📚 **Worksheets read as worksheets** — a 4-page PDF becomes 20 question-level activities with page references, plus tables, headings and figures as their own blocks. A scanned PDF is read page by page with vision instead of being rejected.
 - ✅ **Every activity gets attempted and closed** — the plan runs the worksheet 1:1, parks a task after three honest attempts instead of stalling, and a reload resumes at the exact activity and section you stopped on.

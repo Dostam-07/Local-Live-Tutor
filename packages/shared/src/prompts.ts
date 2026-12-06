@@ -547,6 +547,12 @@ export function describeBoard(
       case "draw":
         entry = "sketched a freehand drawing";
         break;
+      case "create_interactive":
+        entry = `placed an interactive ${String(op.payload.kind ?? "object")} the student can change`;
+        break;
+      case "interact":
+        entry = `the STUDENT changed ${String(op.payload.property ?? "a control")} to ${String(op.payload.value ?? "?")} on the interactive object`;
+        break;
       case "create_section":
         entry = text ? `started a board section titled "${text}"` : "started a board section";
         break;

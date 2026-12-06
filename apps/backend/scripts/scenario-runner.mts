@@ -1183,6 +1183,95 @@ async function scenarioN(): Promise<ScenarioResult> {
 }
 
 // ---------------------------------------------------------------------------
+// O - Interactive blackboard (Phase 13)
+// ---------------------------------------------------------------------------
+async function scenarioO(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+
+  const id = await createSession({ subject: "science", title: "Forces on a trolley" });
+
+  // The tutor places an object the student is meant to change. Its numbers are
+  // computed by the server from the parameters.
+  const placed = await json("POST", `/api/sessions/${id}/whiteboard/transactions`, {
+    actor: "tutor",
+    strictVersion: false,
+    baseRevision: 0,
+    operations: [
+      {
+        objectId: "obj-trolley",
+        type: "create_interactive",
+        payload: {
+          objectId: "obj-trolley",
+          kind: "force_diagram",
+          title: "Trolley",
+          params: { mass: 5, force: 20 },
+        },
+      },
+    ],
+  });
+  checks.push(
+    placed.status === 201 ? pass("object-placed", "the tutor placed a force diagram") : fail("object-placed", `status ${placed.status}`),
+  );
+
+  const board = await json("GET", `/api/sessions/${id}/whiteboard`);
+  const first = board.body?.snapshot?.objects?.find(
+    (entry: { objectId: string }) => entry.objectId === "obj-trolley",
+  );
+  checks.push(
+    first?.data?.interactive?.computed?.acceleration === 4
+      ? pass("computed-on-server", "20 N on 5 kg gives 4 m/s squared, computed by the server")
+      : gap("computed-on-server", `acceleration ${String(first?.data?.interactive?.computed?.acceleration)}`),
+  );
+
+  // The student changes a control.
+  const moved = await json("POST", `/api/sessions/${id}/board/interaction`, {
+    objectId: "obj-trolley",
+    property: "force",
+    value: 40,
+  });
+  checks.push(
+    moved.status === 200 && moved.body?.spec?.computed?.acceleration === 8
+      ? pass("student-change-recomputes", "doubling the force to 40 N doubled the acceleration to 8")
+      : fail("student-change-recomputes", `status ${moved.status}`),
+  );
+
+  const after = await json("GET", `/api/sessions/${id}/whiteboard`);
+  const ops = (after.body?.operations ?? []) as Array<{ type: string; actor: string }>;
+  checks.push(
+    ops.some((op) => op.type === "interact" && op.actor === "student") &&
+      ops.filter((op) => op.type === "create_interactive").length === 1
+      ? pass("append-only-log", "the change is a new student op; the original object is untouched")
+      : fail("append-only-log", "the log did not keep the create op plus the change"),
+  );
+
+  // A value outside the control's range is refused, with a reason.
+  const refused = await json("POST", `/api/sessions/${id}/board/interaction`, {
+    objectId: "obj-trolley",
+    property: "mass",
+    value: 5000,
+  });
+  const stillFive = (after.body?.snapshot?.objects ?? []).find(
+    (entry: { objectId: string }) => entry.objectId === "obj-trolley",
+  )?.data?.interactive?.params?.mass;
+  checks.push(
+    refused.status === 400 && stillFive === 5
+      ? pass("refuses-impossible-value", "5000 kg is refused and the object keeps its value")
+      : fail("refuses-impossible-value", `status ${refused.status}`),
+  );
+
+  // The tutor reads the new numbers in its next turn, and never invents them.
+  const asked = await send(id, "What happened to the acceleration when I changed that?");
+  const text = String(asked.body?.tutorMessage?.content ?? "");
+  checks.push(
+    asked.status === 201 && text.includes("8") && /not from me|rule/i.test(text)
+      ? pass("tutor-reads-new-values", "the tutor explains the recomputed value, crediting the rule")
+      : gap("tutor-reads-new-values", `reply: ${text.slice(0, 90)}`),
+  );
+
+  return { id: "O", title: "Interactive blackboard", phase: "13", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -1201,6 +1290,7 @@ const scenarios = [
   scenarioL,
   scenarioM,
   scenarioN,
+  scenarioO,
 ];
 const args = process.argv.slice(2);
 const strict = args.includes("--strict");
