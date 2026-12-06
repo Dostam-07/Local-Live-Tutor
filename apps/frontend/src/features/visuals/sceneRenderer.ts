@@ -453,7 +453,28 @@ export class SceneRenderer {
     if (import.meta.env.DEV) {
       (window as unknown as Record<string, unknown>).__visual3dSnapshot = () => {
         this.renderer.render(this.scene, this.camera);
-        return this.canvas.toDataURL("image/png");
+        // Read the frame back through a 2D canvas: the fraction of pixels that
+        // are not the background is what "the model is actually drawn" means.
+        const width = this.canvas.width;
+        const height = this.canvas.height;
+        const flat = document.createElement("canvas");
+        flat.width = width;
+        flat.height = height;
+        const context = flat.getContext("2d");
+        if (!context) return null;
+        context.drawImage(this.canvas, 0, 0);
+        const { data } = context.getImageData(0, 0, width, height);
+        // The rendered background is not the spec colour (tone mapping shifts
+        // it), so read it from a corner of the frame instead of assuming it.
+        const bg = [data[0]!, data[1]!, data[2]!];
+        let drawn = 0;
+        let total = 0;
+        for (let index = 0; index < data.length; index += 4 * 13) {
+          const distance = Math.abs(data[index]! - bg[0]!) + Math.abs(data[index + 1]! - bg[1]!) + Math.abs(data[index + 2]! - bg[2]!);
+          total += 1;
+          if (distance > 24) drawn += 1;
+        }
+        return { coverShare: drawn / Math.max(1, total), bytes: flat.toDataURL("image/png").length };
       };
       (window as unknown as Record<string, unknown>).__visual3dFrame = () => {
         // How much of the canvas the model actually covers, in normalised

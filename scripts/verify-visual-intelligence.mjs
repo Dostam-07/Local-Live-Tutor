@@ -131,14 +131,9 @@ async function canvasFingerprint() {
   return page.evaluate(() => {
     const snapshot = window.__visual3dSnapshot;
     if (typeof snapshot !== "function") return null;
-    const url = snapshot();
-    if (!url) return null;
-    // Hash the base64 in-page: the whole data URL is too big to pass around.
-    let hash = 0;
-    for (let index = 0; index < url.length; index += 1) {
-      hash = (hash * 31 + url.charCodeAt(index)) | 0;
-    }
-    return { hash, length: url.length };
+    const frame = snapshot();
+    if (!frame) return null;
+    return { hash: `${frame.bytes}:${frame.coverShare.toFixed(4)}`, length: frame.bytes, coverShare: frame.coverShare };
   });
 }
 
@@ -174,7 +169,13 @@ for (const lesson of lessons) {
 
   if (lesson.kind === "model3d") {
     const first = await canvasFingerprint();
-    record(Boolean(first && first.length > 20000), `${lesson.what}: the canvas renders real pixels`, `${first?.length ?? 0} bytes`);
+    // Measured, not assumed: the share of canvas pixels that are not the
+    // background is what "the model is actually drawn" means.
+    record(
+      Boolean(first && first.coverShare > 0.02),
+      `${lesson.what}: the model covers real pixels of the canvas`,
+      `${((first?.coverShare ?? 0) * 100).toFixed(1)}% of the canvas`,
+    );
     const box = await panel.locator("[data-testid=visual-3d-canvas] canvas").boundingBox();
     if (box) {
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

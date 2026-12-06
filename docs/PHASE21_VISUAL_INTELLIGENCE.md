@@ -82,7 +82,9 @@ The renderer is three.js, written imperatively so disposal is unambiguous:
 - raycast picking: clicking a component selects it;
 - highlight (emissive), hide/show, explode/assemble, camera views, reset;
 - the camera is **framed from the model's own bounding sphere and the canvas
-  aspect** (measured: the model fills 0.89 to 1.0 of the canvas height);
+  aspect** (measured: the model fills 0.89 to 1.0 of the canvas height, and
+  covers 2.3% to 14.6% of the canvas area - the molecules are thin, the cell is
+  large);
 - the canvas is created and disposed by the renderer, and the WebGL context is
   released on unmount, because a React effect can mount twice and a force-lost
   context cannot be reused;

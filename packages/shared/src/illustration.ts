@@ -282,6 +282,19 @@ export function layoutIllustrationLabels(
   for (const label of scene.labels) {
     bySide[label.at[0] + offset[0] <= centre ? "left" : "right"].push(label);
   }
+  // Balance the columns. A plate with six anchors on one side would stack six
+  // chips there and cross six leader lines; the ones furthest from the column
+  // move to the other side, which shortens every line instead of lengthening it.
+  const capacity = Math.max(1, Math.floor((usableBottom - usableTop) / (LABEL_HEIGHT + LABEL_GAP)) + 1);
+  for (const from of ["left", "right"] as const) {
+    const to = from === "left" ? "right" : "left";
+    while (bySide[from].length > capacity && bySide[to].length < capacity) {
+      const sorted = bySide[from].slice().sort((a, b) => a.at[0] - b.at[0]);
+      const moved = from === "left" ? sorted[sorted.length - 1]! : sorted[0]!;
+      bySide[from] = bySide[from].filter((label) => label !== moved);
+      bySide[to].push(moved);
+    }
+  }
 
   const labels: ListedLabel[] = [];
   let clean = true;

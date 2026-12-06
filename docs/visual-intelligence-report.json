@@ -77,8 +77,8 @@
     },
     {
       "ok": true,
-      "label": "interactive 3D plant cell: the canvas renders real pixels",
-      "detail": "54602 bytes"
+      "label": "interactive 3D plant cell: the model covers real pixels of the canvas",
+      "detail": "14.6% of the canvas"
     },
     {
       "ok": true,
@@ -122,8 +122,8 @@
     },
     {
       "ok": true,
-      "label": "labelled human anatomy model: the canvas renders real pixels",
-      "detail": "38106 bytes"
+      "label": "labelled human anatomy model: the model covers real pixels of the canvas",
+      "detail": "6.4% of the canvas"
     },
     {
       "ok": true,
@@ -167,8 +167,8 @@
     },
     {
       "ok": true,
-      "label": "rotating molecular model: the canvas renders real pixels",
-      "detail": "20218 bytes"
+      "label": "rotating molecular model: the model covers real pixels of the canvas",
+      "detail": "2.3% of the canvas"
     },
     {
       "ok": true,
@@ -237,8 +237,8 @@
     },
     {
       "ok": true,
-      "label": "mathematical 3D geometry: the canvas renders real pixels",
-      "detail": "34130 bytes"
+      "label": "mathematical 3D geometry: the model covers real pixels of the canvas",
+      "detail": "12.9% of the canvas"
     },
     {
       "ok": true,
@@ -283,7 +283,7 @@
     {
       "ok": true,
       "label": "high-quality geographical visual: the drawing has detail",
-      "detail": "47 shapes"
+      "detail": "45 shapes"
     },
     {
       "ok": true,
@@ -388,12 +388,12 @@
     {
       "ok": true,
       "label": "desktop: the block fits the width",
-      "detail": "1339px"
+      "detail": "1080px"
     },
     {
       "ok": true,
       "label": "desktop: the canvas has room to draw",
-      "detail": "1321px"
+      "detail": "1062px"
     },
     {
       "ok": true,
@@ -408,12 +408,12 @@
     {
       "ok": true,
       "label": "laptop: the block fits the width",
-      "detail": "1006px"
+      "detail": "812px"
     },
     {
       "ok": true,
       "label": "laptop: the canvas has room to draw",
-      "detail": "988px"
+      "detail": "794px"
     },
     {
       "ok": true,

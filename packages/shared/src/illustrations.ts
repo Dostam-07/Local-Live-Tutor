@@ -753,7 +753,7 @@ const LANDMASSES: Landmass[] = [
     id: "antarctica",
     label: "Antarctica",
     tint: "#e6eef2",
-    points: [[0.06, 0.70], [0.30, 0.685], [0.55, 0.70], [0.80, 0.685], [0.94, 0.70], [0.94, 0.76], [0.06, 0.76]],
+    points: [[0.06, 0.70], [0.18, 0.678], [0.30, 0.706], [0.44, 0.684], [0.58, 0.712], [0.72, 0.688], [0.86, 0.706], [0.94, 0.686], [0.94, 0.758], [0.5, 0.768], [0.06, 0.756]],
   },
   {
     id: "greenland",
@@ -821,8 +821,8 @@ function worldMap(): IllustrationScene {
       { id: "land", shapes: landShapes },
       // A little terrain: highland hatching on the big ranges.
       { id: "terrain", shapes: [
-        shape({ id: "himalaya", d: "M700 300L724 272L748 302L772 276L790 306", fill: "none", stroke: "#6f7f5f", strokeWidth: 3, opacity: 0.8, component: "asia" }),
-        shape({ id: "andes", d: "M480 470C486 440 490 410 486 386", fill: "none", stroke: "#6f7f5f", strokeWidth: 3, opacity: 0.8, component: "south-america" }),
+        // One shading only: a desert band on Africa, which is unambiguous. A
+        // zigzag "mountains" mark at this scale read as a stray scribble.
         shape({ id: "sahara", d: ellipsePath(600, 400, 54, 28, -8), fill: "#e2cf9a", opacity: 0.75, component: "africa" }),
       ] },
       { id: "ocean-text", shapes: [] },
