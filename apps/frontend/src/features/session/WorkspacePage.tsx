@@ -71,6 +71,7 @@ import { FlashcardsModal } from "./FlashcardsModal";
 import { HandwritingModal } from "./HandwritingModal";
 import { WritingCoachPanel } from "../writing/WritingCoachPanel";
 import { ExercisePanel } from "../exercises/ExercisePanel";
+import { ActivitySurface } from "../activities/ActivitySurface";
 import { ActivityProgressTracker, type DocumentActivity, type ActivityChecklist } from "./ActivityProgressTracker";
 import { useVoiceConversation } from "./useVoiceConversation";
 
@@ -1877,12 +1878,12 @@ export default function WorkspacePage() {
           className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 p-4 pt-16"
           role="dialog"
           aria-modal="true"
-          aria-label="Worksheet activities"
+          aria-label="Interactive activities"
           onClick={(event) => {
             if (event.target === event.currentTarget) setActivityTrackerOpen(false);
           }}
         >
-          <div className="flex max-h-[80vh] w-full max-w-2xl flex-col">
+          <div className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-y-auto">
             <div className="mb-2 flex justify-end">
               <button
                 type="button"
@@ -1891,6 +1892,17 @@ export default function WorkspacePage() {
               >
                 Close activities
               </button>
+            </div>
+            <div className="mb-3 rounded-2xl border border-white/10 bg-[#2b2924] p-3">
+              <ActivitySurface
+                sessionId={sessionId}
+                onAskTutor={(message) => {
+                  setActivityTrackerOpen(false);
+                  void sendTurn(message);
+                }}
+                onClose={() => setActivityTrackerOpen(false)}
+                className="max-h-[56vh]"
+              />
             </div>
             <ActivityProgressTracker
               sessionId={sessionId}

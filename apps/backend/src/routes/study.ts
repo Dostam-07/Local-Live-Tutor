@@ -12,6 +12,7 @@ import {
   engagementEventSchema,
   effectiveExplanationLevel,
   generateExercisesForDocument,
+  extractWorksheetActivities,
   suggestTeachingStyle,
   verifierForLevel,
   handwritingGradeSchema,
@@ -149,11 +150,17 @@ export async function registerStudyRoutes(
       if (lesson.tasks.length === 0 && activities.length > 0) {
         lesson = deps.lesson.planFromActivities(id, activities, session.title);
       }
+      // Phase 20: the worksheet's own matching / fill-in / ordering questions,
+      // rebuilt as interactive activities, plus a ledger that accounts for every
+      // question on the sheet - including the ones that cannot be interactive.
+      const worksheet = extractWorksheetActivities(cached.activities);
       return {
         activities,
         // Phase 7: exercises the document itself supports, each linked to the
         // activity it came from. Deterministic, no model call.
         exercises: generateExercisesForDocument(cached),
+        interactiveActivities: worksheet.activities,
+        interactiveCoverage: worksheet.coverage,
         checklist: buildChecklist(activities),
         topics: cached.topics,
         subject: cached.subject,

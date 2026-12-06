@@ -21,6 +21,7 @@ import { ProviderRegistry } from "./services/llm/registry.js";
 import { EngagementRepo } from "./db/repos/engagement.js";
 import { PreferencesRepo } from "./db/repos/preferences.js";
 import { ActivityProgressRepo } from "./db/repos/activities.js";
+import { ActivityRunRepo } from "./db/repos/activityRuns.js";
 import { LessonRepo } from "./db/repos/lesson.js";
 import { ReflectionRepo } from "./db/repos/reflection.js";
 import { LearnerRepo } from "./db/repos/learner.js";
@@ -50,6 +51,7 @@ export async function createApp(): Promise<FastifyInstance> {
   const engagement = new EngagementRepo(db);
   const preferences = new PreferencesRepo(db);
   const activityProgress = new ActivityProgressRepo(db);
+  const activityRuns = new ActivityRunRepo(db);
   const lessonRepo = new LessonRepo(db);
   const learner = new LearnerRepo(db);
   const reflections = new ReflectionRepo(db);
@@ -128,6 +130,7 @@ export async function createApp(): Promise<FastifyInstance> {
     engagement,
     preferences,
     activityProgress,
+    activityRuns,
     lesson,
     reflections,
     documents,

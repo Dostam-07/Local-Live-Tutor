@@ -309,7 +309,33 @@ not built.
 | A20 | Predictive learning from the prerequisite graph | Fully implemented as a rule-based forecast | `predictNextConcepts`: ready / practise / needs-prerequisite per seeded concept, blockers named with their evidence, exposed at `GET /api/learner/forecast` and shown as "What to work on next". It is deterministic rules, not a trained model, and covers only the seeded curriculum | 16 |
 | A21 | Layers stay independent; orchestrator coordinates; persona never changes pedagogy | Fully implemented | `decidePedagogy` has no persona input; `persona-parity.test.ts` + benchmark parity; reflection is persona-blind | - |
 | A22 | No arbitrary LLM code, validated actions, deterministic maths | Fully implemented | zod board ops, deterministic graders, composed decisions | - |
-| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to S (19), 841 tests, benchmark floor, plus two measured browser checks: board layout (`scripts/verify-board-layout.mjs`) and visual rendering (`scripts/verify-visual-rendering.mjs`, 1456 assertions) | ongoing |
+| A24 | Interactive activities: matching, cells, labelling, ordering, categorising with assessment and teaching after the result | Fully implemented for the curated bank (7 concepts, 4 subjects) | `activity.ts` + `activityEvaluation.ts` + `activityAuthoring.ts` + `activity_runs`: five kinds sharing one validated contract, five evaluation states with per-item feedback and named misconceptions, a hint ladder, follow-up actions split local vs tutor, difficulty adaptation, per-lesson drafts that survive a reload, and worksheet extraction with an honest coverage ledger. Generation is bounded: an unknown concept returns a refusal rather than a generic quiz | 20 |
+| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to S (19), 904 tests, benchmark floor, plus three measured browser checks: board layout (`scripts/verify-board-layout.mjs`), visual rendering (`scripts/verify-visual-rendering.mjs`, 1456 assertions) and activity interaction (`scripts/verify-activities.mjs`, 18 checks) | ongoing |
+
+### Phase 20 verification (this phase's exit)
+
+| Claim | How it is proven |
+|---|---|
+| Five activity kinds with a validated typed contract | `packages/shared/tests/activity.test.ts` (46): every kind, dangling answers, unknown cells, shared answers, empty regions, too-few items |
+| Answers are shuffled and order-independent | `authorActivity` with `stableOrder`; a case asserts the mapping is unaffected by display order and `stretch` carries two distractors |
+| An answer can be changed before submitting | browser check: link removed, re-made, changed back |
+| A wrong pair is explained, not just marked | browser check names the correct answer; item feedback carries the concept's own explanation |
+| Partial marks and alternative answers | unit cases: ordering half mark, accepted text, `3/4` = `0.75` = `75 percent`, and `0.5` != `0.55` |
+| Five outcomes, never a silent zero | `evaluateActivity` returns correct / partial / incorrect / incomplete / needs_clarification, asserted per kind |
+| A hint never leaks the answer | backend hint-ladder test + browser leak check on the rendered text |
+| The next teaching move matches the result | `nextAction` chosen in code from the same evaluation the feedback renders |
+| Follow-ups are real tutor turns | `FOLLOW_UP_ACTIONS` with tutor instructions routed through the tutoring turn; scenario K already proves the approach changes |
+| Difficulty adapts to the last two outcomes | `adaptDifficulty` cases, and the route adapts before authoring |
+| Wrong answers never raise mastery | integration case: two fully wrong runs leave `correctCount = 0`, state `practicing` |
+| A clean run records real evidence | integration case: `correct_answer` written once, no duplicate success on resubmission |
+| Interrupted work resumes exactly | `activity_runs` draft + attempts, browser reload check restores the filled cell |
+| Runs are keyed per lesson | `ActivityRunRepo.runIdFor(session, spec)`; the same concept in a new lesson never inherits a draft |
+| Generation is bounded and honest | a concept outside the bank returns 422 "nothing was invented"; `knownConcepts` lists the seven |
+| Worksheets are read, not filtered | real PDF through HTTP rebuilt the matching activity; 25/25 coverage rows with statuses and limitation sentences |
+| Mouse, touch and keyboard | browser tap-flow and drag; focus check inside the dialog; arrow keys in the ordering board |
+| Stays on the blackboard | heading + instructions chalked through the board operation protocol |
+| Nothing existing regressed | shared 463, backend 333, frontend 108 (904); scenarios 19 / 0 / 0; placeholder guard clean |
+| Deliberate limits | seven curated concepts, no diagram authoring from a photograph, no categorise guess without a key, positional ordering credit, static pieces not canvas shapes - `docs/PHASE20_INTERACTIVE_ACTIVITIES.md` section 11 |
 
 ### Phase 19 verification (this phase's exit)
 

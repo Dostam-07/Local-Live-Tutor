@@ -164,6 +164,28 @@ CREATE TABLE IF NOT EXISTS activity_progress (
 CREATE UNIQUE INDEX IF NOT EXISTS activity_progress_unique
   ON activity_progress (session_id, activity_id);
 
+CREATE TABLE IF NOT EXISTS activity_runs (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  profile_id TEXT,
+  concept TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  difficulty TEXT NOT NULL,
+  spec TEXT NOT NULL,
+  draft TEXT NOT NULL DEFAULT '{}',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  hints_shown INTEGER NOT NULL DEFAULT 0,
+  last_state TEXT,
+  last_percent INTEGER,
+  revealed INTEGER NOT NULL DEFAULT 0,
+  submitted_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS activity_runs_session_activity
+  ON activity_runs (session_id, id);
+
 CREATE TABLE IF NOT EXISTS lesson_state (
   session_id TEXT PRIMARY KEY,
   objective TEXT,

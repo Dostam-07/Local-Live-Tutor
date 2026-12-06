@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T18:12:37.298Z",
+  "generatedAt": "2026-12-06T19:47:14.868Z",
   "strict": false,
   "results": [
     {
@@ -68,12 +68,12 @@
         {
           "id": "explains",
           "status": "pass",
-          "detail": "284 chars, 5 board ops"
+          "detail": "284 chars, 6 board ops"
         },
         {
           "id": "uses-board",
           "status": "pass",
-          "detail": "chalked 5 op(s)"
+          "detail": "chalked 6 op(s)"
         },
         {
           "id": "strategy-change",

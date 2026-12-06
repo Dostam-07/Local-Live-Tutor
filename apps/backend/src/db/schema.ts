@@ -333,6 +333,41 @@ export const activityProgress = sqliteTable(
 );
 
 /**
+ * Interactive activity runs (Phase 20).
+ *
+ * One row per generated activity. The specification is stored with the run, so
+ * a reload resumes the exact activity the learner was on - same items, same
+ * answer mapping - without asking a model to author it again.
+ */
+export const activityRuns = sqliteTable(
+  "activity_runs",
+  {
+    id: text("id").primaryKey(),
+    sessionId: text("session_id").notNull(),
+    profileId: text("profile_id"),
+    concept: text("concept").notNull(),
+    kind: text("kind").notNull(),
+    difficulty: text("difficulty").notNull(),
+    spec: text("spec", { mode: "json" }).notNull(),
+    draft: text("draft", { mode: "json" }).notNull().default({}),
+    attempts: integer("attempts").notNull().default(0),
+    hintsShown: integer("hints_shown").notNull().default(0),
+    lastState: text("last_state"),
+    lastPercent: integer("last_percent"),
+    revealed: integer("revealed", { mode: "boolean" }).notNull().default(false),
+    submittedAt: text("submitted_at"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => ({
+    activityRunsSession: uniqueIndex("activity_runs_session_activity").on(
+      table.sessionId,
+      table.id,
+    ),
+  }),
+);
+
+/**
  * Lesson orchestration state (Phase 1): one row per session. The plan lives in
  * lesson_tasks; this row holds the position, stage and last decision.
  */

@@ -12,6 +12,7 @@ import type { SrsRepo } from "../db/repos/srs.js";
 import type { EngagementRepo } from "../db/repos/engagement.js";
 import type { PreferencesRepo } from "../db/repos/preferences.js";
 import type { ActivityProgressRepo } from "../db/repos/activities.js";
+import type { ActivityRunRepo } from "../db/repos/activityRuns.js";
 import type { LessonOrchestrator } from "../services/tutoring/orchestrator.js";
 import type { ReflectionRepo } from "../db/repos/reflection.js";
 import type { DocumentCache } from "../services/documents/documentCache.js";
@@ -39,6 +40,7 @@ export type AppDeps = {
   engagement: EngagementRepo;
   preferences: PreferencesRepo;
   activityProgress: ActivityProgressRepo;
+  activityRuns: ActivityRunRepo;
   lesson: LessonOrchestrator;
   reflections: ReflectionRepo;
   documents: DocumentCache;
@@ -102,6 +104,7 @@ export async function registerRoutes(
   const { registerCoachingRoutes } = await import("./coaching.js");
   const { registerLearnerRoutes } = await import("./learner.js");
   const { registerWhatIfRoutes } = await import("./whatIf.js");
+  const { registerActivityRoutes } = await import("./activityEngine.js");
 
   await registerSessionRoutes(app, deps);
   await registerProblemRoutes(app, deps);
@@ -120,4 +123,5 @@ export async function registerRoutes(
   await registerCoachingRoutes(app, deps);
   await registerLearnerRoutes(app, deps);
   await registerWhatIfRoutes(app, deps);
+  await registerActivityRoutes(app, deps);
 }

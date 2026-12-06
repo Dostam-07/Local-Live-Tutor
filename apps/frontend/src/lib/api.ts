@@ -51,6 +51,9 @@ import type {
   Forecast,
   TeachBackAssessment,
   ConceptConnection,
+  ActivitySpec,
+  ActivitySubmission,
+  ActivityEvaluation,
 } from "@local-live-tutor/shared";
 
 /** Weekly per-student learning summary (roadmap: parent view). */
@@ -515,6 +518,74 @@ export const api = {
       "GET",
       `/api/sessions/${id}/whiteboard/revisions`,
     ),
+  // ---- Interactive activities (Phase 20) -------------------------------
+  listActivityRuns: (sessionId: string) =>
+    request<{
+      activities: Array<{
+        id: string;
+        kind: string;
+        concept: string;
+        difficulty: string;
+        state: string | null;
+        percent: number | null;
+        attempts: number;
+        hintsShown: number;
+        revealed: boolean;
+        draft: Record<string, unknown>;
+        activity: ActivitySpec;
+        updatedAt: string;
+      }>;
+    }>("GET", `/api/sessions/${sessionId}/activity-runs`),
+  generateActivity: (
+    sessionId: string,
+    body: { kind?: string; difficulty?: string; concept?: string } = {},
+  ) =>
+    request<{
+      activity: ActivitySpec;
+      run: {
+        id: string;
+        attempts: number;
+        hintsShown: number;
+        draft: Record<string, unknown>;
+        state: string | null;
+        revealed: boolean;
+      };
+      plan: { kind: string; difficulty: string; reason: string; adaptation: string };
+    }>("POST", `/api/sessions/${sessionId}/activity-runs`, body),
+  authorActivity: (body: { concept: string; subject: string; kind?: string; difficulty?: string }) =>
+    request<{ activity: ActivitySpec; plan: unknown }>("POST", "/api/activities/author", body),
+  getActivityRun: (id: string) =>
+    request<{
+      activity: ActivitySpec;
+      run: {
+        id: string;
+        sessionId: string;
+        attempts: number;
+        hintsShown: number;
+        draft: ActivitySubmission;
+        state: string | null;
+        percent: number | null;
+        revealed: boolean;
+      };
+    }>("GET", `/api/activities/${id}`),
+  saveActivityDraft: (id: string, submission: ActivitySubmission) =>
+    request<{ ok: boolean; updatedAt: string }>("PATCH", `/api/activities/${id}`, submission),
+  submitActivity: (id: string, submission: ActivitySubmission) =>
+    request<{
+      evaluation: ActivityEvaluation;
+      followUps: Array<{ id: string; label: string; handledBy: "local" | "tutor"; tutorInstruction: string }>;
+      attempts: number;
+      progress: unknown;
+    }>("POST", `/api/activities/${id}/submit`, submission),
+  requestActivityHint: (id: string) =>
+    request<{ hint: string; hintsShown: number }>("POST", `/api/activities/${id}/hint`, {}),
+  revealActivitySolution: (id: string) =>
+    request<{ solution: Array<{ id: string; text: string }>; revealed: boolean }>(
+      "POST",
+      `/api/activities/${id}/reveal`,
+      {},
+    ),
+
   applyWhiteboardTransaction: (
     id: string,
     tx: {

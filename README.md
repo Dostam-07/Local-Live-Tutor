@@ -219,6 +219,44 @@ Details: [`docs/PHASE7_ACTIVITY_ENGINE.md`](docs/PHASE7_ACTIVITY_ENGINE.md).
 
 ---
 
+## Practise by moving pieces, not by guessing
+
+Connecting ideas, filling cells, labelling a diagram, putting steps in order and
+sorting cards into groups: five interactive activity kinds, each graded in
+TypeScript from the activity's own answer key, each followed by real teaching.
+
+<div align="center">
+<img src="docs/images/phase20-match-linked.png" alt="A match-the-following activity on the plant cell: two columns of cards connected by lines, each labelled Linked to, with a Change control per answer" width="85%"/>
+</div>
+
+- **Built for the concept being taught, not a stock quiz.** The lesson's current
+  concept picks the format and the content: a process becomes ordering, a
+  confusion becomes matching, a grouping mistake becomes sorting. Seven concepts
+  across four subjects are authored today, and a concept outside that bank returns
+  "nothing was invented" rather than a generic worksheet.
+- **Five outcomes, never a silent zero.** Correct, partial, incorrect, incomplete
+  or "I need you to clarify" - with per-item feedback that names the concept behind
+  the confusion ("What this shows: confuses cell wall with another part").
+- **The teaching continues after the grade.** Every result offers only the moves
+  that fit it: explain again, give me a hint, why is this wrong, teach me
+  differently, try again, easier or harder, show the solution. The teaching ones
+  are real tutor turns, so a different approach is a different explanation.
+- **Wrong answers cannot raise mastery.** Only a clean run writes correct-answer
+  evidence to the learner model; a wrong run records a zero-weight attempt. A test
+  submits two fully wrong runs and asserts the concept has not moved.
+- **Interrupted work comes back.** The draft, attempts and hint count are saved
+  as the learner works, keyed per lesson, so closing the laptop does not close the
+  activity.
+- **Mouse, finger or keyboard.** Drag, or tap a card and then its answer; reorder
+  with arrow buttons or arrow keys. Correctness is never colour alone.
+
+Verified in a real browser end to end: `node scripts/verify-activities.mjs`
+(18 checks, `ACTIVITY CHECK PASSED`).
+
+Details: [`docs/PHASE20_INTERACTIVE_ACTIVITIES.md`](docs/PHASE20_INTERACTIVE_ACTIVITIES.md).
+
+---
+
 ## Measured, not asserted
 
 Twelve scripted lessons run against the real API for all six personas, every turn
