@@ -149,6 +149,9 @@ let blockSequence = 0;
 const lastZoom = new WeakMap<Editor, number>();
 /** Screen space reserved for the fixed app header above the board. */
 const TOP_CHROME = 124;
+/** Screen space reserved for the chat dock below the lesson. */
+const BOTTOM_CHROME = 250;
+const BOTTOM_CHROME_COMPACT = 240;
 /** Height of the laid-out document, so scrolling stops at the lesson end. */
 const lastLayout = new WeakMap<Editor, { height: number; blocks: BoardDebugBlock[] }>();
 
@@ -467,8 +470,13 @@ export function scrollToStart(
   const zoom = Math.min(1, Math.max(0.55, usableWidth / (contentWidth + 96)));
   lastZoom.set(editor, zoom);
   lastLayout.set(editor, { height: layout.height, blocks: layout.blocks });
-  // Start below the fixed app header rather than under it.
-  editor.setCamera({ x: 24 / zoom, y: TOP_CHROME / zoom, z: zoom });
+  // Start below the fixed app header rather than under it. A lesson short
+  // enough to fit the window is centred in the space above the chat dock, so
+  // the dock never covers the end of it.
+  const visible = Math.max(200, screen.height - BOTTOM_CHROME) / zoom;
+  const documentHeight = layout.height + 48;
+  const slack = Math.max(0, visible - documentHeight);
+  editor.setCamera({ x: 24 / zoom, y: TOP_CHROME / zoom + slack / 2 / zoom, z: zoom });
 }
 
 /**
@@ -483,8 +491,7 @@ export function panBoard(editor: Editor, dxScreen: number, dyScreen: number): vo
   const zoom = camera.z || 1;
   const screen = editor.getViewportScreenBounds();
   const layout = lastLayout.get(editor);
-  const bottomChrome = 250;
-  const visible = Math.max(200, screen.height - bottomChrome) / zoom;
+  const visible = Math.max(200, screen.height - BOTTOM_CHROME) / zoom;
   // tldraw maps a page point to the screen as `(page + camera) * zoom`, so the
   // document's top sits at `TOP_CHROME` when the camera is positive, and
   // scrolling towards later content DECREASES the camera.
@@ -513,8 +520,8 @@ export function scrollToNewest(
   const zoom = lastZoom.get(editor) ?? fitZoom;
   lastZoom.set(editor, zoom);
 
-  const bottomChrome = compact ? 240 : 250;
-  const visible = Math.max(200, screen.height - bottomChrome) / zoom;
+  const visible =
+    Math.max(200, screen.height - (compact ? BOTTOM_CHROME_COMPACT : BOTTOM_CHROME)) / zoom;
   // Bottom-align the document: the newest block sits just above the bottom
   // chrome, and the camera is clamped so the lesson never scrolls past its end.
   lastLayout.set(editor, { height: layout.height, blocks: layout.blocks });
