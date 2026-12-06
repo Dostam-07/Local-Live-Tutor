@@ -21,5 +21,6 @@ export * from "./pedagogy.js";
 export * from "./reflection.js";
 export * from "./levels.js";
 export * from "./teachingStyle.js";
+export * from "./verification.js";
 export * from "./learner.js";
 export * from "./figures.js";

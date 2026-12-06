@@ -320,6 +320,7 @@ And the core principle, always: **it guides you to the answer — it doesn't han
 - 🎮 **Exercises, not just questions** — eight kinds (label a diagram, move the numbers, run a scenario, matching, ordering, fill in the blank, multi-step numeric, rubric-scored writing), five of them generated from the worksheet's own text.
 - 🔁 **It notices when its own explanation failed.** Each teaching turn is judged on what the student actually did next, the approach that was used (direct, step-by-step, analogy, story, drawing, real-world, guided discovery) is recorded, and a failed one is never reused on that concept. After three different explanations fail, it stops explaining and asks a diagnostic question instead.
 - 🎚️ **It explains at the depth you ask for.** Five levels from "explain like I'm five" to advanced, three example styles, and six teaching styles (storyteller, explorer, challenger, patient guide, visual thinker, real-world connector). Choosing one never changes a fact, a plan or a grade, and a style is only ever suggested, never switched on for you.
+- ✅ **"I get it" is not proof.** Saying you understand earns a check, not a tick: explain it in your own words, spot the wrong explanation, finish a half-done step, or use it somewhere the lesson never went. Nothing is recorded as understanding until an answer shows it, and claims never add up to mastery.
 - 🧠 **A learner model, not a score** — mastery needs evidence of the right kinds across sessions (including a teach-back and a delayed recall), and a repeated wrong rule is stored, counted, and answered with a worked counter-example next time.
 - 🎯 **Self-driving lessons** — the tutor decides the moment to quiz, hint, explain fully, or deal flashcards. It classifies the subject itself (photosynthesis → Science, WWII → History) and updates the pill live.
 - 🃏 **Quizzes, flashcards & marks** — multiple-choice or spoken, graded honestly with a server-side fallback so an answer is never lost. Voice-driven flashcards with mastery tracking across sessions.
@@ -494,12 +495,12 @@ pnpm e2e         # Playwright E2E (boots isolated servers on test ports)
 pnpm build       # build every package
 
 pnpm check:placeholders   # no route may return success while admitting it is a stub
-pnpm scenarios            # acceptance scenarios A to L over the real HTTP API
+pnpm scenarios            # acceptance scenarios A to M over the real HTTP API
 pnpm bench:fast           # pedagogy benchmark, 12 scripts x 1 persona (about 40 turns)
 pnpm eval:floor           # fail when any benchmark dimension regresses
 ```
 
-Every push and pull request runs these gates in CI — **typecheck**, **293 shared + 276 backend + 108 frontend tests**, the placeholder guard, **scenarios A to L**, the **benchmark floor** (persona parity included) and **Playwright E2E** — so the badges above always reflect a verified state.
+Every push and pull request runs these gates in CI — **typecheck**, **310 shared + 281 backend + 108 frontend tests**, the placeholder guard, **scenarios A to M**, the **benchmark floor** (persona parity included) and **Playwright E2E** — so the badges above always reflect a verified state.
 
 The README's own imagery is regenerable, with the dev servers running:
 

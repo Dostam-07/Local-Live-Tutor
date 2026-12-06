@@ -26,7 +26,10 @@ import {
   assessReasoning,
   classifyAnswerSupport,
   effectiveExplanationLevel,
-  preferredApproaches,
+  isUnderstandingClaim,
+  judgeVerification,
+  verifierForLevel,
+  type UnderstandingLevel,
   conceptIdFor,
   detectMisconceptions,
   hasRecurringMisconception,
@@ -733,6 +736,16 @@ export class TutoringService {
           )
         : undefined;
     const recurringMisconception = hasRecurringMisconception(learnerEntry);
+    // Phase 11: "I get it" is a claim, not evidence. It is only a claim when the
+    // previous turn actually taught something and this is not a quiz answer.
+    const claimsUnderstanding =
+      !answeringQuiz &&
+      isUnderstandingClaim(parsedInput.content, {
+        afterTeaching:
+          previousTurn?.responseType === "explanation" ||
+          previousTurn?.responseType === "partial_step" ||
+          previousTurn?.responseType === "diagnostic",
+      });
     const lessonTurn = this.deps.lesson.prepareForTurn(
       session,
       {
@@ -746,6 +759,8 @@ export class TutoringService {
         // Phase 3: the ladder and the reasoning probe are state, not prompt.
         helpLevel: session.helpLevel,
         probeAnswer: probeAtStart,
+        claimsUnderstanding,
+        concept: openTask?.concept ?? openTask?.title,
         recurringMisconception,
         mode: session.mode,
         // A stated new problem in a worksheet-free lesson becomes the concept
@@ -992,6 +1007,8 @@ export class TutoringService {
     }
 
     // ---- Phase 4: record what this turn says about the student -----------
+    /** Phase 11: the judged understanding check, if one was pending. */
+    let verificationOutcome: { passed: boolean; level: UnderstandingLevel } | undefined;
     // Evidence is appended before the plan moves on, so a page reload or a
     // crash after this point cannot lose the attempt.
     if (this.deps.learner) {
@@ -1081,6 +1098,31 @@ export class TutoringService {
             });
           }
         }
+      } else if (preTurnSnapshot.state.verificationKind && preTurnSnapshot.state.verificationLevel) {
+        // Phase 11: the answer to a check is judged against the level it was
+        // meant to demonstrate. A fail records an attempt, which can never
+        // reach proficiency.
+        const spec = verifierForLevel(preTurnSnapshot.state.verificationLevel);
+        if (spec) {
+          const judged = judgeVerification({
+            task: { ...spec, concept: conceptName, instruction: "" },
+            answer: parsedInput.content,
+            reasoningPassed: reasoning.passed,
+            supported,
+          });
+          verificationOutcome = { passed: judged.passed, level: judged.level };
+          this.deps.learner.recordEvidence({
+            profileId: learnerProfileId,
+            conceptId: concept.id,
+            sessionId,
+            kind: judged.evidence,
+            correct: judged.passed,
+            detail: parsedInput.content.slice(0, 300),
+          });
+          if (judged.passed) {
+            this.deps.learner.correctMisconceptions(learnerProfileId, concept.id);
+          }
+        }
       } else if (
         session.mode === "teach_back" &&
         supported &&
@@ -1124,6 +1166,7 @@ export class TutoringService {
       previousAttempt: lessonTurn.previousAttempt,
       triedBefore: lessonTurn.triedBefore,
       profileId: learnerProfileId,
+      verification: verificationOutcome,
     });
 
     const tutorMessage = this.deps.messages.create({

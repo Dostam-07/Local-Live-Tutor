@@ -59,6 +59,9 @@ function toState(row: StateRow): LessonState {
     probeCount: row.probeCount,
     modality: row.modality as PedagogyModality,
     approach: (row.approach as ExplanationApproach | null) ?? undefined,
+    verificationKind: (row.verificationKind as LessonState["verificationKind"]) ?? undefined,
+    verificationLevel: (row.verificationLevel as LessonState["verificationLevel"]) ?? undefined,
+    verificationFailures: row.verificationFailures ?? 0,
     updatedAt: row.updatedAt,
   };
 }
@@ -121,6 +124,9 @@ export class LessonRepo {
       probeCount: state.probeCount ?? 0,
       modality: state.modality ?? "verbal",
       approach: state.approach ?? null,
+      verificationKind: state.verificationKind ?? null,
+      verificationLevel: state.verificationLevel ?? null,
+      verificationFailures: state.verificationFailures ?? 0,
       updatedAt: state.updatedAt,
     };
     this.db

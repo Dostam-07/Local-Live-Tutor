@@ -296,7 +296,7 @@ not built.
 | A7 | Living interactive blackboard (object manipulation, dynamic feedback) | Partial | structured ops, student chalk/eraser and board snapshot in context exist; object-level manipulation (drag a vertex, change a value) does not | 13 |
 | A8 | What-if scenario engine (predict, simulate, compare) | Not implemented | only an `explore` mode that answers one tangent | 14 |
 | A9 | Autonomous experiment generation with validated simulation | Not implemented | no engine registry; deliberately out of scope until the deterministic runner exists | 14 |
-| A10 | Understanding verification levels (recognition to mastery) | Partial | reasoning rubric + teach-back + 8 exercise kinds; the six-level ladder and the anti-confirmation verifier are not built | 11 |
+| A10 | Understanding verification levels (recognition to mastery) | Fully implemented | `verification.ts`: six levels, a verifier per level, claim detection, deterministic judging into the Phase 4 evidence ledger; mastery stays a cross-session rule | 11 |
 | A11 | Temporary teaching styles separate from persona, rejectable by the learner | Fully implemented | six styles as approach preferences (`teachingStyle.ts`), learner-selectable per lesson, suggested only after two failures and disabled on refusal; parity proven across all seven settings | 10 |
 | A12 | Explanation levels (ELI5 to advanced), inferred when needed | Fully implemented | `levels.ts`: five depths plus three modifiers, a fact-invariance rule in every directive, and a deterministic step-down that never overrides a learner choice | 10 |
 | A13 | Cross-subject connections | Not implemented | - | 17 |
@@ -310,6 +310,17 @@ not built.
 | A21 | Layers stay independent; orchestrator coordinates; persona never changes pedagogy | Fully implemented | `decidePedagogy` has no persona input; `persona-parity.test.ts` + benchmark parity; reflection is persona-blind | - |
 | A22 | No arbitrary LLM code, validated actions, deterministic maths | Fully implemented | zod board ops, deterministic graders, composed decisions | - |
 | A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to K, 648 tests, benchmark floor | ongoing |
+
+### Phase 11 verification (this phase's exit)
+
+| Claim | How it is proven |
+|---|---|
+| Six levels with a task each; no verifier can grant mastery | `packages/shared/tests/verification.test.ts` (13) |
+| A claim buys a check and records nothing | `phase11-verification.test.ts`, scenario M `claim-is-not-evidence` |
+| A pass needs the reasoning rubric, not length | verification tests, judging cases |
+| A failed check records an attempt, which cannot reach proficiency | `computeMastery` cases in the same file |
+| The check survives a reload and is visible | `lesson_state.verification_*`, `docs/images/phase11-check.png` |
+| Deliberate deviation: a task still closes on a correct answer | documented in `docs/PHASE11_VERIFICATION.md` section 5 |
 
 ### Phase 10 verification (this phase's exit)
 

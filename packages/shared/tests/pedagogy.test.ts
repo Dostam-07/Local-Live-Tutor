@@ -363,3 +363,42 @@ describe("reflection integration (Phase 9)", () => {
     expect(first.approach).toBeUndefined();
   });
 });
+
+describe("understanding verification (Phase 11)", () => {
+  it("answers a claim with a comprehension check, not an assessment", () => {
+    const decision = decidePedagogy(
+      baseState({ taskStatus: "in_progress", previousStrategy: "explain", concept: "Fractions" }),
+      signals({ message: "I get it" , claimsUnderstanding: true }),
+    );
+    expect(decision.strategy).toBe("question");
+    expect(decision.rung).toBe("guiding_question");
+    expect(decision.verification).toBeDefined();
+    expect(decision.verification!.level).toBe("comprehension");
+    expect(decision.reason).toContain("claim");
+  });
+
+  it("drops the check to application after two failed checks", () => {
+    const decision = decidePedagogy(
+      baseState({ verificationFailures: 2 }),
+      signals({ message: "I understand", claimsUnderstanding: true }),
+    );
+    expect(decision.verification!.level).toBe("application");
+  });
+
+  it("never verifies in test mode: the test does the assessing", () => {
+    const decision = decidePedagogy(
+      baseState({ mode: "test" }),
+      signals({ message: "I get it", claimsUnderstanding: true }),
+    );
+    expect(decision.verification).toBeUndefined();
+    expect(decision.hintLevel).toBe(0);
+  });
+
+  it("leaves an ordinary reply alone", () => {
+    const decision = decidePedagogy(
+      baseState({ taskStatus: "in_progress", previousStrategy: "explain" }),
+      signals({ message: "the leaf uses light" }),
+    );
+    expect(decision.verification).toBeUndefined();
+  });
+});

@@ -142,6 +142,10 @@ export default function WorkspacePage() {
   } | null>(null);
   /** Phase 10: a teaching style the server thinks is worth offering. */
   const [styleSuggestion, setStyleSuggestion] = useState<TeachingStyle | undefined>(undefined);
+  /** Phase 11: the understanding check waiting for an answer, if any. */
+  const [pendingCheck, setPendingCheck] = useState<{ level: string; ask: string } | undefined>(
+    undefined,
+  );
   /**
    * Student-inactivity nudge (user spec: patient human tutor, not a timeout).
    * `nudgeFired` marks that the CURRENT nudge was delivered (re-set by any
@@ -341,9 +345,12 @@ export default function WorkspacePage() {
         // verdict, so a reopened lesson still shows what was already tried.
         void api
           .getLesson(sessionId)
-          .then(({ lesson, reflection, explanationLevel, styleSuggestion: suggestion }) => {
+          .then(({ lesson, reflection, explanationLevel, styleSuggestion: suggestion, verification }) => {
             if (cancelled) return;
             setResumeAt(lesson.resumeAt);
+            setPendingCheck(
+              verification ? { level: verification.level, ask: verification.ask } : undefined,
+            );
             if (explanationLevel) {
               setLevelInForce({
                 effective: explanationLevel.effective,
@@ -606,7 +613,10 @@ export default function WorkspacePage() {
         // turn so the move chip reflects the engine, not the model's prose.
         void api
           .getLesson(sessionId)
-          .then(({ lesson, reflection, explanationLevel, styleSuggestion: suggestion }) => {
+          .then(({ lesson, reflection, explanationLevel, styleSuggestion: suggestion, verification }) => {
+            setPendingCheck(
+              verification ? { level: verification.level, ask: verification.ask } : undefined,
+            );
             setTeachingMove({
               strategy: lesson.state.strategy,
               rung: lesson.state.assistanceRung,
@@ -1369,6 +1379,7 @@ export default function WorkspacePage() {
               explanationTwist={session.explanationTwist}
               levelInForce={levelInForce ?? undefined}
               styleSuggestion={styleSuggestion}
+              pendingCheck={pendingCheck}
               onStyleSuggestion={(action) => {
                 void api
                   .respondToStyleSuggestion(sessionId, action)

@@ -326,6 +326,9 @@ function migrate(sqlite: Database.Database): void {
       ["probe_count", "INTEGER NOT NULL DEFAULT 0"],
       ["modality", "TEXT NOT NULL DEFAULT 'verbal'"],
       ["approach", "TEXT"],
+      ["verification_kind", "TEXT"],
+      ["verification_level", "TEXT"],
+      ["verification_failures", "INTEGER NOT NULL DEFAULT 0"],
     ],
     lesson_tasks: [["section", "TEXT"]],
     whiteboard_ops: [

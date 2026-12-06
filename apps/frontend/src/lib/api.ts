@@ -297,6 +297,13 @@ export const api = {
         twist?: ExplanationTwist;
       };
       styleSuggestion?: TeachingStyle;
+      verification?: {
+        kind: string;
+        level: string;
+        ask: string;
+        concept?: string;
+        failures: number;
+      };
     }>("GET", `/api/sessions/${sessionId}/lesson`),
   /** Phase 10: answer a style suggestion. The server decides what it was. */
   respondToStyleSuggestion: (sessionId: string, action: "accept" | "dismiss") =>

@@ -22,6 +22,13 @@ import {
   APPROACH_LABELS,
   type ExplanationApproach,
 } from "./reflection.js";
+import {
+  verifierForLevel,
+  verificationDirective,
+  type UnderstandingLevel,
+  type VerificationTask,
+  type VerifierKind,
+} from "./verification.js";
 
 export const LESSON_STAGES = [
   "warmup",
@@ -82,6 +89,11 @@ export interface LessonState {
   modality?: PedagogyModality;
   /** Phase 9: the approach used by the last teaching action. */
   approach?: ExplanationApproach;
+  /** Phase 11: the check that is waiting for an answer. */
+  verificationKind?: VerifierKind;
+  verificationLevel?: UnderstandingLevel;
+  /** Phase 11: consecutive failed checks on the open concept. */
+  verificationFailures?: number;
   updatedAt: string;
 }
 
@@ -148,6 +160,8 @@ export interface LessonDecision {
   bannedApproaches?: ExplanationApproach[];
   /** Phase 9: stop explaining; isolate the missing prerequisite. */
   diagnostic?: boolean;
+  /** Phase 11: the understanding check this turn poses. */
+  verification?: VerificationTask;
   reason: string;
 }
 
@@ -303,6 +317,14 @@ export function renderLessonBriefing(
           }.`,
     );
   }
+  if (state.verificationKind) {
+    const task = state.verificationLevel
+      ? verifierForLevel(state.verificationLevel)
+      : undefined;
+    lines.push(
+      `- Understanding check pending: ${task?.ask ?? state.verificationKind.replace(/_/g, " ")}.`,
+    );
+  }
   if (coverage.needsReview > 0) {
     const parked = snapshot.tasks
       .filter((task) => task.status === "needs_review")
@@ -320,6 +342,12 @@ export function renderLessonBriefing(
 
   lines.push("");
   lines.push("What to do now:");
+  // Phase 11: a check replaces the teaching instruction entirely. The claim was
+  // not evidence, so this turn asks the question and nothing else.
+  if (decision.verification) {
+    lines.push(verificationDirective(decision.verification));
+    return lines.join("\n");
+  }
   // Phase 9: when an explanation is required, the APPROACH is named first: the
   // reflection engine decides which kinds of explanation may not be repeated.
   if (decision.approach && !decision.diagnostic) {

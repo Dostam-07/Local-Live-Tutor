@@ -1028,6 +1028,82 @@ async function scenarioL(): Promise<ScenarioResult> {
 }
 
 // ---------------------------------------------------------------------------
+// M. Understanding verification (Phase 11)
+// ---------------------------------------------------------------------------
+
+/**
+ * The learner says "I get it". That is a claim, so the tutor must check it with
+ * a question, record nothing as evidence, and only count the check when the
+ * answer actually demonstrates understanding.
+ */
+async function scenarioM(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+  const id = await createSession({ subject: "science", title: "Checking understanding" });
+
+  await send(id, "Explain photosynthesis to me.");
+  const before = await json("GET", `/api/sessions/${id}/learner`);
+  const beforeKinds: string[] = before.body?.learner?.concepts?.[0]?.state?.evidenceKinds ?? [];
+
+  const claim = await send(id, "I get it");
+  const afterClaim = await json("GET", `/api/sessions/${id}/lesson`);
+  const check = afterClaim.body?.verification;
+  checks.push(
+    claim.status === 201 && check && check.level === "comprehension"
+      ? pass("claim-becomes-check", `claim answered with a ${check.level} check (${check.kind})`)
+      : gap(
+          "claim-becomes-check",
+          `no check was posed (level ${check?.level ?? "none"})`,
+        ),
+  );
+
+  const claimEntry = await json("GET", `/api/sessions/${id}/learner`);
+  const claimKinds: string[] = claimEntry.body?.learner?.concepts?.[0]?.state?.evidenceKinds ?? [];
+  checks.push(
+    !claimKinds.includes("reasoning") && claimKinds.length === beforeKinds.length
+      ? pass("claim-is-not-evidence", "the claim added no evidence to the learner model")
+      : fail(
+          "claim-is-not-evidence",
+          `evidence grew from [${beforeKinds.join(",")}] to [${claimKinds.join(",")}]`,
+        ),
+  );
+
+  const answered = await send(
+    id,
+    "Photosynthesis works because chlorophyll captures light energy, and the plant turns water and carbon dioxide into sugar with it.",
+  );
+  const afterAnswer = await json("GET", `/api/sessions/${id}/lesson`);
+  const entry = await json("GET", `/api/sessions/${id}/learner`);
+  const kinds: string[] = entry.body?.learner?.concepts?.[0]?.state?.evidenceKinds ?? [];
+  checks.push(
+    answered.status === 201 && afterAnswer.body?.verification === undefined
+      ? pass("check-cleared", "answering the check cleared it")
+      : fail("check-cleared", "the check stayed pending after a real answer"),
+  );
+  checks.push(
+    kinds.includes("reasoning")
+      ? pass("explanation-counts", "the explanation recorded comprehension evidence")
+      : gap("explanation-counts", `evidence kinds: [${kinds.join(",")}]`),
+  );
+
+  // Repeated claims must not add up to mastery.
+  const stubborn = await createSession({ subject: "science", title: "Claims only" });
+  await send(stubborn, "Explain photosynthesis to me.");
+  for (let i = 0; i < 3; i += 1) {
+    await send(stubborn, "I get it");
+    await send(stubborn, "yes I understand");
+  }
+  const stubbornEntry = await json("GET", `/api/sessions/${stubborn}/learner`);
+  const level = stubbornEntry.body?.learner?.concepts?.[0]?.state?.level;
+  checks.push(
+    level !== "mastered" && level !== "proficient"
+      ? pass("no-mastery-by-claim", `six claims left the concept at "${level}"`)
+      : fail("no-mastery-by-claim", `claims reached "${level}"`),
+  );
+
+  return { id: "M", title: "Understanding verification", phase: "11", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -1044,6 +1120,7 @@ const scenarios = [
   scenarioJ,
   scenarioK,
   scenarioL,
+  scenarioM,
 ];
 const args = process.argv.slice(2);
 const strict = args.includes("--strict");

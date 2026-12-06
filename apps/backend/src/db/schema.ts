@@ -344,6 +344,10 @@ export const lessonState = sqliteTable("lesson_state", {
   modality: text("modality").notNull().default("verbal"),
   /** Phase 9: the explanation approach used by the last teaching action. */
   approach: text("approach"),
+  /** Phase 11: the understanding check waiting for an answer. */
+  verificationKind: text("verification_kind"),
+  verificationLevel: text("verification_level"),
+  verificationFailures: integer("verification_failures").notNull().default(0),
   updatedAt: text("updated_at").notNull(),
 });
 

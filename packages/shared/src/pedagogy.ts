@@ -24,6 +24,7 @@ import {
   EXPLANATION_APPROACHES,
   type ExplanationApproach,
 } from "./reflection.js";
+import { chooseVerification, type UnderstandingLevel, type VerificationTask } from "./verification.js";
 
 export const ASSISTANCE_LADDER = [
   "encourage",
@@ -52,6 +53,8 @@ export interface LearnerSignals {
   strongReset: boolean;
   /** The student is answering a reasoning probe from the previous turn. */
   probeAnswer?: boolean;
+  /** Phase 11: the student claimed understanding without showing any. */
+  claimsUnderstanding?: boolean;
 }
 
 export interface PedagogyState {
@@ -88,6 +91,12 @@ export interface PedagogyState {
    * strategy, the ladder or the plan.
    */
   approachPreference?: readonly ExplanationApproach[];
+  /** Phase 11: the concept a verification would check. */
+  concept?: string;
+  /** Phase 11: the highest understanding level already demonstrated. */
+  shownLevel?: UnderstandingLevel;
+  /** Phase 11: failed checks in a row, so a check never loops forever. */
+  verificationFailures?: number;
 }
 
 export interface PedagogyDecision {
@@ -106,6 +115,8 @@ export interface PedagogyDecision {
   approach?: ExplanationApproach;
   /** Phase 9: stop explaining and isolate the missing prerequisite. */
   diagnostic?: boolean;
+  /** Phase 11: the understanding check this turn must pose. */
+  verification?: VerificationTask;
   reason: string;
 }
 
@@ -425,6 +436,27 @@ export function decidePedagogy(
       rung: "contextual_hint",
       probeCount: 1,
       reason: "the reasoning is still missing; hint at showing the step",
+    };
+  }
+
+  // 4b. Phase 11: "I get it" is a claim, not evidence. It buys a check, never
+  // an assessment. Test mode already returned above, so a test never verifies.
+  if (signals.claimsUnderstanding) {
+    const task = chooseVerification({
+      concept: state.concept,
+      shown: state.shownLevel,
+      failedAttempts: state.verificationFailures ?? 0,
+    });
+    return {
+      ...base,
+      stage: "check",
+      strategy: "question",
+      rung: "guiding_question",
+      verification: task,
+      approach: "guided_discovery",
+      modality: "verbal",
+      reason:
+        "the student said they understood; that is a claim, so ask one question that demonstrates it",
     };
   }
 

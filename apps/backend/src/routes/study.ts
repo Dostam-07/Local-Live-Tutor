@@ -12,6 +12,7 @@ import {
   effectiveExplanationLevel,
   generateExercisesForDocument,
   suggestTeachingStyle,
+  verifierForLevel,
   handwritingGradeSchema,
   importLinkSchema,
   srsGradeSchema,
@@ -266,9 +267,23 @@ export async function registerStudyRoutes(
       tried: deps.lesson.triedApproaches(id, session.profileId ?? "local"),
       dismissed: session.styleSuggestionDismissed,
     });
+    // Phase 11: the check waiting for an answer, so the workspace can show it.
+    const pendingSpec = lesson.state.verificationLevel
+      ? verifierForLevel(lesson.state.verificationLevel)
+      : undefined;
+    const verification = pendingSpec
+      ? {
+          kind: pendingSpec.kind,
+          level: pendingSpec.level,
+          ask: pendingSpec.ask,
+          concept: lesson.current?.concept ?? lesson.current?.title,
+          failures: lesson.state.verificationFailures ?? 0,
+        }
+      : undefined;
     return {
       lesson,
       reflection,
+      verification,
       teachingStyle: session.teachingStyle,
       explanationLevel: {
         selected: session.explanationLevel,

@@ -21,6 +21,8 @@ import {
   type ExplanationApproach,
   type PedagogyModality,
   type ReflectionVerdict,
+  type UnderstandingLevel,
+  type VerificationTask,
 } from "@local-live-tutor/shared";
 import {
   nextTask,
@@ -85,6 +87,10 @@ export interface DecisionSignal {
   mode?: Session["mode"];
   /** Phase 10: the learner's teaching style. */
   teachingStyle?: Session["teachingStyle"];
+  /** Phase 11: the student claimed understanding instead of showing it. */
+  claimsUnderstanding?: boolean;
+  /** Phase 11: the concept a check would verify. */
+  concept?: string;
 }
 
 export interface DecisionLimits {
@@ -137,6 +143,9 @@ export function decideFromSnapshot(
       // Phase 10: the learner's style is an ordered approach preference. It
       // decides which explanation comes first, never what happens.
       approachPreference: preferredApproaches(signal.teachingStyle),
+      // Phase 11: what a check would verify, and how many checks already failed.
+      concept: signal.concept ?? current?.concept ?? current?.title,
+      verificationFailures: state.verificationFailures ?? 0,
       // Phase 9: the ledger can only ban an approach, never pick the strategy.
       reflection: reflection
         ? {
@@ -158,6 +167,7 @@ export function decideFromSnapshot(
       newProblem: signal.newProblem,
       strongReset: signal.strongReset,
       probeAnswer: signal.probeAnswer,
+      claimsUnderstanding: signal.claimsUnderstanding,
     },
   );
 
@@ -175,6 +185,7 @@ export function decideFromSnapshot(
     approach: decision.approach,
     bannedApproaches: reflection?.tried,
     diagnostic: decision.diagnostic,
+    verification: decision.verification,
     reason: decision.reason,
   };
 }
@@ -191,6 +202,8 @@ export interface PrepareTurnResult {
   previousAttempt?: ApproachAttemptRow;
   /** Phase 9: approaches that had already failed before this turn. */
   triedBefore: ExplanationApproach[];
+  /** Phase 11: the understanding check this turn poses, if any. */
+  verification?: VerificationTask;
 }
 
 export interface TurnOutcome {
@@ -212,6 +225,8 @@ export interface TurnOutcome {
   triedBefore?: ExplanationApproach[];
   /** Phase 9: whose ledger the row belongs to. */
   profileId?: string;
+  /** Phase 11: the judged understanding check, when one was pending. */
+  verification?: { passed: boolean; level: UnderstandingLevel };
 }
 
 export class LessonOrchestrator {
@@ -422,6 +437,8 @@ export class LessonOrchestrator {
       assistanceRung: decision.rung ?? state.assistanceRung,
       modality: decision.modality ?? state.modality,
       approach: nextApproach,
+      verificationKind: decision.verification?.kind ?? state.verificationKind,
+      verificationLevel: decision.verification?.level ?? state.verificationLevel,
       rephraseCount: decision.rephraseCount ?? state.rephraseCount,
       probeCount: decision.probeCount ?? state.probeCount,
       updatedAt: new Date().toISOString(),
@@ -443,6 +460,7 @@ export class LessonOrchestrator {
       previousApproach,
       previousAttempt,
       triedBefore,
+      verification: decision.verification,
     };
   }
 
@@ -641,6 +659,14 @@ export class LessonOrchestrator {
         summary: "the task closed; earlier failed approaches are history",
       });
     }
+    // ---- Phase 11: settle the pending understanding check ----
+    // A passed check clears the failure streak; a failed one counts up, and the
+    // check itself is no longer pending either way.
+    let verificationFailures = state.verificationFailures ?? 0;
+    if (outcome.verification) {
+      verificationFailures = outcome.verification.passed ? 0 : verificationFailures + 1;
+    }
+
     const thisTurnExplained =
       outcome.decision.strategy === "explain" || outcome.decision.strategy === "demonstrate";
     const pendingApproach = thisTurnExplained
@@ -658,6 +684,10 @@ export class LessonOrchestrator {
       probeCount,
       modality,
       approach: pendingApproach,
+      // A check that was answered is no longer pending; one posed this turn is.
+      verificationKind: outcome.decision.verification?.kind,
+      verificationLevel: outcome.decision.verification?.level,
+      verificationFailures,
       lastDecisionReason: allDone ? "every planned task is closed" : reason,
       updatedAt: new Date().toISOString(),
     });

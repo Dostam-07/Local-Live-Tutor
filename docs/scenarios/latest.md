@@ -1,8 +1,8 @@
 # Acceptance scenario baseline (Phase 0)
 
-Generated: 2026-12-06T08:49:51.892Z
+Generated: 2026-12-06T09:09:10.567Z
 
-Scenarios: **12** | pass **12** | gap **0** | fail **0**
+Scenarios: **13** | pass **13** | gap **0** | fail **0**
 
 A `gap` is a capability the master brief requires that the baseline does not have yet.
 It is not a pass. It names the phase that owns the work.
@@ -154,3 +154,15 @@ Owning phase(s): 10
 | refusal-honoured | pass | the suggestion disappeared and stayed gone |
 | style-parity | pass | both styles produced the same teaching sequence |
 | style-changes-approach | pass | only the explanation approach differed, as designed |
+
+## Scenario M: Understanding verification (PASS)
+
+Owning phase(s): 11
+
+| Check | Status | Detail |
+|---|---|---|
+| claim-becomes-check | pass | claim answered with a comprehension check (explain_own_words) |
+| claim-is-not-evidence | pass | the claim added no evidence to the learner model |
+| check-cleared | pass | answering the check cleared it |
+| explanation-counts | pass | the explanation recorded comprehension evidence |
+| no-mastery-by-claim | pass | six claims left the concept at "introduced" |

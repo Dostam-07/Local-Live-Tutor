@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T08:49:51.894Z",
+  "generatedAt": "2026-12-06T09:09:10.569Z",
   "strict": false,
   "results": [
     {
@@ -414,6 +414,39 @@
           "id": "style-changes-approach",
           "status": "pass",
           "detail": "only the explanation approach differed, as designed"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "M",
+      "title": "Understanding verification",
+      "phase": "11",
+      "checks": [
+        {
+          "id": "claim-becomes-check",
+          "status": "pass",
+          "detail": "claim answered with a comprehension check (explain_own_words)"
+        },
+        {
+          "id": "claim-is-not-evidence",
+          "status": "pass",
+          "detail": "the claim added no evidence to the learner model"
+        },
+        {
+          "id": "check-cleared",
+          "status": "pass",
+          "detail": "answering the check cleared it"
+        },
+        {
+          "id": "explanation-counts",
+          "status": "pass",
+          "detail": "the explanation recorded comprehension evidence"
+        },
+        {
+          "id": "no-mastery-by-claim",
+          "status": "pass",
+          "detail": "six claims left the concept at \"introduced\""
         }
       ],
       "status": "pass"

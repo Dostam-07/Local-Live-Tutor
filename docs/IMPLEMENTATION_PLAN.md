@@ -402,6 +402,28 @@ grade.
 defaults), and the challenger style's difficulty ladder (a Phase 15 director
 concern).
 
+
+---
+
+## Phase 11: Understanding verification (shipped)
+
+**Goal.** Stop treating "I get it" as evidence, and make a concept's progress
+depend on demonstrated understanding rather than on a fluent answer.
+
+- `verification.ts`: six levels, six verifier kinds (explain, spot the wrong
+  explanation, compare, complete the step, predict the next step, apply in a new
+  case), deterministic judging into the Phase 4 evidence kinds, and the
+  cross-session line mastery still has to cross.
+- `decidePedagogy` answers a claim with a check and never with an assessment;
+  test mode outranks it; two failed checks drop the ask to application.
+- `lesson_state` carries the pending check so it survives a reload and appears
+  in the briefing; the API returns it and the popover shows it.
+- Proof: scenario M, 13 shared tests, 5 HTTP tests, 4 pedagogy tests.
+
+**Deliberate deviation.** Task closure still happens on a correct graded answer
+(the Phase 7 coverage guarantee); the verification gate applies to the concept's
+mastery, and a self-report closes neither. See the phase document, section 5.
+
 ---
 
 ## Non-goals until Phase 8

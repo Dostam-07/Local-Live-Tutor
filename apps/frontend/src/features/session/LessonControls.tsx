@@ -123,6 +123,7 @@ export function LessonControlPopover({
   levelInForce,
   styleSuggestion,
   onStyleSuggestion,
+  pendingCheck,
   updateSettings,
 }: {
   subject: Subject;
@@ -147,6 +148,8 @@ export function LessonControlPopover({
   styleSuggestion?: TeachingStyle;
   /** Phase 10: accept or reject that suggestion. */
   onStyleSuggestion?: (action: "accept" | "dismiss") => void;
+  /** Phase 11: the understanding check waiting for an answer. */
+  pendingCheck?: { level: string; ask: string };
   /** Current tutor persona (per-session memory, roadmap). */
   persona: TutorPersona;
   /** Current tutor voice preference (per-session memory, roadmap). */
@@ -413,6 +416,11 @@ export function LessonControlPopover({
               <p className="mt-0.5 text-[10px] leading-snug text-[#f0ead9]">
                 {reflection?.summary ?? "Nothing to judge yet."}
               </p>
+              {pendingCheck ? (
+                <p className="mt-1 text-[10px] leading-snug text-[#F5B731]">
+                  Next check ({pendingCheck.level.replace(/_/g, " ")}): {pendingCheck.ask}.
+                </p>
+              ) : null}
               {reflection && reflection.tried.length > 0 ? (
                 <p className="mt-1 text-[10px] leading-snug text-[#cfc6b8]/80">
                   Already tried on this concept:{" "}
