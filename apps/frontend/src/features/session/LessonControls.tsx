@@ -22,6 +22,15 @@ import {
   type TutorPersona,
   type TutorVoice,
   type LessonReflection,
+  type TeachingStyle,
+  type ExplanationLevel,
+  type ExplanationTwist,
+  TEACHING_STYLES,
+  STYLE_LABELS,
+  EXPLANATION_LEVELS,
+  EXPLANATION_TWISTS,
+  LEVEL_LABELS,
+  TWIST_LABELS,
 } from "@local-live-tutor/shared";
 
 export const SUBJECT_LABELS: Record<Subject, string> = {
@@ -55,6 +64,10 @@ export type LessonControlsPatch = {
   helpLevel?: HelpLevel;
   /** Phase 6: the lesson mode (learn/practice/test/revision/teach_back/...). */
   mode?: SessionMode;
+  /** Phase 10: learner teaching settings. */
+  teachingStyle?: TeachingStyle;
+  explanationLevel?: ExplanationLevel;
+  explanationTwist?: ExplanationTwist;
   /** Style/voice/language knobs (per-session memory, roadmap): on the welcome
    *  board these are stashed as prefs and sent with the session create; in a
    *  live lesson they PATCH the session row. */
@@ -104,6 +117,12 @@ export function LessonControlPopover({
   mode,
   approach,
   reflection,
+  teachingStyle,
+  explanationLevel,
+  explanationTwist,
+  levelInForce,
+  styleSuggestion,
+  onStyleSuggestion,
   updateSettings,
 }: {
   subject: Subject;
@@ -117,6 +136,17 @@ export function LessonControlPopover({
   approach?: string;
   /** Phase 9: what the tutor concluded about its own last teaching move. */
   reflection?: LessonReflection;
+  /** Phase 10: the learner's teaching style (approach family). */
+  teachingStyle?: TeachingStyle;
+  /** Phase 10: the selected explanation depth, and the twist on it. */
+  explanationLevel?: ExplanationLevel;
+  explanationTwist?: ExplanationTwist;
+  /** Phase 10: what is actually in force when the learner selected nothing. */
+  levelInForce?: { effective: ExplanationLevel; inferred: boolean; reason: string };
+  /** Phase 10: a style worth offering, computed by the server. */
+  styleSuggestion?: TeachingStyle;
+  /** Phase 10: accept or reject that suggestion. */
+  onStyleSuggestion?: (action: "accept" | "dismiss") => void;
   /** Current tutor persona (per-session memory, roadmap). */
   persona: TutorPersona;
   /** Current tutor voice preference (per-session memory, roadmap). */
@@ -182,7 +212,10 @@ export function LessonControlPopover({
               left: Math.max(margin, rect.left - PANEL_W - margin),
               top: Math.min(
                 Math.max(margin, rect.top - margin),
-                Math.max(margin, window.innerHeight - 372),
+                Math.max(
+                  margin,
+                  window.innerHeight - Math.min(window.innerHeight * 0.84, 720) - margin,
+                ),
               ),
             });
           }
@@ -216,7 +249,7 @@ export function LessonControlPopover({
           aria-label="Lesson settings"
           aria-modal="true"
           style={{ position: "fixed", top: pos.top, left: pos.left, width: 248 }}
-          className="z-50 max-h-[min(70vh,560px)] overflow-y-auto rounded-xl border border-white/15 bg-[#2b2924] p-3 shadow-xl"
+          className="z-50 max-h-[min(84vh,720px)] overflow-y-auto rounded-xl border border-white/15 bg-[#2b2924] p-3 pb-4 shadow-xl"
         >
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#cfc6b8]">
               Lesson settings
@@ -282,10 +315,94 @@ export function LessonControlPopover({
                   ))}
                 </select>
               </label>
+              <label className="flex flex-col gap-1 text-xs text-[#f0ead9]">
+                Teaching approach
+                <select
+                  aria-label="Teaching approach"
+                  value={teachingStyle ?? "balanced"}
+                  onChange={(e) =>
+                    onChange({ teachingStyle: e.target.value as TeachingStyle })
+                  }
+                  className={selectCls}
+                >
+                  {TEACHING_STYLES.map((style) => (
+                    <option key={style} value={style}>
+                      {STYLE_LABELS[style]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-[#f0ead9]">
+                Explain at
+                <select
+                  aria-label="Explanation level"
+                  value={explanationLevel ?? ""}
+                  onChange={(e) =>
+                    onChange({
+                      explanationLevel:
+                        e.target.value === "" ? undefined : (e.target.value as ExplanationLevel),
+                    })
+                  }
+                  className={selectCls}
+                >
+                  <option value="">Automatic</option>
+                  {EXPLANATION_LEVELS.map((level) => (
+                    <option key={level} value={level}>
+                      {LEVEL_LABELS[level]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-[#f0ead9]">
+                Example style
+                <select
+                  aria-label="Explanation style"
+                  value={explanationTwist ?? "none"}
+                  onChange={(e) =>
+                    onChange({ explanationTwist: e.target.value as ExplanationTwist })
+                  }
+                  className={selectCls}
+                >
+                  {EXPLANATION_TWISTS.map((twist) => (
+                    <option key={twist} value={twist}>
+                      {TWIST_LABELS[twist]}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
             <p className="mt-2 text-[10px] leading-snug text-[#cfc6b8]/80">
               Applies from your very next message — the tutor adapts immediately.
+              {levelInForce
+                ? ` Currently explaining at: ${LEVEL_LABELS[levelInForce.effective].toLowerCase()}${
+                    levelInForce.inferred ? " (chosen for you)" : ""
+                  }.`
+                : ""}
             </p>
+            {styleSuggestion && onStyleSuggestion ? (
+              <div className="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-2">
+                <p className="text-[10px] leading-snug text-[#f0ead9]">
+                  Two explanations have not landed. Try {STYLE_LABELS[styleSuggestion]}?
+                  It changes how you are taught, never what you learn.
+                </p>
+                <div className="mt-1.5 flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onStyleSuggestion("accept")}
+                    className="rounded-md border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#f0ead9]"
+                  >
+                    Use it
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onStyleSuggestion("dismiss")}
+                    className="rounded-md border border-white/10 px-2 py-0.5 text-[10px] text-[#cfc6b8]"
+                  >
+                    No thanks
+                  </button>
+                </div>
+              </div>
+            ) : null}
             <div className="mt-2 rounded-lg border border-white/10 bg-black/25 p-2">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-[#cfc6b8]">
                 How the last move went

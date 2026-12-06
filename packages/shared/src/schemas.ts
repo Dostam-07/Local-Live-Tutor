@@ -7,6 +7,8 @@
  */
 import { z } from "zod";
 import { SESSION_MODES } from "./types.js";
+import { EXPLANATION_LEVELS, EXPLANATION_TWISTS } from "./levels.js";
+import { TEACHING_STYLES } from "./teachingStyle.js";
 
 // ---------- Tutor persona, adaptation & language (referenced throughout) ----------
 
@@ -117,6 +119,10 @@ export const createSessionSchema = z.object({
   helpLevel: z
     .enum(["socratic", "hints", "step_by_step", "direct"])
     .default("socratic"),
+  /** Phase 10: a learner can pick these at lesson start (all optional). */
+  teachingStyle: z.enum(TEACHING_STYLES).optional(),
+  explanationLevel: z.enum(EXPLANATION_LEVELS).optional(),
+  explanationTwist: z.enum(EXPLANATION_TWISTS).optional(),
 });
 export type CreateSessionInput = z.infer<typeof createSessionSchema>;
 
@@ -143,6 +149,12 @@ export const updateSessionSchema = z.object({
     .optional(),
   helpLevel: z.enum(["socratic", "hints", "step_by_step", "direct"]).optional(),
   mode: z.enum(SESSION_MODES).optional(),
+  /** Phase 10: learner-selected teaching style and explanation depth. */
+  teachingStyle: z.enum(TEACHING_STYLES).optional(),
+  explanationLevel: z.enum(EXPLANATION_LEVELS).optional(),
+  explanationTwist: z.enum(EXPLANATION_TWISTS).optional(),
+  /** Phase 10: the learner rejected a style suggestion for this lesson. */
+  styleSuggestionDismissed: z.boolean().optional(),
   /** Per-session persona & voice memory (roadmap): board pill edits the lesson. */
   persona: tutorPersonaSchema.optional(),
   voice: tutorVoiceSchema.optional(),

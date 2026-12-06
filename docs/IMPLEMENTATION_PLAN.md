@@ -374,6 +374,34 @@ explanation levels (10), the six-level verification ladder (11) and the
 prerequisite graph (12). Reflection records WHAT was tried; it does not yet know
 WHY the concept is hard.
 
+
+---
+
+## Phase 10: Explanation levels and teaching styles (shipped)
+
+**Goal.** Let the learner choose how deep the explanation goes and what kind of
+teaching they want, without letting either control change a fact, a plan or a
+grade.
+
+- `levels.ts`: five depths, three modifiers, one fact-invariance sentence in
+  every directive, and a deterministic step-down that never overrides an
+  explicit choice.
+- `teachingStyle.ts`: six styles expressed only as orderings over the Phase 9
+  approaches, a conservative suggestion rule (two failures, never the current
+  style, silenced by a refusal) and the parity rule in writing.
+- Session columns `teaching_style`, `explanation_level`, `explanation_twist`,
+  `style_suggestion_dismissed`; creation and PATCH accept them; the lesson route
+  reports the level in force and any suggestion.
+- `POST /api/sessions/:id/style-suggestion` accepts or refuses; the server
+  computes the suggestion, so the client cannot name one.
+- Interface: three new selects in the lesson popover, plus the suggestion card.
+- Proof: scenario L, 16 shared tests, 9 HTTP tests, 4 prompt tests, engine parity
+  across all seven settings.
+
+**Deliberately not in this phase.** An app-wide default (belongs with subject
+defaults), and the challenger style's difficulty ladder (a Phase 15 director
+concern).
+
 ---
 
 ## Non-goals until Phase 8

@@ -25,6 +25,8 @@ import {
   WRITING_COACH_PROMPT,
   assessReasoning,
   classifyAnswerSupport,
+  effectiveExplanationLevel,
+  preferredApproaches,
   conceptIdFor,
   detectMisconceptions,
   hasRecurringMisconception,
@@ -594,6 +596,16 @@ export class TutoringService {
       style.language = detectedLanguage;
     }
 
+    // Phase 10: explanation depth. An explicit choice is never overridden; with
+    // none, the level steps down as explanations fail on this concept.
+    const effectiveLevel = effectiveExplanationLevel({
+      explicit: session.explanationLevel,
+      failures: this.deps.lesson.triedApproaches(
+        sessionId,
+        session.profileId ?? this.deps.profiles?.getCurrent() ?? "local",
+      ).length,
+    });
+
     let writingMode = false;
     const { systemPrompt, contextPack, history } = timer.measureSync("contextBuildMs", () => {
       const sp = buildSystemPrompt({
@@ -608,6 +620,10 @@ export class TutoringService {
         adaptive: this.deps.settings.get().adaptivePersona,
         studentPreferences: this.studentPreferences(session),
         customPersonaText: this.deps.settings.get().customPersonaText,
+        // Phase 10: wording only; facts, plan and grading stay fixed.
+        explanationLevel: effectiveLevel.level,
+        explanationTwist: session.explanationTwist,
+        teachingStyle: session.teachingStyle,
       });
       const rOps = this.deps.ops
         .listBySession(sessionId)

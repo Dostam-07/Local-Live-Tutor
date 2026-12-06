@@ -888,6 +888,146 @@ async function scenarioK(): Promise<ScenarioResult> {
 }
 
 // ---------------------------------------------------------------------------
+// L. Explanation level and teaching style (Phase 10)
+// ---------------------------------------------------------------------------
+
+/**
+ * The learner sets a depth and a style. The depth must never move a grade, and
+ * a style must never move the teaching sequence: only which explanation comes
+ * first.
+ */
+async function scenarioL(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+
+  // 1. The setting is stored and reported as in force.
+  const explicit = await createSession({ subject: "science", title: "Level: explicit" });
+  const patched = await json("PATCH", `/api/sessions/${explicit}`, {
+    explanationLevel: "eli5",
+    teachingStyle: "storyteller",
+  });
+  const explicitLesson = await json("GET", `/api/sessions/${explicit}/lesson`);
+  checks.push(
+    patched.status === 200 &&
+      explicitLesson.body?.explanationLevel?.effective === "eli5" &&
+      explicitLesson.body?.explanationLevel?.inferred === false &&
+      explicitLesson.body?.teachingStyle === "storyteller"
+      ? pass(
+          "settings-applied",
+          "eli5 + storyteller stored and reported as chosen by the learner",
+        )
+      : gap(
+          "settings-applied",
+          `level ${explicitLesson.body?.explanationLevel?.effective ?? "?"} (inferred ${explicitLesson.body?.explanationLevel?.inferred}), style ${explicitLesson.body?.teachingStyle ?? "?"}`,
+        ),
+  );
+
+  // 2. With nothing selected, the depth steps down as explanations fail.
+  const auto = await createSession({ subject: "science", title: "Level: automatic" });
+  await send(auto, "Explain photosynthesis to me.");
+  await send(auto, "I'm sorry, I still don't understand that explanation.");
+  const autoLesson = await json("GET", `/api/sessions/${auto}/lesson`);
+  checks.push(
+    autoLesson.body?.explanationLevel?.inferred === true &&
+      autoLesson.body?.explanationLevel?.effective === "beginner"
+      ? pass("level-steps-down", "one failed explanation dropped the inferred level to beginner")
+      : gap(
+          "level-steps-down",
+          `level ${autoLesson.body?.explanationLevel?.effective ?? "?"}, inferred ${autoLesson.body?.explanationLevel?.inferred}`,
+        ),
+  );
+
+  // 3. Fact invariance: the same answer is graded the same at both depths.
+  const low = await createSession({ subject: "math", title: "Facts: eli5" });
+  const high = await createSession({ subject: "math", title: "Facts: exam" });
+  await json("PATCH", `/api/sessions/${low}`, { explanationLevel: "eli5" });
+  await json("PATCH", `/api/sessions/${high}`, { explanationLevel: "exam" });
+  await send(low, "Quiz me on fractions");
+  await send(high, "Quiz me on fractions");
+  const wrongLow = await send(low, "2/5");
+  const wrongHigh = await send(high, "2/5");
+  const sameWrong =
+    wrongLow.body?.tutorMessage?.quizGrading?.correct === false &&
+    wrongHigh.body?.tutorMessage?.quizGrading?.correct === false;
+  checks.push(
+    sameWrong
+      ? pass("facts-invariant", "the wrong choice is graded wrong at both eli5 and exam depth")
+      : fail(
+          "facts-invariant",
+          `grading drifted by level: ${wrongLow.body?.tutorMessage?.quizGrading?.correct} vs ${wrongHigh.body?.tutorMessage?.quizGrading?.correct}`,
+        ),
+  );
+
+  // 4. A style suggestion appears only after two failed explanations, can be
+  // refused, and a refusal silences it.
+  const offered = await createSession({ subject: "science", title: "Style: offered" });
+  await send(offered, "Explain photosynthesis to me.");
+  await send(offered, "I don't understand that explanation.");
+  const early = await json("GET", `/api/sessions/${offered}/lesson`);
+  await send(offered, "I'm still confused.");
+  const later = await json("GET", `/api/sessions/${offered}/lesson`);
+  checks.push(
+    early.body?.styleSuggestion === undefined && later.body?.styleSuggestion
+      ? pass(
+          "suggests-style",
+          `one failure: no suggestion; two: offered "${later.body.styleSuggestion}"`,
+        )
+      : gap(
+          "suggests-style",
+          `early ${early.body?.styleSuggestion ?? "none"}, later ${later.body?.styleSuggestion ?? "none"}`,
+        ),
+  );
+  const refused = await json("POST", `/api/sessions/${offered}/style-suggestion`, {
+    action: "dismiss",
+  });
+  const afterRefusal = await json("GET", `/api/sessions/${offered}/lesson`);
+  checks.push(
+    refused.status === 200 && afterRefusal.body?.styleSuggestion === undefined
+      ? pass("refusal-honoured", "the suggestion disappeared and stayed gone")
+      : fail("refusal-honoured", `suggestion after refusal: ${afterRefusal.body?.styleSuggestion}`),
+  );
+
+  // 5. Parity: two styles, one learner script, identical teaching sequence.
+  const sequences: string[] = [];
+  for (const style of ["storyteller", "visual_thinker"]) {
+    const id = await createSession({
+      subject: "science",
+      title: `Parity: ${style}`,
+      teachingStyle: style,
+    });
+    const sequence: string[] = [];
+    for (const message of [
+      "Explain photosynthesis to me.",
+      "I don't understand that explanation.",
+      "I'm still confused.",
+      "ok",
+    ]) {
+      await send(id, message);
+      const state = await json("GET", `/api/sessions/${id}/lesson`);
+      sequence.push(`${state.body?.lesson?.state?.strategy}:${state.body?.lesson?.state?.approach ?? "-"}`);
+    }
+    sequences.push(sequence.join(","));
+  }
+  const strategiesOnly = sequences.map((sequence) =>
+    sequence
+      .split(",")
+      .map((entry) => entry.split(":")[0])
+      .join(","),
+  );
+  checks.push(
+    strategiesOnly[0] === strategiesOnly[1]
+      ? pass("style-parity", "both styles produced the same teaching sequence")
+      : fail("style-parity", `sequences differ: ${strategiesOnly[0]} vs ${strategiesOnly[1]}`),
+  );
+  checks.push(
+    sequences[0] !== sequences[1]
+      ? pass("style-changes-approach", "only the explanation approach differed, as designed")
+      : gap("style-changes-approach", "both styles used the same approaches"),
+  );
+
+  return { id: "L", title: "Explanation level and style", phase: "10", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -903,6 +1043,7 @@ const scenarios = [
   scenarioI,
   scenarioJ,
   scenarioK,
+  scenarioL,
 ];
 const args = process.argv.slice(2);
 const strict = args.includes("--strict");

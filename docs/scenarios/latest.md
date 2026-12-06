@@ -1,8 +1,8 @@
 # Acceptance scenario baseline (Phase 0)
 
-Generated: 2026-12-06T08:10:44.390Z
+Generated: 2026-12-06T08:49:51.892Z
 
-Scenarios: **11** | pass **11** | gap **0** | fail **0**
+Scenarios: **12** | pass **12** | gap **0** | fail **0**
 
 A `gap` is a capability the master brief requires that the baseline does not have yet.
 It is not a pass. It names the phase that owns the work.
@@ -140,3 +140,17 @@ Owning phase(s): 9
 | never-repeats | pass | third explanation used analogy; 2 approaches are now banned |
 | still-teaches | pass | the changed explanation chalked 2 op(s) |
 | ladder-intact | pass | hint, hint, then a representation change (Phase 3 policy) |
+
+## Scenario L: Explanation level and style (PASS)
+
+Owning phase(s): 10
+
+| Check | Status | Detail |
+|---|---|---|
+| settings-applied | pass | eli5 + storyteller stored and reported as chosen by the learner |
+| level-steps-down | pass | one failed explanation dropped the inferred level to beginner |
+| facts-invariant | pass | the wrong choice is graded wrong at both eli5 and exam depth |
+| suggests-style | pass | one failure: no suggestion; two: offered "storyteller" |
+| refusal-honoured | pass | the suggestion disappeared and stayed gone |
+| style-parity | pass | both styles produced the same teaching sequence |
+| style-changes-approach | pass | only the explanation approach differed, as designed |

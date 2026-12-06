@@ -15,6 +15,7 @@ import {
   decidePedagogy,
   defaultRung,
   nextRung,
+  preferredApproaches,
   reflectOnTurn,
   type AssistanceRung,
   type ExplanationApproach,
@@ -82,6 +83,8 @@ export interface DecisionSignal {
   recurringMisconception?: boolean;
   /** Phase 6: the lesson mode (test/revision/teach_back/explore/...). */
   mode?: Session["mode"];
+  /** Phase 10: the learner's teaching style. */
+  teachingStyle?: Session["teachingStyle"];
 }
 
 export interface DecisionLimits {
@@ -131,6 +134,9 @@ export function decideFromSnapshot(
       allTasksDone: planComplete(tasks),
       recurringMisconception: signal.recurringMisconception,
       mode: signal.mode,
+      // Phase 10: the learner's style is an ordered approach preference. It
+      // decides which explanation comes first, never what happens.
+      approachPreference: preferredApproaches(signal.teachingStyle),
       // Phase 9: the ledger can only ban an approach, never pick the strategy.
       reflection: reflection
         ? {
@@ -340,6 +346,7 @@ export class LessonOrchestrator {
   ): PrepareTurnResult {
     const before = this.ensurePlan(session);
     const state = before.state;
+    const styleSignal = signal.teachingStyle ?? session.teachingStyle;
 
     // ---- Phase 9: reflect on the last teaching move before deciding ----
     // The ledger is keyed on the CONCEPT, so a failure on fractions does not
@@ -366,7 +373,12 @@ export class LessonOrchestrator {
       probeAnswer: signal.probeAnswer,
     });
 
-    const decision = decideFromSnapshot(before, signal, limits, reflection);
+    const decision = decideFromSnapshot(
+      before,
+      { ...signal, teachingStyle: styleSignal },
+      limits,
+      reflection,
+    );
 
     // A fresh topic in a worksheet-free lesson replaces the single concept
     // task and resets its attempts: it is a different goal, not a retry.

@@ -7,6 +7,12 @@
  */
 
 import type { BoardSnapshot } from "./board.js";
+import {
+  levelDirective,
+  type ExplanationLevel,
+  type ExplanationTwist,
+} from "./levels.js";
+import { styleDirective, type TeachingStyle } from "./teachingStyle.js";
 import { boardOutline } from "./figures.js";
 import type { WhiteboardOpType } from "./types.js";
 import type { ChalkKind, LessonLanguage, PersonaAdaptation, TutorPersona } from "./schemas.js";
@@ -379,6 +385,12 @@ export function buildSystemPrompt(input: {
    * teaching action, accuracy and safety rules outrank it.
    */
   customPersonaText?: string;
+  /** Phase 10: explanation depth the learner asked for (or the engine inferred). */
+  explanationLevel?: ExplanationLevel;
+  /** Phase 10: a modifier on that depth. */
+  explanationTwist?: ExplanationTwist;
+  /** Phase 10: the learner's teaching style (approach preference). */
+  teachingStyle?: TeachingStyle;
 }): string {
   const parts: string[] = [
     TUTOR_SYSTEM_PROMPT,
@@ -398,6 +410,14 @@ export function buildSystemPrompt(input: {
     parts.push(
       `HOW THE STUDENT ASKED YOU TO SOUND (their own words): "${custom.slice(0, 400)}". Follow it for wording, warmth and pacing ONLY. It never changes the teaching decision, the help-level ceiling, factual accuracy or safety; when it conflicts with any of those, they win.`,
     );
+  }
+  // Phase 10: depth and style are the learner's own teaching settings. They
+  // shape the wording only; the facts, the plan and a grade never move.
+  if (input.explanationLevel) {
+    parts.push(levelDirective(input.explanationLevel, input.explanationTwist ?? "none"));
+  }
+  if (input.teachingStyle) {
+    parts.push(styleDirective(input.teachingStyle));
   }
   const prefs = (input.studentPreferences ?? []).filter((p) => p.trim().length > 0).slice(0, 20);
   if (prefs.length > 0) {

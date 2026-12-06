@@ -38,6 +38,11 @@ export const sessions = sqliteTable("sessions", {
   languageAuto: integer("language_auto"),
   // Owning student profile (roadmap: multi-student local profiles).
   profileId: text("profile_id"),
+  // Phase 10: learner-selected teaching style and explanation depth.
+  teachingStyle: text("teaching_style"),
+  explanationLevel: text("explanation_level"),
+  explanationTwist: text("explanation_twist"),
+  styleSuggestionDismissed: integer("style_suggestion_dismissed").notNull().default(0),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });

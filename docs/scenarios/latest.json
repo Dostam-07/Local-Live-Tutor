@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T08:10:44.394Z",
+  "generatedAt": "2026-12-06T08:49:51.894Z",
   "strict": false,
   "results": [
     {
@@ -371,6 +371,49 @@
           "id": "ladder-intact",
           "status": "pass",
           "detail": "hint, hint, then a representation change (Phase 3 policy)"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "L",
+      "title": "Explanation level and style",
+      "phase": "10",
+      "checks": [
+        {
+          "id": "settings-applied",
+          "status": "pass",
+          "detail": "eli5 + storyteller stored and reported as chosen by the learner"
+        },
+        {
+          "id": "level-steps-down",
+          "status": "pass",
+          "detail": "one failed explanation dropped the inferred level to beginner"
+        },
+        {
+          "id": "facts-invariant",
+          "status": "pass",
+          "detail": "the wrong choice is graded wrong at both eli5 and exam depth"
+        },
+        {
+          "id": "suggests-style",
+          "status": "pass",
+          "detail": "one failure: no suggestion; two: offered \"storyteller\""
+        },
+        {
+          "id": "refusal-honoured",
+          "status": "pass",
+          "detail": "the suggestion disappeared and stayed gone"
+        },
+        {
+          "id": "style-parity",
+          "status": "pass",
+          "detail": "both styles produced the same teaching sequence"
+        },
+        {
+          "id": "style-changes-approach",
+          "status": "pass",
+          "detail": "only the explanation approach differed, as designed"
         }
       ],
       "status": "pass"

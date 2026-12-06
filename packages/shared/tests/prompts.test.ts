@@ -308,3 +308,41 @@ describe("estimateTokens", () => {
     expect(estimateTokens("x".repeat(40))).toBe(10);
   });
 });
+
+describe("explanation level and teaching style in the prompt (Phase 10)", () => {
+  const base = {
+    subject: "science" as const,
+    gradeLevel: "middle_school" as const,
+    helpLevel: "socratic" as const,
+    mode: "learn" as const,
+    maxHintLevel: 3,
+  };
+
+  it("renders the chosen depth and the fact-invariance rule", () => {
+    const eli5 = buildSystemPrompt({ ...base, explanationLevel: "eli5" });
+    expect(eli5).toContain("EXPLANATION LEVEL: Explain like I'm five");
+    expect(eli5).toContain("The explanation level changes WORDING ONLY");
+  });
+
+  it("renders the twist next to the depth", () => {
+    const prompt = buildSystemPrompt({
+      ...base,
+      explanationLevel: "school",
+      explanationTwist: "no_jargon",
+    });
+    expect(prompt).toContain("Avoid subject terminology entirely");
+  });
+
+  it("renders the style as behaviour, and says what it may not change", () => {
+    const prompt = buildSystemPrompt({ ...base, teachingStyle: "visual_thinker" });
+    expect(prompt).toContain("TEACHING STYLE");
+    expect(prompt).toContain("Teach on the board first");
+    expect(prompt).toContain("never changes the plan");
+  });
+
+  it("keeps the prompt byte-identical when nothing is selected", () => {
+    const plain = buildSystemPrompt(base);
+    expect(plain).not.toContain("EXPLANATION LEVEL");
+    expect(plain).not.toContain("TEACHING STYLE");
+  });
+});

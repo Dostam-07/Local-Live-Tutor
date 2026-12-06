@@ -19,7 +19,11 @@
  */
 import type { HelpLevel, SessionMode } from "./types.js";
 import type { LessonStage, LessonStrategy, LessonTaskStatus } from "./lesson.js";
-import { approachModality, availableApproaches, type ExplanationApproach } from "./reflection.js";
+import {
+  approachModality,
+  EXPLANATION_APPROACHES,
+  type ExplanationApproach,
+} from "./reflection.js";
 
 export const ASSISTANCE_LADDER = [
   "encourage",
@@ -78,6 +82,12 @@ export interface PedagogyState {
     tried: readonly ExplanationApproach[];
     escalateToDiagnostic: boolean;
   };
+  /**
+   * Phase 10: the learner's teaching style as an ordered approach preference.
+   * It only decides WHICH explanation comes first; it never changes the
+   * strategy, the ladder or the plan.
+   */
+  approachPreference?: readonly ExplanationApproach[];
 }
 
 export interface PedagogyDecision {
@@ -216,10 +226,16 @@ function chooseApproach(
   state: PedagogyState,
   preferred: ExplanationApproach,
 ): ExplanationApproach {
-  const reflection = state.reflection;
-  if (reflection?.mustChange && reflection.nextApproach) return reflection.nextApproach;
-  const options = availableApproaches(reflection?.tried ?? [], preferred);
-  return options[0] ?? preferred;
+  const tried = state.reflection?.tried ?? [];
+  // Order of authority: the learner's style, then the reflection engine's
+  // recommendation, then the default for this rule, then anything untried.
+  const candidates: ExplanationApproach[] = [
+    ...(state.approachPreference ?? []),
+    ...(state.reflection?.nextApproach ? [state.reflection.nextApproach] : []),
+    preferred,
+    ...EXPLANATION_APPROACHES,
+  ];
+  return candidates.find((approach) => !tried.includes(approach)) ?? preferred;
 }
 
 /** Three distinct approaches failed on this concept: diagnose, do not explain. */

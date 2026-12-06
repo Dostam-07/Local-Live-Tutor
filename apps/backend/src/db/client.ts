@@ -307,6 +307,10 @@ function migrate(sqlite: Database.Database): void {
       ["language", "TEXT"],
       ["language_auto", "INTEGER"],
       ["profile_id", "TEXT"],
+      ["teaching_style", "TEXT"],
+      ["explanation_level", "TEXT"],
+      ["explanation_twist", "TEXT"],
+      ["style_suggestion_dismissed", "INTEGER NOT NULL DEFAULT 0"],
     ],
     messages: [
       ["xp_awarded", "INTEGER"],

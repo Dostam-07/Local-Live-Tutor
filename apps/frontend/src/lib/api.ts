@@ -36,6 +36,9 @@ import type {
   QualityReport,
   LessonPlanSnapshot,
   LessonReflection,
+  TeachingStyle,
+  ExplanationLevel,
+  ExplanationTwist,
   LearnerSnapshot,
   LessonDecision,
 } from "@local-live-tutor/shared";
@@ -282,9 +285,25 @@ export const api = {
     }>("GET", `/api/sessions/${sessionId}/activities`),
   /** The orchestrator plan: current task, next task and coverage. */
   getLesson: (sessionId: string) =>
-    request<{ lesson: LessonPlanSnapshot; reflection?: LessonReflection }>(
-      "GET",
-      `/api/sessions/${sessionId}/lesson`,
+    request<{
+      lesson: LessonPlanSnapshot;
+      reflection?: LessonReflection;
+      teachingStyle?: TeachingStyle;
+      explanationLevel?: {
+        selected?: ExplanationLevel;
+        effective: ExplanationLevel;
+        inferred: boolean;
+        reason: string;
+        twist?: ExplanationTwist;
+      };
+      styleSuggestion?: TeachingStyle;
+    }>("GET", `/api/sessions/${sessionId}/lesson`),
+  /** Phase 10: answer a style suggestion. The server decides what it was. */
+  respondToStyleSuggestion: (sessionId: string, action: "accept" | "dismiss") =>
+    request<{ session: Session; suggestion?: TeachingStyle }>(
+      "POST",
+      `/api/sessions/${sessionId}/style-suggestion`,
+      { action },
     ),
   /** Phase 4: evidence-backed mastery, never XP. */
   getLearner: () =>

@@ -60,6 +60,9 @@ export type HelpLevel = (typeof HELP_LEVELS)[number];
 export const SESSION_STATUSES = ["active", "completed", "abandoned"] as const;
 export type SessionStatus = (typeof SESSION_STATUSES)[number];
 
+import type { TeachingStyle } from "./teachingStyle.js";
+import type { ExplanationLevel, ExplanationTwist } from "./levels.js";
+
 export type Session = {
   id: string;
   title?: string;
@@ -87,6 +90,14 @@ export type Session = {
   languageAuto?: boolean;
   /** Owning student profile (roadmap: multi-student local profiles). */
   profileId?: string;
+  /** Phase 10: how this learner asked to be taught (approach family). */
+  teachingStyle?: TeachingStyle;
+  /** Phase 10: the depth they asked for; unset = the engine infers it. */
+  explanationLevel?: ExplanationLevel;
+  /** Phase 10: a modifier on the level (real-world, no jargon, deeper). */
+  explanationTwist?: ExplanationTwist;
+  /** Phase 10: the learner said no to a style suggestion for this lesson. */
+  styleSuggestionDismissed?: boolean;
   createdAt: string;
   updatedAt: string;
 };

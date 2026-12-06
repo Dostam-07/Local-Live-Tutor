@@ -297,8 +297,8 @@ not built.
 | A8 | What-if scenario engine (predict, simulate, compare) | Not implemented | only an `explore` mode that answers one tangent | 14 |
 | A9 | Autonomous experiment generation with validated simulation | Not implemented | no engine registry; deliberately out of scope until the deterministic runner exists | 14 |
 | A10 | Understanding verification levels (recognition to mastery) | Partial | reasoning rubric + teach-back + 8 exercise kinds; the six-level ladder and the anti-confirmation verifier are not built | 11 |
-| A11 | Temporary teaching styles separate from persona, rejectable by the learner | Partial | the six personas are separate from pedagogy (parity test); the six APPROACHES now exist per turn but are not yet a learner-selectable axis | 9 (approaches), 10 (selector) |
-| A12 | Explanation levels (ELI5 to advanced), inferred when needed | Not implemented | one fixed plain-language rule; no level directive | 10 |
+| A11 | Temporary teaching styles separate from persona, rejectable by the learner | Fully implemented | six styles as approach preferences (`teachingStyle.ts`), learner-selectable per lesson, suggested only after two failures and disabled on refusal; parity proven across all seven settings | 10 |
+| A12 | Explanation levels (ELI5 to advanced), inferred when needed | Fully implemented | `levels.ts`: five depths plus three modifiers, a fact-invariance rule in every directive, and a deterministic step-down that never overrides a learner choice | 10 |
 | A13 | Cross-subject connections | Not implemented | - | 17 |
 | A14 | Mistake museum with resurfacing | Partial | `misconceptions` with occurrences/status and a repeated-misconception rule; no per-mistake record, schedule or "already overcome" suppression | 16 |
 | A15 | Reverse teaching with 6-axis assessment | Partial | `teach_back` mode + reasoning rubric + teach-back evidence; no curious-student behaviour or written feedback card | 16 |
@@ -310,6 +310,17 @@ not built.
 | A21 | Layers stay independent; orchestrator coordinates; persona never changes pedagogy | Fully implemented | `decidePedagogy` has no persona input; `persona-parity.test.ts` + benchmark parity; reflection is persona-blind | - |
 | A22 | No arbitrary LLM code, validated actions, deterministic maths | Fully implemented | zod board ops, deterministic graders, composed decisions | - |
 | A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to K, 648 tests, benchmark floor | ongoing |
+
+### Phase 10 verification (this phase's exit)
+
+| Claim | How it is proven |
+|---|---|
+| Five depths with the fact-invariance rule | `packages/shared/tests/levels.test.ts` (8) |
+| Styles are preferences over existing approaches, never new behaviour | `packages/shared/tests/teaching-style.test.ts` (8) |
+| A style cannot move the teaching sequence | engine parity across seven settings + `phase10-levels-styles.test.ts` parity case |
+| A depth cannot move a grade | `phase10-levels-styles.test.ts` fact-invariance case at `eli5` and `exam` |
+| Suggestions are late, never self-applying, and a refusal sticks | integration tests + scenario L |
+| The UI shows what is in force, not just what was picked | `docs/images/phase10-levels.png`, `GET /api/sessions/:id/lesson` |
 
 ### Phase 9 verification (this phase's exit)
 

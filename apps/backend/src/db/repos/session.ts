@@ -44,6 +44,11 @@ function rowToSession(row: SessionRow): Session {
         ? !row.language
         : Boolean(row.languageAuto),
     profileId: row.profileId ?? undefined,
+    // Phase 10: learner-selected teaching style and explanation depth.
+    teachingStyle: (row.teachingStyle ?? undefined) as Session["teachingStyle"],
+    explanationLevel: (row.explanationLevel ?? undefined) as Session["explanationLevel"],
+    explanationTwist: (row.explanationTwist ?? undefined) as Session["explanationTwist"],
+    styleSuggestionDismissed: row.styleSuggestionDismissed === 1,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -104,6 +109,11 @@ export class SessionRepo {
       language: input.language ?? null,
       languageAuto: (input.languageAuto ?? !input.language) ? 1 : 0,
       profileId: input.profileId ?? null,
+      // Phase 10: learner-selected teaching style and explanation depth.
+      teachingStyle: input.teachingStyle ?? null,
+      explanationLevel: input.explanationLevel ?? null,
+      explanationTwist: input.explanationTwist ?? null,
+      styleSuggestionDismissed: 0,
       provider: input.provider,
       model: input.model,
       createdAt: now,
@@ -168,6 +178,19 @@ export class SessionRepo {
       persona: (patch as UpdateSessionInput).persona ?? (existing.persona ?? null),
       voice: (patch as UpdateSessionInput).voice ?? (existing.voice ?? null),
       language: (patch as UpdateSessionInput).language ?? (existing.language ?? null),
+      teachingStyle: (patch as UpdateSessionInput).teachingStyle ?? (existing.teachingStyle ?? null),
+      explanationLevel:
+        (patch as UpdateSessionInput).explanationLevel ?? (existing.explanationLevel ?? null),
+      explanationTwist:
+        (patch as UpdateSessionInput).explanationTwist ?? (existing.explanationTwist ?? null),
+      styleSuggestionDismissed:
+        (patch as UpdateSessionInput & { styleSuggestionDismissed?: boolean })
+          .styleSuggestionDismissed !== undefined
+          ? (patch as UpdateSessionInput & { styleSuggestionDismissed?: boolean })
+              .styleSuggestionDismissed!
+            ? 1
+            : 0
+          : (existing.styleSuggestionDismissed ? 1 : 0),
       xp: existing.xp + ((patch as UpdateSessionInput & { xpAward?: number }).xpAward ?? 0),
       quizCorrect: (patch as UpdateSessionInput & { quizCorrectDelta?: number }).quizCorrectDelta !== undefined
         ? existing.quizScore[0] + (patch as UpdateSessionInput & { quizCorrectDelta?: number }).quizCorrectDelta!
@@ -197,6 +220,10 @@ export class SessionRepo {
         voice: next.voice,
         language,
         languageAuto: languageAuto ? 1 : 0,
+        teachingStyle: next.teachingStyle as string | null,
+        explanationLevel: next.explanationLevel as string | null,
+        explanationTwist: next.explanationTwist as string | null,
+        styleSuggestionDismissed: next.styleSuggestionDismissed as number,
         xp: next.xp,
         quizCorrect: next.quizCorrect,
         quizAsked: next.quizAsked,

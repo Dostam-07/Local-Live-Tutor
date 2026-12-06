@@ -2,6 +2,7 @@
  * Session routes (PRD §11 Sessions) — no auth, local only.
  */
 import type { FastifyInstance } from "fastify";
+import { suggestTeachingStyle } from "@local-live-tutor/shared";
 import {
   createSessionSchema,
   updateSessionSchema,
@@ -97,6 +98,36 @@ export async function registerSessionRoutes(
     const session = deps.sessions.update(id, parsed.data);
     if (!session) throw Errors.notFound("Session");
     return session;
+  });
+
+  /**
+   * Phase 10: accept or reject a suggested teaching style.
+   *
+   * The suggestion is computed here from the reflection ledger; the client can
+   * only answer yes or no. Nothing changes until the learner acts, and a "no"
+   * silences further suggestions for this lesson.
+   */
+  app.post("/api/sessions/:id/style-suggestion", async (request) => {
+    const { id } = request.params as { id: string };
+    const body = (request.body ?? {}) as { action?: unknown };
+    if (body.action !== "accept" && body.action !== "dismiss") {
+      throw Errors.validation({ action: "must be 'accept' or 'dismiss'" });
+    }
+    const session = deps.sessions.getById(id);
+    if (!session) throw Errors.notFound("Session");
+    const tried = deps.lesson.triedApproaches(id, session.profileId ?? "local");
+    const suggestion = suggestTeachingStyle({
+      current: session.teachingStyle,
+      tried,
+      dismissed: session.styleSuggestionDismissed,
+    });
+    if (body.action === "dismiss") {
+      const updated = deps.sessions.update(id, { styleSuggestionDismissed: true });
+      return { session: updated, suggestion: undefined };
+    }
+    if (!suggestion) throw Errors.validation({ action: "there is no suggestion to accept" });
+    const updated = deps.sessions.update(id, { teachingStyle: suggestion });
+    return { session: updated, suggestion: undefined };
   });
 
   app.delete("/api/sessions/:id", async (request, reply) => {

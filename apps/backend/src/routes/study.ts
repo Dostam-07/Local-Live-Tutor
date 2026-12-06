@@ -9,7 +9,9 @@ import { z } from "zod";
 
 import {
   engagementEventSchema,
+  effectiveExplanationLevel,
   generateExercisesForDocument,
+  suggestTeachingStyle,
   handwritingGradeSchema,
   importLinkSchema,
   srsGradeSchema,
@@ -253,7 +255,30 @@ export async function registerStudyRoutes(
     // Phase 9: what the tutor concluded about its own last teaching move, so
     // the workspace can show it instead of the tutor silently repeating itself.
     const reflection = deps.lesson.reflectionSummary(id);
-    return { lesson, reflection };
+    // Phase 10: the learner's teaching settings plus the inferred depth, so the
+    // UI can show what is actually in force rather than only what was selected.
+    const level = effectiveExplanationLevel({
+      explicit: session.explanationLevel,
+      failures: deps.lesson.triedApproaches(id, session.profileId ?? "local").length,
+    });
+    const styleSuggestion = suggestTeachingStyle({
+      current: session.teachingStyle,
+      tried: deps.lesson.triedApproaches(id, session.profileId ?? "local"),
+      dismissed: session.styleSuggestionDismissed,
+    });
+    return {
+      lesson,
+      reflection,
+      teachingStyle: session.teachingStyle,
+      explanationLevel: {
+        selected: session.explanationLevel,
+        effective: level.level,
+        inferred: level.inferred,
+        reason: level.reason,
+        twist: session.explanationTwist,
+      },
+      styleSuggestion,
+    };
   });
 
   /**
