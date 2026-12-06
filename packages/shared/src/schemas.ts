@@ -541,7 +541,9 @@ export const tutorResponseSchema = z.object({
   /** A short factual search phrase for one real educational image, or a
    *  teacher-style diagram, to show while explaining this beat. */
   image_request: z.string().max(200).optional(),
-  /** Phase 1 lesson orchestration: the action this turn actually took. */
+  /** Phase 1 lesson orchestration: the action this turn actually took.
+   *  Phase 15 added six actions; the orchestrator overwrites this field with its
+   *  own decision, so the enum exists only to keep the model's JSON valid. */
   strategy: z
     .enum([
       "explain",
@@ -552,6 +554,12 @@ export const tutorResponseSchema = z.object({
       "correct",
       "assess",
       "recap",
+      "diagnose",
+      "worked_example",
+      "compare",
+      "summarize",
+      "transfer",
+      "pause",
     ])
     .optional(),
   /** The plan task this turn serves. Must match the orchestrator's current task. */

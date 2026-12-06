@@ -19,6 +19,7 @@ import {
   type LessonLanguage,
   type SessionMode,
   type Subject,
+  type LessonControlState,
   type TutorPersona,
   type TutorVoice,
   type LessonReflection,
@@ -125,6 +126,8 @@ export function LessonControlPopover({
   onStyleSuggestion,
   pendingCheck,
   prerequisiteFocus,
+  control,
+  onControl,
   updateSettings,
 }: {
   subject: Subject;
@@ -153,6 +156,9 @@ export function LessonControlPopover({
   pendingCheck?: { level: string; ask: string };
   /** Phase 12: the earlier concept being taught first. */
   prerequisiteFocus?: string;
+  /** Phase 15: pause / detour / return, and the curiosity trail. */
+  control?: LessonControlState;
+  onControl?: (action: "pause" | "resume" | "explore" | "return", topic?: string) => void;
   /** Current tutor persona (per-session memory, roadmap). */
   persona: TutorPersona;
   /** Current tutor voice preference (per-session memory, roadmap). */
@@ -167,6 +173,7 @@ export function LessonControlPopover({
   }) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [detour, setDetour] = useState("");
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -220,7 +227,7 @@ export function LessonControlPopover({
                 Math.max(margin, rect.top - margin),
                 Math.max(
                   margin,
-                  window.innerHeight - Math.min(window.innerHeight * 0.84, 720) - margin,
+                  window.innerHeight - Math.min(window.innerHeight * 0.92, 860) - margin,
                 ),
               ),
             });
@@ -255,7 +262,7 @@ export function LessonControlPopover({
           aria-label="Lesson settings"
           aria-modal="true"
           style={{ position: "fixed", top: pos.top, left: pos.left, width: 248 }}
-          className="z-50 max-h-[min(84vh,720px)] overflow-y-auto rounded-xl border border-white/15 bg-[#2b2924] p-3 pb-4 shadow-xl"
+          className="z-50 max-h-[min(92vh,860px)] overflow-y-auto rounded-xl border border-white/15 bg-[#2b2924] p-3 pb-4 shadow-xl"
         >
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#cfc6b8]">
               Lesson settings
@@ -428,6 +435,70 @@ export function LessonControlPopover({
                 <p className="mt-1 text-[10px] leading-snug text-[#F5B731]">
                   Next check ({pendingCheck.level.replace(/_/g, " ")}): {pendingCheck.ask}.
                 </p>
+              ) : null}
+              {control && onControl ? (
+                <div className="mt-2 border-t border-white/10 pt-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#cfc6b8]">
+                    Lesson control
+                  </p>
+                  {control.status === "running" ? (
+                    <div className="mt-1 space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => onControl("pause")}
+                        className="w-full rounded-md border border-white/20 px-2 py-1 text-[11px] font-semibold text-[#f0ead9] hover:bg-white/10"
+                      >
+                        Pause lesson
+                      </button>
+                      <div className="flex gap-1">
+                        <input
+                          value={detour}
+                          onChange={(event) => setDetour(event.target.value)}
+                          placeholder="Ask something off-plan"
+                          aria-label="Detour topic"
+                          className="min-w-0 flex-1 rounded-md border border-white/15 bg-black/30 px-2 py-1 text-[11px] text-[#f0ead9]"
+                        />
+                        <button
+                          type="button"
+                          disabled={detour.trim().length < 2}
+                          onClick={() => {
+                            onControl("explore", detour.trim());
+                            setDetour("");
+                          }}
+                          className="rounded-md border border-[#F5B731]/50 px-2 py-1 text-[11px] font-semibold text-[#FFE066] disabled:opacity-40"
+                        >
+                          Detour
+                        </button>
+                      </div>
+                    </div>
+                  ) : control.status === "paused" ? (
+                    <button
+                      type="button"
+                      onClick={() => onControl("resume")}
+                      className="mt-1 w-full rounded-md border border-emerald-300/40 bg-emerald-400/15 px-2 py-1 text-[11px] font-semibold text-emerald-100"
+                    >
+                      Resume lesson
+                    </button>
+                  ) : (
+                    <div className="mt-1 space-y-1">
+                      <p className="text-[10px] leading-snug text-[#F5B731]">
+                        Off the plan: {control.topic}.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => onControl("return")}
+                        className="w-full rounded-md border border-white/20 px-2 py-1 text-[11px] font-semibold text-[#f0ead9] hover:bg-white/10"
+                      >
+                        Back to the plan
+                      </button>
+                    </div>
+                  )}
+                  {control.trail.length > 0 ? (
+                    <p className="mt-1 text-[10px] leading-snug text-[#cfc6b8]/80">
+                      Explored: {control.trail.slice(-3).map((entry) => entry.concept).join(", ")}.
+                    </p>
+                  ) : null}
+                </div>
               ) : null}
               {reflection && reflection.tried.length > 0 ? (
                 <p className="mt-1 text-[10px] leading-snug text-[#cfc6b8]/80">

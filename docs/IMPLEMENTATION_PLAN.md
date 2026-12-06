@@ -497,6 +497,29 @@ own, so brief item A9 stays partial.
 
 ---
 
+## Phase 15: Lesson director and learner control (shipped)
+
+**Goal.** Let the lesson be steered by the learner, and let the tutor choose
+from more than eight moves without inventing its own plan.
+
+- `director.ts`: `LessonControlState` (running / paused / exploring, with a
+  curiosity trail), the control functions, the briefing lines, and `directAction`
+  which refines the pedagogy engine's action from lesson evidence. Six new
+  actions with rules that name the action they replace.
+- `LessonState.control` persisted in `lesson_state.control` (one JSON column,
+  malformed values ignored); `POST /api/sessions/:id/lesson/control`; the lesson
+  read returns the control state.
+- UI: Pause / Detour / Back to the plan in the lesson settings popover, plus an
+  "Off the plan" or "Paused" chip in the header.
+- Fixture fix: the scripted provider no longer answers every "teach me X" with a
+  photosynthesis explanation.
+- Proof: scenario Q, 14 shared tests, 7 HTTP tests.
+
+**Deliberate limits.** The trail is flat, a detour lasts one turn, nothing
+proposes a detour, and there is no pause timer.
+
+---
+
 ## Non-goals until Phase 8
 
 3D models, virtual labs, maps, timelines and story lessons are deliberately

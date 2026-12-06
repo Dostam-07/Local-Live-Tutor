@@ -352,6 +352,8 @@ export const lessonState = sqliteTable("lesson_state", {
   verificationKind: text("verification_kind"),
   verificationLevel: text("verification_level"),
   verificationFailures: integer("verification_failures").notNull().default(0),
+  /** Phase 15: pause, detour and return, plus the curiosity trail (JSON). */
+  control: text("control"),
   updatedAt: text("updated_at").notNull(),
 });
 

@@ -33,6 +33,9 @@ process.env.DATABASE_URL = path.join(
 process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "tutor-scenario-uploads-"));
 
 const { createApp } = await import("../src/app.js");
+const { LESSON_STRATEGIES, STRATEGY_PURPOSE } = await import(
+  "@local-live-tutor/shared"
+);
 
 type Status = "pass" | "gap" | "fail";
 
@@ -1358,6 +1361,93 @@ async function scenarioP(): Promise<ScenarioResult> {
 }
 
 // ---------------------------------------------------------------------------
+// Q - Lesson director and learner control (Phase 15)
+// ---------------------------------------------------------------------------
+async function scenarioQ(): Promise<ScenarioResult> {
+  const checks: Check[] = [];
+
+  checks.push(
+    LESSON_STRATEGIES.length === 14 &&
+      LESSON_STRATEGIES.every((strategy) => STRATEGY_PURPOSE[strategy].length > 10)
+      ? pass("action-space", "14 actions, each with a stated purpose")
+      : fail("action-space", `${LESSON_STRATEGIES.length} actions`),
+  );
+
+  const paused = await createSession({ subject: "math", title: "Fractions: pause" });
+  await send(paused, "Teach me how to add fractions.");
+  const beforePause = await json("GET", `/api/sessions/${paused}/lesson`);
+  const taskBefore = beforePause.body?.lesson?.current?.id;
+
+  const control = await json("POST", `/api/sessions/${paused}/lesson/control`, {
+    action: "pause",
+  });
+  await send(paused, "ok");
+  const afterPause = await json("GET", `/api/sessions/${paused}/lesson`);
+  checks.push(
+    control.status === 200 &&
+      afterPause.body?.lesson?.state?.strategy === "pause" &&
+      afterPause.body?.control?.status === "paused"
+      ? pass("pause-holds", "a paused lesson holds instead of teaching")
+      : fail("pause-holds", `strategy ${afterPause.body?.lesson?.state?.strategy}`),
+  );
+  checks.push(
+    afterPause.body?.lesson?.current?.id === taskBefore &&
+      afterPause.body?.lesson?.current?.attempts === 0
+      ? pass("pause-leaves-plan", "the task and its attempts are untouched")
+      : fail("pause-leaves-plan", "the plan moved while paused"),
+  );
+
+  // A detour answers the tangent without rewriting the plan.
+  const detourSession = await createSession({ subject: "math", title: "Fractions: detour" });
+  await send(detourSession, "Teach me how to add fractions.");
+  const beforeDetour = await json("GET", `/api/sessions/${detourSession}/lesson`);
+  const detour = await json("POST", `/api/sessions/${detourSession}/lesson/control`, {
+    action: "explore",
+    topic: "why the sky is blue",
+  });
+  await send(detourSession, "So why is the sky blue?");
+  const during = await json("GET", `/api/sessions/${detourSession}/lesson`);
+  checks.push(
+    detour.body?.control?.status === "exploring" &&
+      during.body?.lesson?.state?.strategy === "explain" &&
+      String(during.body?.lesson?.state?.lastDecisionReason ?? "").includes("sky is blue")
+      ? pass("detour-answers", "the detour is answered as an explanation, named in the decision")
+      : fail("detour-answers", `strategy ${during.body?.lesson?.state?.strategy}`),
+  );
+  checks.push(
+    during.body?.lesson?.current?.id === beforeDetour.body?.lesson?.current?.id &&
+      during.body?.lesson?.coverage?.total === beforeDetour.body?.lesson?.coverage?.total
+      ? pass("detour-keeps-plan", "the plan's place and coverage are unchanged by the tangent")
+      : fail("detour-keeps-plan", "the detour rewrote the plan"),
+  );
+
+  const returned = await json("POST", `/api/sessions/${detourSession}/lesson/control`, {
+    action: "return",
+  });
+  const reopened = await json("GET", `/api/sessions/${detourSession}/lesson`);
+  const trail = (reopened.body?.control?.trail ?? []) as Array<{ concept: string; status: string }>;
+  checks.push(
+    returned.body?.control?.status === "running" &&
+      trail.length === 1 &&
+      trail[0]?.status === "closed" &&
+      trail[0]?.concept === "why the sky is blue"
+      ? pass("return-keeps-trail", "returning closes the detour and keeps it on the record")
+      : fail("return-keeps-trail", `trail ${JSON.stringify(trail)}`),
+  );
+
+  const invalid = await json("POST", `/api/sessions/${detourSession}/lesson/control`, {
+    action: "explore",
+  });
+  checks.push(
+    invalid.status === 400
+      ? pass("control-validated", "a detour without a topic is refused")
+      : fail("control-validated", `status ${invalid.status}`),
+  );
+
+  return { id: "Q", title: "Lesson director and learner control", phase: "15", checks, status: worst(checks) };
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -1378,6 +1468,7 @@ const scenarios = [
   scenarioN,
   scenarioO,
   scenarioP,
+  scenarioQ,
 ];
 const args = process.argv.slice(2);
 const strict = args.includes("--strict");

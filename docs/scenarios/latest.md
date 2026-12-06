@@ -1,8 +1,8 @@
 # Acceptance scenario baseline (Phase 0)
 
-Generated: 2026-12-06T10:32:34.341Z
+Generated: 2026-12-06T11:41:10.460Z
 
-Scenarios: **16** | pass **16** | gap **0** | fail **0**
+Scenarios: **17** | pass **17** | gap **0** | fail **0**
 
 A `gap` is a capability the master brief requires that the baseline does not have yet.
 It is not a pass. It names the phase that owns the work.
@@ -206,3 +206,17 @@ Owning phase(s): 14
 | chalked-on-board | pass | the run's curve is on the board for the next tutor turn |
 | numbers-not-invented | pass | the tutor is told the numbers come from the simulation |
 | refuses-impossible-parameter | pass | 5000 C is refused and the control is named |
+
+## Scenario Q: Lesson director and learner control (PASS)
+
+Owning phase(s): 15
+
+| Check | Status | Detail |
+|---|---|---|
+| action-space | pass | 14 actions, each with a stated purpose |
+| pause-holds | pass | a paused lesson holds instead of teaching |
+| pause-leaves-plan | pass | the task and its attempts are untouched |
+| detour-answers | pass | the detour is answered as an explanation, named in the decision |
+| detour-keeps-plan | pass | the plan's place and coverage are unchanged by the tangent |
+| return-keeps-trail | pass | returning closes the detour and keeps it on the record |
+| control-validated | pass | a detour without a topic is refused |

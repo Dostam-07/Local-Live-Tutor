@@ -214,25 +214,49 @@ function buildScriptedResponse(messages: ChatRequest["messages"]): Record<string
     studentText,
   );
   if (topicMatch) {
-    const topic = (topicMatch[1] ?? "photosynthesis").replace(/[.?!]+$/, "").trim();
+    const topic = (topicMatch[1] ?? "this idea").replace(/[.?!]+$/, "").trim();
+    const title = topic.charAt(0).toUpperCase() + topic.slice(1);
     return {
+      // A scripted provider cannot know the facts of an arbitrary topic, so it
+      // teaches the STRUCTURE of an explanation and names the topic. Hardcoding
+      // one subject's content here made every lesson about fractions chalk
+      // photosynthesis, which is a lie about what the app did.
       message:
-        `Great choice — ${topic} it is! Here is the big picture: plants capture light energy in their chloroplasts and use it to turn water and carbon dioxide into glucose, releasing oxygen along the way. Let me chalk the key points on the board, then I will check your understanding.`,
+        `Great choice - ${topic} it is. Here is the frame we will fill in together: what starts it, what changes, and what you end up with. I have chalked those three on the board. Tell me the first thing you already know about ${topic}, and we will build the explanation from there.`,
       response_type: "explanation",
-      student_action: `Tell me in your own words what ${topic} does.`,
+      student_action: `Say one thing you already know about ${topic}.`,
       hint_level: 1,
       should_draw: true,
       whiteboard_operations: [
-        { type: "write", payload: { x: 120, y: 160, text: topic.charAt(0).toUpperCase() + topic.slice(1) } },
-        { type: "write", payload: { x: 120, y: 240, text: "sunlight + water + CO2 → glucose + O2" } },
-        // NOTE: no image ops here — the mock must stay deterministic and
+        {
+          type: "write",
+          payload: { objectId: "obj-topic-title", x: 120, y: 160, text: title, kind: "fact" },
+        },
+        {
+          type: "write",
+          payload: { objectId: "obj-topic-1", x: 120, y: 250, text: "1. what starts it", kind: "fact" },
+        },
+        {
+          type: "write",
+          payload: { objectId: "obj-topic-2", x: 120, y: 330, text: "2. what changes", kind: "fact" },
+        },
+        {
+          type: "write",
+          payload: {
+            objectId: "obj-topic-3",
+            x: 120,
+            y: 410,
+            text: "3. what you end up with",
+            kind: "fact",
+          },
+        },
+        // NOTE: no image ops here - the mock must stay deterministic and
         // CI never touches the network. The LIVE model emits image ops (user
         // spec: illustrations wherever they help), covered by an opsBridge
         // unit test with a stub editor.
       ],
       answer_revealed: false,
       topic,
-      subject: "science",
       detected_progress: "teaching",
     };
   }

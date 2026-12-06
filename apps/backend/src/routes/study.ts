@@ -282,6 +282,12 @@ export async function registerStudyRoutes(
       : undefined;
     return {
       lesson,
+      // Phase 15: pause / detour / return, and the trail of what was explored.
+      control: lesson.state.control ?? {
+        status: "running",
+        sinceTurn: 0,
+        trail: [],
+      },
       reflection,
       // Phase 12: when the tutor is working on an earlier concept first, say so.
       prerequisite: lesson.state.prerequisiteFocus
@@ -301,6 +307,32 @@ export async function registerStudyRoutes(
       },
       styleSuggestion,
     };
+  });
+
+  /**
+   * POST /api/sessions/:id/lesson/control — pause, resume, take a detour, or
+   * return to the plan. Phase 15 makes these first-class lesson state: a paused
+   * lesson holds, a detour answers the tangent, and neither rewrites the plan.
+   */
+  app.post("/api/sessions/:id/lesson/control", async (request) => {
+    const { id } = request.params as { id: string };
+    if (!deps.sessions.getById(id)) throw Errors.notFound("Session");
+    const body = (request.body ?? {}) as { action?: unknown; topic?: unknown };
+    const action = String(body.action ?? "");
+    if (!["pause", "resume", "explore", "return"].includes(action)) {
+      throw Errors.validation({
+        action: "action must be pause, resume, explore or return",
+      });
+    }
+    if (action === "explore" && String(body.topic ?? "").trim().length < 2) {
+      throw Errors.validation({ topic: "name the detour topic" });
+    }
+    const lesson = deps.lesson.applyControl(
+      id,
+      action as "pause" | "resume" | "explore" | "return",
+      typeof body.topic === "string" ? body.topic : undefined,
+    );
+    return { lesson, control: lesson.state.control };
   });
 
   /**

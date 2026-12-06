@@ -12,6 +12,17 @@
 import {
   applyGradedOutcome,
   classifyAnswerSupport,
+  controlAction,
+  detectConfusion,
+  directAction,
+  endTrail,
+  initialControl,
+  pauseLesson,
+  renderControlBriefing,
+  resumeLesson,
+  rungCeiling,
+  rungIndex,
+  startTrail,
   decidePedagogy,
   defaultRung,
   nextRung,
@@ -20,6 +31,7 @@ import {
   reflectOnTurn,
   type AssistanceRung,
   type ExplanationApproach,
+  type LessonControlState,
   type PedagogyModality,
   type ReflectionVerdict,
   type UnderstandingLevel,
@@ -211,6 +223,8 @@ export interface PrepareTurnResult {
   triedBefore: ExplanationApproach[];
   /** Phase 11: the understanding check this turn poses, if any. */
   verification?: VerificationTask;
+  /** Phase 15: pause, detour and return, plus the curiosity trail. */
+  control?: LessonControlState;
 }
 
 export interface TurnOutcome {
@@ -415,12 +429,54 @@ export class LessonOrchestrator {
           })()
         : undefined;
 
-    const decision = decideFromSnapshot(
+    const baseDecision = decideFromSnapshot(
       before,
       { ...signal, teachingStyle: styleSignal, prerequisite },
       limits,
       reflection,
     );
+
+    // ---- Phase 15: learner control, then the expanded action space ----
+    // Control is not advice: a paused lesson holds and a detour answers the
+    // tangent. After that the director may refine the engine's action using
+    // evidence the engine does not see (section boundaries, attempts spent).
+    const control = state.control ?? initialControl();
+    const currentIndex = before.tasks.findIndex((task) => task.id === before.current?.id);
+    const section = before.current?.section;
+    const remainingInSection =
+      currentIndex === -1
+        ? before.tasks.length
+        : before.tasks
+            .slice(currentIndex + 1)
+            .filter(
+              (task) =>
+                task.status !== "done" &&
+                task.status !== "needs_review" &&
+                (section === undefined || task.section === section),
+            ).length;
+    const tasksRemaining = before.tasks.filter(
+      (task) => task.status !== "done" && task.status !== "needs_review",
+    ).length;
+    const directed = directAction({
+      base: baseDecision.strategy,
+      control,
+      tasksCompleted: before.coverage.done,
+      tasksRemaining,
+      remainingInSection,
+      taskAttempts: before.current?.attempts ?? 0,
+      rungExhausted:
+        rungIndex(baseDecision.rung ?? "guiding_question") >=
+          rungIndex(rungCeiling(signal.helpLevel ?? "socratic")),
+      stuck: Boolean(signal.asksForHint) || detectConfusion(signal.message),
+      misconceptionSurvivedCounterExample:
+        Boolean(signal.recurringMisconception) && state.strategy === "demonstrate",
+      testMode: signal.mode === "test",
+      verificationPending: Boolean(baseDecision.verification),
+      prerequisitePending: Boolean(baseDecision.prerequisite),
+    });
+    const decision = directed.refined
+      ? { ...baseDecision, strategy: directed.strategy, reason: directed.reason }
+      : baseDecision;
 
     // A fresh topic in a worksheet-free lesson replaces the single concept
     // task and resets its attempts: it is a different goal, not a retry.
@@ -474,7 +530,11 @@ export class LessonOrchestrator {
 
     const snapshot = this.repo.snapshot(session.id);
     const reflectionBrief = renderReflectionBrief(reflection);
-    const briefing = [renderLessonBriefing(snapshot, decision), reflectionBrief]
+    const briefing = [
+      renderLessonBriefing(snapshot, decision),
+      reflectionBrief,
+      renderControlBriefing(control),
+    ]
       .filter(Boolean)
       .join("\n\n");
     return {
@@ -489,7 +549,52 @@ export class LessonOrchestrator {
       previousAttempt,
       triedBefore,
       verification: decision.verification,
+      control,
     };
+  }
+
+  /**
+   * Phase 15: pause, resume, take a detour or return to the plan.
+   *
+   * Control never rewrites the plan. A detour is recorded in the trail so the
+   * lesson can show what was explored off the plan, and the current task stays
+   * exactly where it was.
+   */
+  applyControl(
+    sessionId: string,
+    action: "pause" | "resume" | "explore" | "return",
+    topic?: string,
+  ): LessonPlanSnapshot {
+    const state = this.repo.snapshot(sessionId).state;
+    const turn = state.turnCount;
+    const current = state.control ?? initialControl();
+    let next = current;
+    switch (action) {
+      case "pause":
+        next = pauseLesson(current, turn);
+        break;
+      case "resume":
+        next = resumeLesson(current, turn);
+        break;
+      case "explore":
+        next = startTrail(current, String(topic ?? "").trim(), turn);
+        break;
+      case "return":
+        next = endTrail(current, turn);
+        break;
+    }
+    this.repo.saveState({
+      ...state,
+      control: next,
+      lastDecisionReason:
+        controlAction(next) === "hold"
+          ? "the learner paused the lesson"
+          : controlAction(next) === "explore"
+            ? `curiosity trail: ${next.topic}`
+            : "back on the plan",
+      updatedAt: new Date().toISOString(),
+    });
+    return this.repo.snapshot(sessionId);
   }
 
   /**

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T10:32:34.344Z",
+  "generatedAt": "2026-12-06T11:41:10.462Z",
   "strict": false,
   "results": [
     {
@@ -566,6 +566,49 @@
           "id": "refuses-impossible-parameter",
           "status": "pass",
           "detail": "5000 C is refused and the control is named"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "Q",
+      "title": "Lesson director and learner control",
+      "phase": "15",
+      "checks": [
+        {
+          "id": "action-space",
+          "status": "pass",
+          "detail": "14 actions, each with a stated purpose"
+        },
+        {
+          "id": "pause-holds",
+          "status": "pass",
+          "detail": "a paused lesson holds instead of teaching"
+        },
+        {
+          "id": "pause-leaves-plan",
+          "status": "pass",
+          "detail": "the task and its attempts are untouched"
+        },
+        {
+          "id": "detour-answers",
+          "status": "pass",
+          "detail": "the detour is answered as an explanation, named in the decision"
+        },
+        {
+          "id": "detour-keeps-plan",
+          "status": "pass",
+          "detail": "the plan's place and coverage are unchanged by the tangent"
+        },
+        {
+          "id": "return-keeps-trail",
+          "status": "pass",
+          "detail": "returning closes the detour and keeps it on the record"
+        },
+        {
+          "id": "control-validated",
+          "status": "pass",
+          "detail": "a detour without a topic is refused"
         }
       ],
       "status": "pass"

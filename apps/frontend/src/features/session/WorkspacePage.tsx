@@ -13,6 +13,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
   DocumentSummary,
   LessonLanguage,
+  LessonControlState,
   LessonReflection,
   TeachingStyle,
   ExplanationLevel,
@@ -148,6 +149,8 @@ export default function WorkspacePage() {
   );
   /** Phase 12: the earlier concept the tutor is working on first. */
   const [prerequisiteFocus, setPrerequisiteFocus] = useState<string | undefined>(undefined);
+  /** Phase 15: pause / detour / return, and the curiosity trail. */
+  const [lessonControl, setLessonControl] = useState<LessonControlState | undefined>(undefined);
   /**
    * Student-inactivity nudge (user spec: patient human tutor, not a timeout).
    * `nudgeFired` marks that the CURRENT nudge was delivered (re-set by any
@@ -347,9 +350,10 @@ export default function WorkspacePage() {
         // verdict, so a reopened lesson still shows what was already tried.
         void api
           .getLesson(sessionId)
-          .then(({ lesson, reflection, explanationLevel, styleSuggestion: suggestion, verification, prerequisite }) => {
+          .then(({ lesson, reflection, explanationLevel, styleSuggestion: suggestion, verification, prerequisite, control }) => {
             if (cancelled) return;
             setPrerequisiteFocus(prerequisite?.concept);
+            setLessonControl(control);
             setResumeAt(lesson.resumeAt);
             setPendingCheck(
               verification ? { level: verification.level, ask: verification.ask } : undefined,
@@ -1367,6 +1371,16 @@ export default function WorkspacePage() {
             </Link>
           )}
           <div className="glass rounded-full p-0.5">
+            {lessonControl && lessonControl.status !== "running" ? (
+              <span
+                data-testid="lesson-control-chip"
+                className="rounded-full border border-[#F5B731]/50 bg-[#F5B731]/15 px-2.5 py-1 text-[11px] font-semibold text-[#FFE066]"
+              >
+                {lessonControl.status === "paused"
+                  ? "Paused"
+                  : `Off the plan: ${lessonControl.topic}`}
+              </span>
+            ) : null}
             <LessonControlPopover
               subject={session.subject}
               gradeLevel={session.gradeLevel}
@@ -1385,6 +1399,15 @@ export default function WorkspacePage() {
               styleSuggestion={styleSuggestion}
               pendingCheck={pendingCheck}
               prerequisiteFocus={prerequisiteFocus}
+              control={lessonControl}
+              onControl={(action, topic) => {
+                void api
+                  .setLessonControl(sessionId, { action, topic })
+                  .then((result) => {
+                    if (result.control) setLessonControl(result.control);
+                  })
+                  .catch(() => setUploadNote("Could not change the lesson control."));
+              }}
               onStyleSuggestion={(action) => {
                 void api
                   .respondToStyleSuggestion(sessionId, action)

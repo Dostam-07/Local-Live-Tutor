@@ -22,6 +22,7 @@ import {
   APPROACH_LABELS,
   type ExplanationApproach,
 } from "./reflection.js";
+import type { LessonControlState } from "./director.js";
 import {
   verifierForLevel,
   verificationDirective,
@@ -49,6 +50,14 @@ export const LESSON_STRATEGIES = [
   "correct",
   "assess",
   "recap",
+  // Phase 15: the expanded action space. Each one is reachable from evidence;
+  // see `director.ts` for the rules and `STRATEGY_PURPOSE` for what it is for.
+  "diagnose",
+  "worked_example",
+  "compare",
+  "summarize",
+  "transfer",
+  "pause",
 ] as const;
 export type LessonStrategy = (typeof LESSON_STRATEGIES)[number];
 
@@ -96,6 +105,8 @@ export interface LessonState {
   verificationLevel?: UnderstandingLevel;
   /** Phase 11: consecutive failed checks on the open concept. */
   verificationFailures?: number;
+  /** Phase 15: pause, detour and return, with the curiosity trail. */
+  control?: LessonControlState;
   updatedAt: string;
 }
 
@@ -275,6 +286,18 @@ export function strategyInstruction(
       return "ASSESS the student's attempt: state whether it is correct, explain why, and do not move on to a new task in this turn.";
     case "recap":
       return "RECAP what the student can now do, name any task that needs another pass, and invite them to continue or finish.";
+    case "diagnose":
+      return "DIAGNOSE the belief: ask the student to say the rule or method they are using, in their own words, and why they think it applies here. Do not correct it in this turn.";
+    case "worked_example":
+      return "SOLVE one complete example of this kind yourself, end to end, chalked step by step. Then hand the original task back without giving its answer.";
+    case "compare":
+      return "COMPARE the student's attempt with the correct form: state both, name the one thing that differs, and ask which they think is right and why. Do not simply re-explain the method.";
+    case "summarize":
+      return "SUMMARIZE this section in at most three lines: what was learned, the one thing that was hard, and what comes next. Do not start the next task in this turn.";
+    case "transfer":
+      return "TRANSFER the idea: pose one question that uses the same concept in a context this lesson has not used yet. Do not repeat a task from the plan.";
+    case "pause":
+      return "HOLD the lesson: acknowledge the pause in one sentence and stop. No questions, no hints, no new chalk.";
   }
 }
 

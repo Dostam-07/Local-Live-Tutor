@@ -46,6 +46,7 @@ import type {
   SimulationParams,
   SimulationRun,
   ComparisonRow,
+  LessonControlState,
 } from "@local-live-tutor/shared";
 
 /** Weekly per-student learning summary (roadmap: parent view). */
@@ -321,6 +322,7 @@ export const api = {
         concept?: string;
         failures: number;
       };
+      control?: LessonControlState;
     }>("GET", `/api/sessions/${sessionId}/lesson`),
   /** Phase 10: answer a style suggestion. The server decides what it was. */
   respondToStyleSuggestion: (sessionId: string, action: "accept" | "dismiss") =>
@@ -399,6 +401,16 @@ export const api = {
     request<{ objectId: string; spec: InteractiveSpec; summary: string; revision: number }>(
       "POST",
       `/api/sessions/${sessionId}/board/interaction`,
+      body,
+    ),
+  /** Phase 15: pause, resume, take a detour or return to the plan. */
+  setLessonControl: (
+    sessionId: string,
+    body: { action: "pause" | "resume" | "explore" | "return"; topic?: string },
+  ) =>
+    request<{ lesson: unknown; control: LessonControlState | undefined }>(
+      "POST",
+      `/api/sessions/${sessionId}/lesson/control`,
       body,
     ),
   getSessionLearner: (sessionId: string) =>

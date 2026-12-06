@@ -44,6 +44,28 @@ export type NewLessonTask = {
   order: number;
 };
 
+/**
+ * Phase 15: the control state is one JSON column. A malformed value must never
+ * take the lesson down, so it falls back to "running".
+ */
+function parseControl(value: string | null | undefined): LessonState["control"] {
+  if (!value) return undefined;
+  try {
+    const parsed = JSON.parse(value) as LessonState["control"];
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      !Array.isArray(parsed.trail) ||
+      !["running", "paused", "exploring"].includes(String(parsed.status))
+    ) {
+      return undefined;
+    }
+    return parsed;
+  } catch {
+    return undefined;
+  }
+}
+
 function toState(row: StateRow): LessonState {
   return {
     sessionId: row.sessionId,
@@ -63,6 +85,7 @@ function toState(row: StateRow): LessonState {
     verificationKind: (row.verificationKind as LessonState["verificationKind"]) ?? undefined,
     verificationLevel: (row.verificationLevel as LessonState["verificationLevel"]) ?? undefined,
     verificationFailures: row.verificationFailures ?? 0,
+    control: parseControl(row.control),
     updatedAt: row.updatedAt,
   };
 }
@@ -129,6 +152,7 @@ export class LessonRepo {
       verificationKind: state.verificationKind ?? null,
       verificationLevel: state.verificationLevel ?? null,
       verificationFailures: state.verificationFailures ?? 0,
+      control: state.control ? JSON.stringify(state.control) : null,
       updatedAt: state.updatedAt,
     };
     this.db
