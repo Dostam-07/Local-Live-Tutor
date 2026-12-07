@@ -1,0 +1,430 @@
+{
+  "checks": [
+    {
+      "ok": true,
+      "label": "small-mobile: no horizontal page overflow",
+      "detail": "0px"
+    },
+    {
+      "ok": true,
+      "label": "small-mobile: no control outside the viewport",
+      "detail": "0/9"
+    },
+    {
+      "ok": true,
+      "label": "small-mobile: every control is at least 24px",
+      "detail": "0 too small"
+    },
+    {
+      "ok": true,
+      "label": "small-mobile: nothing is behind the dock when it is collapsed",
+      "detail": "0 covered"
+    },
+    {
+      "ok": true,
+      "label": "small-mobile: the dock leaves the board visible",
+      "detail": "158px tall"
+    },
+    {
+      "ok": true,
+      "label": "mobile: no horizontal page overflow",
+      "detail": "0px"
+    },
+    {
+      "ok": true,
+      "label": "mobile: no control outside the viewport",
+      "detail": "0/10"
+    },
+    {
+      "ok": true,
+      "label": "mobile: every control is at least 24px",
+      "detail": "0 too small"
+    },
+    {
+      "ok": true,
+      "label": "mobile: nothing is behind the dock when it is collapsed",
+      "detail": "0 covered"
+    },
+    {
+      "ok": true,
+      "label": "mobile: the dock leaves the board visible",
+      "detail": "158px tall"
+    },
+    {
+      "ok": true,
+      "label": "large-mobile: no horizontal page overflow",
+      "detail": "0px"
+    },
+    {
+      "ok": true,
+      "label": "large-mobile: no control outside the viewport",
+      "detail": "0/12"
+    },
+    {
+      "ok": true,
+      "label": "large-mobile: every control is at least 24px",
+      "detail": "0 too small"
+    },
+    {
+      "ok": true,
+      "label": "large-mobile: nothing is behind the dock when it is collapsed",
+      "detail": "0 covered"
+    },
+    {
+      "ok": true,
+      "label": "large-mobile: the dock leaves the board visible",
+      "detail": "158px tall"
+    },
+    {
+      "ok": true,
+      "label": "tablet-portrait: no horizontal page overflow",
+      "detail": "0px"
+    },
+    {
+      "ok": true,
+      "label": "tablet-portrait: no control outside the viewport",
+      "detail": "0/18"
+    },
+    {
+      "ok": true,
+      "label": "tablet-portrait: every control is at least 24px",
+      "detail": "0 too small"
+    },
+    {
+      "ok": true,
+      "label": "tablet-portrait: nothing is behind the dock when it is collapsed",
+      "detail": "0 covered"
+    },
+    {
+      "ok": true,
+      "label": "tablet-portrait: the dock leaves the board visible",
+      "detail": "116px tall"
+    },
+    {
+      "ok": true,
+      "label": "tablet-landscape: no horizontal page overflow",
+      "detail": "0px"
+    },
+    {
+      "ok": true,
+      "label": "tablet-landscape: no control outside the viewport",
+      "detail": "0/23"
+    },
+    {
+      "ok": true,
+      "label": "tablet-landscape: every control is at least 24px",
+      "detail": "0 too small"
+    },
+    {
+      "ok": true,
+      "label": "tablet-landscape: nothing is behind the dock when it is collapsed",
+      "detail": "0 covered"
+    },
+    {
+      "ok": true,
+      "label": "tablet-landscape: the dock leaves the board visible",
+      "detail": "158px tall"
+    },
+    {
+      "ok": true,
+      "label": "small-laptop: no horizontal page overflow",
+      "detail": "0px"
+    },
+    {
+      "ok": true,
+      "label": "small-laptop: no control outside the viewport",
+      "detail": "0/23"
+    },
+    {
+      "ok": true,
+      "label": "small-laptop: every control is at least 24px",
+      "detail": "0 too small"
+    },
+    {
+      "ok": true,
+      "label": "small-laptop: nothing is behind the dock when it is collapsed",
+      "detail": "0 covered"
+    },
+    {
+      "ok": true,
+      "label": "small-laptop: the dock leaves the board visible",
+      "detail": "158px tall"
+    },
+    {
+      "ok": true,
+      "label": "laptop: no horizontal page overflow",
+      "detail": "0px"
+    },
+    {
+      "ok": true,
+      "label": "laptop: no control outside the viewport",
+      "detail": "0/23"
+    },
+    {
+      "ok": true,
+      "label": "laptop: every control is at least 24px",
+      "detail": "0 too small"
+    },
+    {
+      "ok": true,
+      "label": "laptop: nothing is behind the dock when it is collapsed",
+      "detail": "0 covered"
+    },
+    {
+      "ok": true,
+      "label": "laptop: the dock leaves the board visible",
+      "detail": "158px tall"
+    },
+    {
+      "ok": true,
+      "label": "desktop: no horizontal page overflow",
+      "detail": "0px"
+    },
+    {
+      "ok": true,
+      "label": "desktop: no control outside the viewport",
+      "detail": "0/23"
+    },
+    {
+      "ok": true,
+      "label": "desktop: every control is at least 24px",
+      "detail": "0 too small"
+    },
+    {
+      "ok": true,
+      "label": "desktop: nothing is behind the dock when it is collapsed",
+      "detail": "0 covered"
+    },
+    {
+      "ok": true,
+      "label": "desktop: the dock leaves the board visible",
+      "detail": "158px tall"
+    },
+    {
+      "ok": true,
+      "label": "large-desktop: no horizontal page overflow",
+      "detail": "0px"
+    },
+    {
+      "ok": true,
+      "label": "large-desktop: no control outside the viewport",
+      "detail": "0/23"
+    },
+    {
+      "ok": true,
+      "label": "large-desktop: every control is at least 24px",
+      "detail": "0 too small"
+    },
+    {
+      "ok": true,
+      "label": "large-desktop: nothing is behind the dock when it is collapsed",
+      "detail": "0 covered"
+    },
+    {
+      "ok": true,
+      "label": "large-desktop: the dock leaves the board visible",
+      "detail": "158px tall"
+    },
+    {
+      "ok": true,
+      "label": "ultrawide: no horizontal page overflow",
+      "detail": "0px"
+    },
+    {
+      "ok": true,
+      "label": "ultrawide: no control outside the viewport",
+      "detail": "0/23"
+    },
+    {
+      "ok": true,
+      "label": "ultrawide: every control is at least 24px",
+      "detail": "0 too small"
+    },
+    {
+      "ok": true,
+      "label": "ultrawide: nothing is behind the dock when it is collapsed",
+      "detail": "0 covered"
+    },
+    {
+      "ok": true,
+      "label": "ultrawide: the dock leaves the board visible",
+      "detail": "158px tall"
+    },
+    {
+      "ok": true,
+      "label": "zoom 100%: no horizontal overflow",
+      "detail": "0px"
+    },
+    {
+      "ok": true,
+      "label": "zoom 100%: no control off-screen",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "label": "zoom 125%: no horizontal overflow",
+      "detail": "0px"
+    },
+    {
+      "ok": true,
+      "label": "zoom 125%: no control off-screen",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "label": "zoom 150%: no horizontal overflow",
+      "detail": "0px"
+    },
+    {
+      "ok": true,
+      "label": "zoom 150%: no control off-screen",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "label": "zoom 200%: no horizontal overflow",
+      "detail": "0px"
+    },
+    {
+      "ok": true,
+      "label": "zoom 200%: no control off-screen",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "label": "reduced motion collapses transitions",
+      "detail": "1e-06s"
+    },
+    {
+      "ok": true,
+      "label": "Tab moves focus into the workspace",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "the focused control shows a visible ring",
+      "detail": "3px"
+    },
+    {
+      "ok": true,
+      "label": "the focused control is on screen",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "Escape closes a dialog",
+      "detail": "1 -> 0"
+    },
+    {
+      "ok": true,
+      "label": "axe: no critical or serious WCAG 2.2 AA violations",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "photosynthesis: the plan stays on topic",
+      "detail": "leaf-cross-section, photosynthesis"
+    },
+    {
+      "ok": true,
+      "label": "photosynthesis: the tutor places no unrelated visual",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "plant cell: the plan stays on topic",
+      "detail": "plant-cell, plant-cell-3d, photosynthesis"
+    },
+    {
+      "ok": true,
+      "label": "plant cell: the tutor places no unrelated visual",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "human heart: the plan stays on topic",
+      "detail": "heart-anatomy, heart-3d"
+    },
+    {
+      "ok": true,
+      "label": "human heart: the tutor places no unrelated visual",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "fractions: the plan stays on topic",
+      "detail": "no visual (honest)"
+    },
+    {
+      "ok": true,
+      "label": "fractions: the tutor places no unrelated visual",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "a visual from another subject is refused",
+      "detail": "That visual does not belong to this less"
+    },
+    {
+      "ok": true,
+      "label": "algebra: the plan stays on topic",
+      "detail": "no visual (honest)"
+    },
+    {
+      "ok": true,
+      "label": "algebra: the tutor places no unrelated visual",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "gravity: the plan stays on topic",
+      "detail": "incline"
+    },
+    {
+      "ok": true,
+      "label": "gravity: the tutor places no unrelated visual",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "solar system: the plan stays on topic",
+      "detail": "solar-system-3d"
+    },
+    {
+      "ok": true,
+      "label": "solar system: the tutor places no unrelated visual",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "water cycle: the plan stays on topic",
+      "detail": "water-cycle, water-cycle-animated"
+    },
+    {
+      "ok": true,
+      "label": "water cycle: the tutor places no unrelated visual",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "electricity: the plan stays on topic",
+      "detail": "no visual (honest)"
+    },
+    {
+      "ok": true,
+      "label": "electricity: the tutor places no unrelated visual",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "world geography: the plan stays on topic",
+      "detail": "world-map"
+    },
+    {
+      "ok": true,
+      "label": "world geography: the tutor places no unrelated visual",
+      "detail": ""
+    }
+  ],
+  "axe": []
+}

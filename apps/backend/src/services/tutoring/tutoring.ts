@@ -63,6 +63,7 @@ import {
   type HelpLevel,
   type SessionMode,
   type ResponseType,
+  visualFitsLesson,
 } from "@local-live-tutor/shared";
 import { getSubjectAdapter, type SubjectContext } from "./subjectAdapters.js";
 import { isDelayedRecall } from "../../db/repos/learner.js";
@@ -512,7 +513,21 @@ export class TutoringService {
    *  the text so colors stay correct even when free models omit the field. */
   private extractValidOps(
     ops: Array<{ type: string; payload: Record<string, unknown> }>,
+    session?: { id?: string; title?: string | null },
   ): Array<{ type: WhiteboardOpType; payload: Record<string, unknown> }> {
+    // What this turn is actually about: the lesson's own words. A visual that
+    // does not belong to them is dropped, and the tutor teaches without it.
+    let lessonText = session?.title ?? "";
+    if (session?.id) {
+      try {
+        const snapshot = this.deps.lesson.snapshot(session.id);
+        lessonText = [snapshot.current?.concept, snapshot.current?.title, lessonText]
+          .filter((value): value is string => Boolean(value))
+          .join(" ");
+      } catch {
+        // No lesson state yet: the title is what we know.
+      }
+    }
     const valid: Array<{ type: WhiteboardOpType; payload: Record<string, unknown> }> = [];
     for (const op of ops) {
       // Append-only board (user spec): the model must never be able to erase
@@ -520,6 +535,11 @@ export class TutoringService {
       // orb and the end-of-lesson ritual, both constructed server-side.
       if (op.type === "clear_region") continue;
       const result = whiteboardOpSchema.safeParse(op);
+      if (result.success && result.data.type === "create_visual") {
+        const assetId = String((result.data.payload as Record<string, unknown>).id ?? "");
+        const fit = visualFitsLesson(assetId, lessonText);
+        if (!fit.fits) continue;
+      }
       if (result.success) {
         const payload = { ...(result.data.payload as Record<string, unknown>) };
         if (
@@ -1255,7 +1275,7 @@ export class TutoringService {
       this.deps.quiz.linkMessage(tutorMessage.id, sessionId, pendingQuiz!.question);
     }
 
-    const validOps = this.extractValidOps(structured.whiteboard_operations);
+    const validOps = this.extractValidOps(structured.whiteboard_operations, session);
 
     // ---- Deterministic board guarantees (user-reported gaps the model can't
     // be trusted with) ----

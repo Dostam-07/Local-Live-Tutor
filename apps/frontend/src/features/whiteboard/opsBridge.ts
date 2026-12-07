@@ -777,6 +777,19 @@ function enqueueChalk(editor: Editor, id: TLShapeId): void {
  * lessons — roadmap: right-to-left chalk flow for Arabic/Hebrew), width
  * capped to the canvas.
  */
+/**
+ * The dock's width in board units, when it sits beside the lesson rather than
+ * under it. Content starts after it, so a persistent panel can never cover the
+ * chalk (WCAG 2.2 focus-not-obscured, and plain good manners).
+ */
+function dockInset(size: number): number {
+  if (typeof window === "undefined" || window.innerWidth < 1024) return 0;
+  const dock = document.querySelector(".chat-dock");
+  if (!dock) return 0;
+  const width = dock.getBoundingClientRect().width;
+  return Math.round((width + 16) * (BOARD_SPACE / Math.max(1, size)));
+}
+
 function chalkColumn(
   canvasSize: { width: number },
   size: number,
@@ -786,8 +799,11 @@ function chalkColumn(
   // (~720 units, centred) and media may use the whole content width. Phase 18
   // moved the old 86%-of-canvas strip to these two widths so the layout engine
   // and the shapes agree on where a block starts.
-  const marginX = scale(48, size);
-  const contentW = Math.max(140, canvasSize.width - marginX * 2);
+  // A wide screen keeps the tutor panel beside the lesson, so the content column
+  // starts after it instead of running underneath.
+  const inset = dockInset(size);
+  const marginX = scale(48, size) + inset;
+  const contentW = Math.max(140, canvasSize.width - marginX - scale(48, size) - inset);
   // These caps must match packages/shared/src/boardLayout.ts (maxTextWidth /
   // maxMediaWidth), or a block is created at one width and laid out at another.
   const w =

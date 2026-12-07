@@ -28,6 +28,7 @@ import {
   sceneLegend,
   sceneSummary,
   validateVisualPlan,
+  visualFitsLesson,
   type SceneAction,
   type SceneSpec,
   type SceneState,
@@ -169,6 +170,15 @@ export async function registerVisualRoutes(app: FastifyInstance, deps: AppDeps):
       if (!assetExists(assetId)) {
         throw Errors.validation(`There is no visual asset called "${assetId}".`);
       }
+      // Relevance, enforced: a visual that is not about this lesson is refused
+      // here rather than shown and explained away.
+      const lessonText = [concept, deps.lesson.snapshot(sessionId).current?.title ?? "", deps.sessions.getById(sessionId)?.title ?? ""].join(" ");
+      const fit = visualFitsLesson(assetId, lessonText);
+      if (!fit.fits) {
+        reply.status(422);
+        return { plan, message: `That visual does not belong to this lesson. ${fit.why}.` };
+      }
+      why = fit.why;
       // An explicit id chooses the piece; the plan still explains the concept.
       const planned = plan.pieces.find((piece) => piece.id === assetId)?.medium;
       kind = kind ?? (asBoardKind(planned) ?? guessKind(assetId));

@@ -242,7 +242,7 @@ export const VISUAL_PACKS: readonly VisualPack[] = [
       {
         medium: "model3d",
         library: "model",
-        id: "molecules",
+        id: "molecules-3d",
         label: "Molecules you can turn",
         fidelity: "model",
         interaction: "rotate, then pick a molecule: water, methane, ammonia, carbon dioxide",
@@ -826,6 +826,39 @@ function narrationFor(asset: VisualAssetRef, pack: VisualPack): string {
     return `Watch the shape rather than the numbers: what does the curve do as it moves right?`;
   }
   return `Look at the diagram. ${pack.teachingPoint}.`;
+}
+
+/**
+ * Does a visual belong to the lesson the learner is actually in?
+ *
+ * The failure this prevents: a lesson on photosynthesis answered with a
+ * quadratic graph. A visual is allowed when the lesson's own words appear in the
+ * pack that owns the asset, or when the asset's own concepts appear in the
+ * lesson. Anything else is refused, and the tutor is told to teach without it.
+ */
+export function visualFitsLesson(assetId: string, lessonText: string): { fits: boolean; why: string } {
+  const lesson = lessonText.toLowerCase();
+  if (lesson.trim().length === 0) return { fits: true, why: "no lesson topic recorded yet" };
+  const pack = VISUAL_PACKS.find((entry) => entry.assets.some((asset) => asset.id === assetId));
+  if (!pack) return { fits: false, why: `there is no authored visual called ${assetId}` };
+  const names = [pack.concept, ...pack.aliases].filter((name) => name.length > 3);
+  const matched = names.find((name) => lesson.includes(name));
+  if (matched) return { fits: true, why: `the lesson mentions ${matched}` };
+  // The other direction: the lesson names something the pack teaches about.
+  const lessonWords = lesson.split(/[^a-z0-9]+/).filter((word) => word.length > 3);
+  const packWords = new Set(
+    [pack.concept, ...pack.aliases, pack.teachingPoint]
+      .join(" ")
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((word) => word.length > 3),
+  );
+  const overlap = lessonWords.find((word) => packWords.has(word));
+  if (overlap) return { fits: true, why: `the lesson and the visual both concern ${overlap}` };
+  return {
+    fits: false,
+    why: `"${assetId}" is about ${pack.concept}, and this lesson is not: showing it would teach the wrong thing`,
+  };
 }
 
 export function validateVisualPlan(plan: VisualPlan): string[] {

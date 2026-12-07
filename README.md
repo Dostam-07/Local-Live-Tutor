@@ -257,6 +257,41 @@ Details: [`docs/PHASE20_INTERACTIVE_ACTIVITIES.md`](docs/PHASE20_INTERACTIVE_ACT
 
 ---
 
+## Every screen, every size, every learner
+
+The workspace is measured, not eyeballed: ten viewports from 320 to 2560 px and
+four zoom levels, with automated accessibility checks, at every run.
+
+<div align="center">
+<img src="docs/assets/workspace-mobile.png" alt="The teaching workspace on a phone: the board keeps the screen, the tutor panel collapses to a sheet with one tap" width="32%"/>
+<img src="docs/assets/workspace-tablet-portrait.png" alt="Tablet portrait: the same lesson, the same board, a dock that leaves the chalk visible" width="32%"/>
+<img src="docs/assets/workspace-desktop.png" alt="Desktop: the board uses the width to the right of the tutor panel, which can be collapsed" width="32%"/>
+</div>
+
+- **The tutor panel never owns the screen.** It collapses to a sheet with a
+  visible toggle, scrolls internally, and on wide screens the lesson's content
+  column starts to the right of it.
+- **Nothing leaves the viewport.** The toolbar snaps and pads so its last control
+  is reachable; no reachable control is off-screen at any tested size; every
+  control is at least 24 px, primary ones 44 px.
+- **Zoom holds up.** 100, 125, 150 and 200 percent: no horizontal page overflow,
+  no control lost, no text clipped by a fixed height.
+- **Accessibility is asserted, not claimed.** axe-core on the live workspace
+  reports zero critical or serious WCAG 2.2 AA violations; `Tab` lands on a
+  visible focus ring, `Escape` closes dialogs, and `prefers-reduced-motion`
+  collapses every transition.
+- **A visual must belong to the lesson.** `visualFitsLesson` refuses a plant-cell
+  plate in a heart lesson and a quadratic chart in a fractions lesson, on the API
+  and inside the tutor's own op filter.
+
+Verified: `node scripts/verify-ux-overhaul.mjs` - **85/85 checks** across the ten
+viewports, the four zoom levels, axe, keyboard, reduced motion and ten
+topic-relevance lessons (`docs/ux-overhaul-report.json`).
+
+Details: [`docs/PHASE22_UX_OVERHAUL.md`](docs/PHASE22_UX_OVERHAUL.md).
+
+---
+
 ## Visuals that teach, not decorate
 
 Some things cannot be taught with chalk. The tutor now chooses the medium - a

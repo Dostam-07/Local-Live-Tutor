@@ -125,6 +125,11 @@ export default function WorkspacePage() {
   /** Latest eleven-point quality report from the backend gate. */
   const [qualityReport, setQualityReport] = useState<QualityReport | null>(null);
   const [qualityOpen, setQualityOpen] = useState(false);
+  // On a phone the tutor panel starts collapsed so the lesson keeps the screen.
+  // Collapsed by default only where the screen is small; a laptop has room.
+  const [dockCollapsed, setDockCollapsed] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 1024 : false,
+  );
   /** Phase 3: the teaching move the engine chose for the last turn. */
   const [teachingMove, setTeachingMove] = useState<{
     strategy: string;
@@ -1600,7 +1605,11 @@ export default function WorkspacePage() {
       ) : null}
 
       {/* Transparent conversation: caption plus a typing bar, bottom-left. */}
-      <section className="chat-dock glass" aria-label="Talk with your tutor">
+      <section
+        className="chat-dock glass"
+        aria-label="Talk with your tutor"
+        data-collapsed={dockCollapsed ? "true" : "false"}
+      >
         <div className="mb-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-ink">
             <span
@@ -1614,9 +1623,22 @@ export default function WorkspacePage() {
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="rounded-full px-2 py-0.5 text-xs font-medium text-ink-soft transition-colors hover:bg-white/10 hover:text-ink"
+            className="min-h-[24px] rounded-full px-2 py-1 text-xs font-medium text-ink-soft transition-colors hover:bg-white/10 hover:text-ink"
           >
             Full transcript
+          </button>
+          <button
+            type="button"
+            onClick={() => setDockCollapsed((collapsed) => !collapsed)}
+            aria-expanded={!dockCollapsed}
+            aria-label={dockCollapsed ? "Show the tutor panel" : "Collapse the tutor panel to see the board"}
+            data-testid="dock-toggle"
+            title={dockCollapsed ? "Show the tutor panel" : "Collapse the tutor panel"}
+            className="ml-auto flex h-7 w-7 min-h-[28px] min-w-[28px] items-center justify-center rounded-full border border-white/15 text-ink-soft transition-colors hover:bg-white/10 hover:text-ink"
+          >
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d={dockCollapsed ? "M4 10l4-4 4 4" : "M4 6l4 4 4-4"} />
+            </svg>
           </button>
           {qualityReport ? (
             <button
@@ -1647,6 +1669,7 @@ export default function WorkspacePage() {
           ) : null}
         </div>
 
+        <div className="chat-dock-more">
         {qualityReport && qualityOpen ? (
           <ul className="mb-2 space-y-1 rounded-xl border border-paper-grid bg-black/50 p-2 text-[11px] text-ink-soft">
             {qualityReport.checks.map((check) => (
@@ -1668,6 +1691,7 @@ export default function WorkspacePage() {
           </ul>
         ) : null}
 
+        </div>
         <div
           className="mb-2 line-clamp-3 overflow-hidden pr-1 text-sm leading-relaxed text-[#f1f5f9]"
           data-testid="speech-bubble"
@@ -1690,6 +1714,7 @@ export default function WorkspacePage() {
           )}
         </div>
 
+        <div className="chat-dock-more">
         {voice.supported &&
           voiceInteractionMode === "unset" &&
           typeof navigator !== "undefined" &&
@@ -1720,6 +1745,7 @@ export default function WorkspacePage() {
               </button>
             </div>
           )}
+        </div>
 
         {(started || greetingDelivered) && (
           <div className="answer-bar flex items-center gap-2 px-2 py-1.5">
@@ -1873,17 +1899,30 @@ export default function WorkspacePage() {
       />
 
       <FlashcardsModal cards={flashcards} onClose={() => setFlashcards(null)} />
+      {activityTrackerOpen ? <EscapeToClose onClose={() => setActivityTrackerOpen(false)} /> : null}
       {activityTrackerOpen ? (
         <div
           className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 p-4 pt-16"
           role="dialog"
           aria-modal="true"
           aria-label="Interactive activities"
+          tabIndex={-1}
+          autoFocus
+          onKeyDown={(event) => {
+            // A modal closes with Escape: WCAG 2.2, and the habit every learner
+            // already has.
+            if (event.key === "Escape") {
+              event.stopPropagation();
+              setActivityTrackerOpen(false);
+            }
+          }}
           onClick={(event) => {
             if (event.target === event.currentTarget) setActivityTrackerOpen(false);
           }}
         >
-          <div className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-y-auto">
+          <div
+            className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-y-auto"
+          >
             <div className="mb-2 flex justify-end">
               <button
                 type="button"
@@ -2031,4 +2070,16 @@ export default function WorkspacePage() {
       )}
     </div>
   );
+}
+
+/** Closes a modal with Escape, wherever focus currently sits. */
+function EscapeToClose({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return null;
 }

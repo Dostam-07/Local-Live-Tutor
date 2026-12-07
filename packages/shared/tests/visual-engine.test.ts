@@ -21,6 +21,7 @@ import {
   sceneSummary,
   solidMetrics,
   validateVisualPlan,
+  visualFitsLesson,
   visualPackFor,
   visualsFromOps,
   assetById,
@@ -88,6 +89,25 @@ describe("visual planning", () => {
       expect(auditPlanAssets(plan), concept).toEqual([]);
       expect(validateVisualPlan(plan), concept).toEqual([]);
     }
+  });
+
+  it("names only assets the renderer actually has", () => {
+    for (const concept of knownVisualConcepts()) {
+      for (const piece of planVisual({ concept }).pieces) {
+        const exists =
+          Boolean(illustrationById(piece.id)) ||
+          knownSceneIds().includes(piece.id) ||
+          (SIMULATIONS as Record<string, unknown>)[piece.id] !== undefined;
+        expect(exists, `${concept} -> ${piece.id}`).toBe(true);
+      }
+    }
+  });
+
+  it("refuses a visual that belongs to another lesson", () => {
+    expect(visualFitsLesson("plant-cell", "photosynthesis in a leaf").fits).toBe(true);
+    expect(visualFitsLesson("plant-cell", "the human heart and circulation").fits).toBe(false);
+    expect(visualFitsLesson("parabola", "fractions and denominators").fits).toBe(false);
+    expect(visualFitsLesson("nope-3d", "anything").fits).toBe(false);
   });
 
   it("says what the learner does with every piece", () => {

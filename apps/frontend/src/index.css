@@ -275,7 +275,9 @@ body {
   color: #161412;
 }
 
-/* Chat dock: transparent conversation over the board. */
+/* Chat dock: transparent conversation over the board.
+   On a phone it is a sheet that starts collapsed, so the lesson keeps the
+   screen; on a laptop it is a panel beside the last line of chalk. */
 .chat-dock {
   position: absolute;
   z-index: 30;
@@ -284,12 +286,58 @@ body {
   left: 0.75rem;
   border-radius: 1rem;
   padding: 0.75rem;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  max-height: min(72vh, 34rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The dock's optional detail: quality checks, hints, the voice prompt. */
+.chat-dock[data-collapsed="true"] .chat-dock-more {
+  display: none;
+}
+
+.chat-dock[data-collapsed="true"] [data-testid="speech-bubble"] {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .chat-dock .answer-bar {
   border-color: var(--hairline);
   background: rgba(0, 0, 0, 0.28);
   box-shadow: none;
+}
+
+/* The rail can always be scrolled to its last control: a hidden scrollbar with
+   no padding clipped the final icon on a phone. */
+.action-rail {
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 0.5rem;
+  padding-inline-end: 0.875rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.action-rail > * {
+  scroll-snap-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Keyboard focus must never land behind the dock or the rail. */
+html {
+  scroll-padding-top: 7rem;
+  scroll-padding-bottom: 14rem;
 }
 
 @media (min-width: 1024px) {

@@ -311,7 +311,22 @@ not built.
 | A22 | No arbitrary LLM code, validated actions, deterministic maths | Fully implemented | zod board ops, deterministic graders, composed decisions | - |
 | A25 | Visual intelligence: choose the right medium, premium 2D plates, real 3D with teaching actions, simulations, asset pipeline and a measured quality gate | Fully implemented for a curated library (7 3D scenes, 13 plates, 11 labs, 21 concepts) | `visual.ts` plans by capability with reasons; `illustrations.ts` draws layered plates whose labels are laid out by arithmetic; `scene.ts` + `sceneRenderer.ts` give real three.js scenes with 15 validated actions, picking, hiding, explosion and camera views; `simulationsLab.ts` adds 5 formula-backed labs with fidelity labels; `assets.ts` records licences and scores ten quality dimensions from measurements only. glTF/GLB loading is wired but no binary model is bundled, and photography needs a configured provider | 21 |
 | A24 | Interactive activities: matching, cells, labelling, ordering, categorising with assessment and teaching after the result | Fully implemented for the curated bank (7 concepts, 4 subjects) | `activity.ts` + `activityEvaluation.ts` + `activityAuthoring.ts` + `activity_runs`: five kinds sharing one validated contract, five evaluation states with per-item feedback and named misconceptions, a hint ladder, follow-up actions split local vs tutor, difficulty adaptation, per-lesson drafts that survive a reload, and worksheet extraction with an honest coverage ledger. Generation is bounded: an unknown concept returns a refusal rather than a generic quiz | 20 |
-| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to S (19), 960 tests, benchmark floor, plus four measured browser checks: board layout (`scripts/verify-board-layout.mjs`), visual rendering (`scripts/verify-visual-rendering.mjs`, 1456 assertions), activity interaction (`scripts/verify-activities.mjs`, 18 checks) and visual intelligence (`scripts/verify-visual-intelligence.mjs`, 96 checks) | ongoing |
+| A23 | Automated verification for each capability | Fully implemented for shipped work | scenarios A to S (19), 962 tests, benchmark floor, plus five measured browser checks: board layout (`scripts/verify-board-layout.mjs`), visual rendering (`scripts/verify-visual-rendering.mjs`, 1456 assertions), activity interaction (`scripts/verify-activities.mjs`, 18 checks), visual intelligence (`scripts/verify-visual-intelligence.mjs`, 96 checks) and the UX/a11y overhaul (`scripts/verify-ux-overhaul.mjs`, 85 checks) | ongoing |
+
+### Phase 22 verification (this phase's exit)
+
+| Claim | How it is proven |
+|---|---|
+| The workspace works at every required viewport | `scripts/verify-ux-overhaul.mjs`: 10 viewports, no horizontal overflow, no reachable control off-screen, every control >= 24px |
+| It stays usable at 100/125/150/200 percent zoom | same script, four zoom levels, layout facts asserted |
+| The tutor panel never hides what the learner is reading | the dock collapses with a toggle and is collapsible at every size; with it collapsed, nothing is covered (asserted) |
+| WCAG 2.2 AA is audited, not assumed | axe-core (wcag2a/2aa/21aa/22aa) on the live workspace: zero critical or serious violations |
+| Keyboard works | Tab reaches a visible focus ring on screen; Escape closes the activities dialog; activity interactions have keyboard paths |
+| Motion respects the OS | computed transition duration collapses under `prefers-reduced-motion` |
+| Visuals are relevant to the lesson | `visualFitsLesson` (tested), enforced on `POST /visuals` (422 with the reason) and in the tutor's op filter; ten lessons verified |
+| No mock educational content is shown as real | the visual planner refuses an uncurated concept; the relevance gate refuses an off-topic asset; labs are badged measured or conceptual |
+| Nothing regressed | shared 507, backend 347, frontend 108 (962); scenarios 19/0/0; placeholder guard clean; the Phase 21 visual check still passes |
+| Deliberate limits | dark identity kept by choice, sticky-composer overlap while scrolling, CSS-zoom emulation, automated-only screen-reader checks - `docs/PHASE22_UX_OVERHAUL.md` section 6 |
 
 ### Phase 21 verification (this phase's exit)
 
